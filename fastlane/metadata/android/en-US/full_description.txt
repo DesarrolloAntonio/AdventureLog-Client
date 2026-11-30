@@ -12,4 +12,4 @@ This app needs an AdventureLog server. AdventureLog is a separate open-source, s
 
 This build has no Google Play services: maps are drawn with MapLibre, an open-source map engine, following the base map style chosen in your account. CARTO styles, which now need an API key, are drawn with their OpenFreeMap equivalent.
 
-Bug reports and ideas are welcome on GitHub.
+AdventureLog Client is open source (MIT). Source code, bug reports and ideas: https://github.com/DesarrolloAntonio/AdventureLog-Client
