@@ -1,0 +1,15 @@
+Your travel journal on Android: log the places you've been, group them into trips, and see it all on a map, a calendar and a world of visited countries.
+
+This app needs an AdventureLog server. AdventureLog is a separate open-source, self-hosted project by Sean Morley (https://github.com/seanmorley15/AdventureLog); this is an unofficial mobile client for it, not affiliated with that project. Install the server yourself or use one someone runs for you, then sign in with its address. Without a server the app cannot get past the sign-in screen.
+
+• Places: log everywhere you've been, with photos, notes, links and visit dates
+• Collections: group places into trips, with transport, lodging, notes and checklists
+• Map: everything with coordinates on one map, clustered and filterable
+• World: track the countries, regions and cities you've visited
+• Calendar: your whole journal as a scrollable agenda
+• Search: places, collections, cities and countries from one box
+• Sharing: invite people to a collection and plan trips together
+
+This build has no Google Play services: maps are drawn with MapLibre, an open-source map engine, following the base map style chosen in your account. CARTO styles, which now need an API key, are drawn with their OpenFreeMap equivalent.
+
+Bug reports and ideas are welcome on GitHub.

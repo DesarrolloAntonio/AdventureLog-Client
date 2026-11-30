@@ -189,8 +189,10 @@ jobs:
       # upgraded to the real app.
       - name: Build signed release APK and bundle
         if: steps.signing.outputs.ready == 'true'
-        # The APK is for sideloading from GitHub; Google Play only takes the bundle (AAB).
-        run: ./gradlew :composeApp:assemblePlayRelease :composeApp:bundlePlayRelease
+        # The play APK is for sideloading from GitHub; Google Play only takes the bundle (AAB).
+        # The fdroid APK is what F-Droid compares its own build against: when the two match
+        # (reproducible build), it publishes this one, signed with our key.
+        run: ./gradlew :composeApp:assemblePlayRelease :composeApp:bundlePlayRelease :composeApp:assembleFdroidRelease
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/key_store.jks
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
@@ -213,6 +215,7 @@ jobs:
           files: |
             composeApp/build/outputs/apk/play/release/composeApp-play-release.apk
             composeApp/build/outputs/bundle/playRelease/composeApp-play-release.aab
+            composeApp/build/outputs/apk/fdroid/release/composeApp-fdroid-release.apk
           generate_release_notes: true
           # A version with a pre-release suffix (1.1.0-beta) is published as a pre-release.
           prerelease: ${{ contains(env.APP_VERSION_NAME, '-') }}
