@@ -186,6 +186,13 @@ android {
         // AGP 9 turns this off by default; the debug build type sets app_name through it.
         resValues = true
     }
+    // AGP signs an encrypted list of the app's dependencies into every APK. F-Droid rejects
+    // that opaque block, and the fdroid APK on the GitHub release is the binary it checks.
+    // The bundle keeps it: Play reads it from the AAB.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
