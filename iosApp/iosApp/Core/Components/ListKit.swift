@@ -76,14 +76,25 @@ struct CountSegments<Value: Hashable>: View {
                 let option = options[i]
                 let on = option.value == selection
                 Button { selection = option.value } label: {
-                    HStack(spacing: 5) {
-                        Text(option.title).lineLimit(1)
-                        if let count = option.count {
-                            Text("\(count)").monospacedDigit().opacity(on ? 0.85 : 0.6)
+                    // At the largest text sizes the count goes under the word, then away, before
+                    // the word is cut: "Visit…" said nothing.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 5) {
+                            Text(option.title).lineLimit(1)
+                            if let count = option.count {
+                                Text("\(count)").monospacedDigit().opacity(on ? 0.85 : 0.6)
+                            }
                         }
+                        VStack(spacing: 0) {
+                            Text(option.title).lineLimit(1)
+                            if let count = option.count {
+                                Text("\(count)").font(.caption.weight(.semibold)).monospacedDigit().opacity(on ? 0.85 : 0.6)
+                            }
+                        }
+                        Text(option.title).lineLimit(1).minimumScaleFactor(0.5)
                     }
+                    .padding(.horizontal, 4)
                     .font(.subheadline.weight(.semibold))
-                    .minimumScaleFactor(0.8)
                     .foregroundStyle(on ? Theme.onAccent : Theme.ink)
                     .frame(maxWidth: .infinity, minHeight: 40)
                     .background { if on { Capsule().fill(Theme.accent) } }

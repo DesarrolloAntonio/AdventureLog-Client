@@ -123,9 +123,12 @@ struct WorldView: View {
             Text(label.uppercased())
                 .font(.caption2.weight(.bold)).tracking(0.8)
                 .foregroundStyle(.white.opacity(0.75))
+                .lineLimit(1).minimumScaleFactor(0.6)
             Text("\(value)").font(.title2.weight(.heavy)).monospacedDigit()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Three figures side by side: past this the labels broke mid-word ("COM-PLETE").
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     // MARK: Stamps
@@ -144,7 +147,9 @@ struct WorldView: View {
                                     .font(.caption.weight(.medium))
                                     .foregroundStyle(Theme.ink)
                                     .lineLimit(1)
+                                    .minimumScaleFactor(0.7)
                                     .frame(width: 76)
+                                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                             }
                         }
                         .buttonStyle(.plain)

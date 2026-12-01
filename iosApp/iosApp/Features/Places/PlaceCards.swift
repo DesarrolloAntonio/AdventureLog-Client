@@ -11,31 +11,35 @@ struct PlaceListRow<Actions: View>: View {
     let place: Location
     let open: () -> Void
     @ViewBuilder var actions: () -> Actions
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        let large = typeSize.isAccessibilitySize
         HStack(spacing: 0) {
             Button(action: open) {
                 HStack(spacing: 12) {
                     PlacePhoto(place: place, glyph: .title2)
-                        .frame(width: 88)
+                        .frame(width: large ? 64 : 88)
                         .frame(maxHeight: .infinity)
                         .overlay(alignment: .bottomLeading) {
                             if place.isVisited { VisitedTick().padding(6) }
                         }
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(place.name).font(.body.weight(.bold)).foregroundStyle(Theme.ink).lineLimit(2)
+                        Text(place.name).font(.body.weight(.bold)).foregroundStyle(Theme.ink).lineLimit(large ? 4 : 2)
                         let line = placeLine(place)
                         if !line.isEmpty {
-                            Text(line).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(2)
+                            Text(line).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(large ? 3 : 2)
                         }
                         if let next = nextVisit(place) {
                             Text("Next visit \(next.formatted(.dateTime.day().month(.abbreviated)))")
                                 .font(.caption.weight(.semibold)).foregroundStyle(Theme.Tone.coral.ink)
                         }
+                        // Under the text at the largest sizes, so the name keeps the row's width.
+                        if large { RatingPill(place: place).padding(.top, 2) }
                     }
                     .padding(.vertical, 12)
                     Spacer(minLength: 4)
-                    RatingPill(place: place)
+                    if !large { RatingPill(place: place) }
                 }
                 .contentShape(.rect)
             }
@@ -98,6 +102,10 @@ struct PlacePhotoCard<Actions: View>: View {
                             if place.isVisited { Label("Visited", systemImage: "checkmark").labelStyle(.titleAndIcon) }
                         }
                         .font(.caption.weight(.bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        // One line over the photo: past this the words broke mid-word ("GENER-AL").
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     }
                     .foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
