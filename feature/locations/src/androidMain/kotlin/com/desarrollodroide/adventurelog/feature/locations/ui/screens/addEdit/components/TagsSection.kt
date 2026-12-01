@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.adventurelog.core.model.userTags
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.data.LocationFormData
 import com.desarrollodroide.adventurelog.feature.ui.components.SectionCard
 import com.desarrollodroide.adventurelog.feature.ui.components.StyledTextField
@@ -43,9 +44,12 @@ fun TagsSection(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var tagInput by remember { mutableStateOf("") }
+    // The machine tags another app leaves ("tb:<uuid>") are not shown, as on the place page,
+    // but stay in formData.tags and are saved with the place.
+    val shown = formData.tags.userTags()
 
     SectionCard(
-        title = "Tags (${formData.tags.size})",
+        title = "Tags (${shown.size})",
         icon = Icons.Outlined.Tag,
         expanded = expanded,
         onExpandedChange = { expanded = it }
@@ -106,13 +110,13 @@ fun TagsSection(
             }
 
             // Display existing tags
-            if (formData.tags.isNotEmpty()) {
+            if (shown.isNotEmpty()) {
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    formData.tags.forEach { tag ->
+                    shown.forEach { tag ->
                         MetaChip(
                             text = tag,
                             onRemove = {

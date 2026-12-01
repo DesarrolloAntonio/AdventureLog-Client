@@ -280,15 +280,17 @@ struct PlaceFormView: View {
         }
     }
 
-    /// Each tag as a chip with an x, and a field that adds one on return.
+    /// Each tag as a chip with an x, and a field that adds one on return. The machine tags another
+    /// app leaves ("tb:<uuid>") are not shown, as on the place page, but stay in `tags` and are saved.
     private var tagSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionLabel(text: "Tags", trailing: tags.isEmpty ? nil : "\(tags.count)")
+        let shown = TagsKt.userTags(tags)
+        return VStack(alignment: .leading, spacing: 8) {
+            SectionLabel(text: "Tags", trailing: shown.isEmpty ? nil : "\(shown.count)")
             FormCard {
-                if !tags.isEmpty {
+                if !shown.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            ForEach(tags, id: \.self) { tag in
+                            ForEach(shown, id: \.self) { tag in
                                 HStack(spacing: 6) {
                                     Text(tag).font(.subheadline)
                                     Button { tags.removeAll { $0 == tag } } label: {
