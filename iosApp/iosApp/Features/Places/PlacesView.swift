@@ -1,22 +1,29 @@
 import SwiftUI
 import ComposeApp
 
-/// Places, as the Mist-Places artboard draws it: the title with the library's totals, a search
-/// field, filter chips (visit state, then categories), and the places in one frosted card, each
-/// with its photo, where it is, its stars and its tags. The map of them lives in World.
+/// Places, as Android lays it out: the library's totals under the title, a search field with the
+/// list / photos switch beside it, All · Visited · Planned with their counts, then three pills that
+/// each open a sheet (Filters, Category, Sort), and the places as rows with their photos or as
+/// photo cards.
 struct PlacesView: View {
+    /// How the places are drawn; kept between launches, as Android keeps it.
+    enum Layout: String { case rows, photos }
+
     @StateObject private var host = ViewModelHost()
+    // Photos first; under a new key, so a list chosen under the old default starts on photos too.
+    @AppStorage("places.view") private var layout: Layout = .photos
     @State private var places: [Location] = []
     @State private var status = PagingStatus(isRefreshing: true, isLoadingMore: false, endReached: false, error: nil)
     @State private var counts: UserStats?
     @State private var filters: LocationFilters?
     @State private var categories: [ComposeApp.Category] = []
     @State private var query = ""
-    @State private var showFilters = false
+    @State private var sheet: Sheet?
     @State private var creating = false
     @State private var message: String?
     @State private var deleting: Location?
     @State private var managing: Location?
+    @State private var opened: Location?
     /// Every place grouped by country, when that is the sort; the shared code loads them all.
     @State private var countryGroups: (any LocationsViewModelCountryGroupsState)?
     /// A place opened in its form from its menu, and whether for a new photo.
@@ -26,15 +33,29 @@ struct PlacesView: View {
     @State private var savingCollections = false
     @State private var collectionsError: String?
 
+    private enum Sheet: Identifiable { case filters, category; var id: Self { self } }
+
     private var vm: LocationsViewModel { host.owner.locationsViewModel() }
     private var presenter: PagingListPresenter<Location> { host.owner.locationsPresenter() }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                SearchField(text: $query, prompt: "Search places") { submit() }
-                chips
-                content
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 8) {
+                    SearchField(text: $query, prompt: "Search places") { submit() }
+                    RoundFieldButton(systemImage: layout == .rows ? "rectangle.grid.1x2" : "list.bullet",
+                                     label: layout == .rows ? "Show photos" : "Show as a list") {
+                        withAnimation(.snappy) { layout = layout == .rows ? .photos : .rows }
+                    }
+                }
+                CountSegments(
+                    options: [(VisitedFilter.all, "All", counts.map { Int($0.locationCount) }),
+                              (VisitedFilter.visited, "Visited", counts.map { Int($0.visitedLocationCount) }),
+                              (VisitedFilter.notVisited, "Planned", counts.map { Int($0.locationCount - $0.visitedLocationCount) })],
+                    selection: Binding(get: { visited }, set: { setVisited($0) })
+                )
+                pills
+                content.padding(.top, 4)
             }
             .padding(.horizontal, 16)
             .padding(.top, 4)
@@ -44,17 +65,12 @@ struct PlacesView: View {
         .navigationTitle("Places")
         .navigationSubtitle(subtitle)
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Button { showFilters = true } label: { Image(systemName: "arrow.up.arrow.down") }
-                    .accessibilityLabel(activeFilters > 0 ? "Sort and filter, \(activeFilters) on" : "Sort and filter")
-                    .badge(activeFilters)
-                    // A toolbar keeps the badge it first drew; a new identity redraws it.
-                    .id(activeFilters)
+            ToolbarItem(placement: .topBarTrailing) {
                 Button { creating = true } label: { Image(systemName: "plus") }
                     .accessibilityLabel("New place")
             }
         }
-        .navigationDestination(for: Location.self) { PlaceView(placeId: $0.id, name: $0.name, subtitle: whereabouts($0)) }
+        .navigationDestination(item: $opened) { PlaceView(placeId: $0.id, name: $0.name, subtitle: whereabouts($0)) }
         .sheet(isPresented: $creating) { PlaceFormView {} }
         .sheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
             if let editing { PlaceFormView(placeId: editing.place.id, addingPhoto: editing.photo) {} }
@@ -71,8 +87,13 @@ struct PlacesView: View {
                 save: { vm.updateAdventureCollections(adventureId: place.id, collectionIds: $0) }
             )
         }
-        .sheet(isPresented: $showFilters) {
-            if let filters { PlacesFilterSheet(vm: vm, initial: filters) }
+        .sheet(item: $sheet) { which in
+            if let filters {
+                switch which {
+                case .filters: PlacesFiltersSheet(vm: vm, filters: filters, categories: categories)
+                case .category: PlacesCategorySheet(vm: vm, filters: filters)
+                }
+            }
         }
         .refreshable {
             presenter.refresh()
@@ -140,31 +161,13 @@ struct PlacesView: View {
         vm.executeSearch()
     }
 
+    /// "22 places · 7 countries visited", as Android heads the screen.
     private var subtitle: String {
-        guard let c = counts else { return "" }
-        let planned = c.locationCount - c.visitedLocationCount
-        return "\(c.locationCount) places · \(c.visitedLocationCount) visited · \(planned) planned"
+        guard let c = counts else { return " " }
+        return "\(plural(Int(c.locationCount), "place")) · \(plural(Int(c.visitedCountryCount), "country", "countries")) visited"
     }
 
-    // MARK: Chips
-
-    private var chips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                Chip(title: "All", selected: visited == .all) { setVisited(.all) }
-                Chip(title: "Visited", selected: visited == .visited) { setVisited(.visited) }
-                Chip(title: "Planned", selected: visited == .notVisited) { setVisited(.notVisited) }
-                ForEach(categories, id: \.id) { category in
-                    Chip(title: category.displayName, selected: filters?.categoryNames.contains(category.name) == true) {
-                        toggle(category.name)
-                    }
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 4)
-        }
-        .padding(.horizontal, -16)
-    }
+    // MARK: Filters
 
     private var visited: VisitedFilter { filters?.visitedFilter ?? .all }
 
@@ -176,24 +179,31 @@ struct PlacesView: View {
         ))
     }
 
-    private func toggle(_ category: String) {
-        guard let f = filters else { return }
-        var names = f.categoryNames
-        if let i = names.firstIndex(of: category) { names.remove(at: i) } else { names.append(category) }
-        vm.onFiltersChanged(filters: f.doCopy(
-            categoryNames: names, sortField: f.sortField, sortDirection: f.sortDirection,
-            visitedFilter: f.visitedFilter, includeCollections: f.includeCollections
-        ))
+    /// Filters, Category and Sort, as Android lines them up: each says what it is set to, and is
+    /// teal while it changes the list. Sort is a menu; the other two open a sheet.
+    private var pills: some View {
+        let f = filters
+        let picked = f?.categoryNames ?? []
+        let filterCount = picked.count + ((f?.includeCollections ?? true) ? 0 : 1)
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                SheetPill(title: filterCount > 0 ? "Filters · \(filterCount)" : "Filters", systemImage: "slider.horizontal.3",
+                          active: filterCount > 0) { sheet = .filters }
+                SheetPill(title: categoryTitle(picked), trailingImage: "chevron.down", active: !picked.isEmpty) { sheet = .category }
+                PlacesSortMenu(vm: vm, filters: f)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 2)
+        }
+        .padding(.horizontal, -16)
+        .disabled(filters == nil)
     }
 
-    /// What the sort sheet has changed: sort and collections. Visit state and categories show as
-    /// chips on screen already.
-    private var activeFilters: Int {
-        guard let f = filters else { return 0 }
-        var n = 0
-        if f.sortField != .updatedAt || f.sortDirection != .descending { n += 1 }
-        if !f.includeCollections { n += 1 }
-        return n
+    /// "Category", "Hiking", or "Hiking +2".
+    private func categoryTitle(_ names: [String]) -> String {
+        guard let first = names.first else { return "Category" }
+        let label = categories.first { $0.name == first }?.displayName ?? first
+        return names.count == 1 ? label : "\(label) +\(names.count - 1)"
     }
 
     private var isFiltered: Bool {
@@ -202,24 +212,6 @@ struct PlacesView: View {
     }
 
     // MARK: List
-
-    /// The label over the card says what the order is; the count is the library's, and only
-    /// while categories or a search don't narrow it past what the totals know.
-    private var heading: (String, String?) {
-        let label: String = switch filters?.sortField {
-        case .visitDate: "By visit date"
-        case .name: "A–Z"
-        case .rating: "By rating"
-        default: "Recently updated"
-        }
-        guard let c = counts, let f = filters, f.categoryNames.isEmpty, query.isEmpty else { return (label, nil) }
-        let n: Int32 = switch f.visitedFilter {
-        case .visited: c.visitedLocationCount
-        case .notVisited: c.locationCount - c.visitedLocationCount
-        default: c.locationCount
-        }
-        return (label, "\(n)")
-    }
 
     @ViewBuilder
     private var content: some View {
@@ -246,39 +238,43 @@ struct PlacesView: View {
                 }
             }
         } else {
-            VStack(alignment: .leading, spacing: 8) {
-                SectionLabel(text: heading.0, trailing: heading.1)
-                LazyVStack(spacing: 0) {
-                    ForEach(Array(places.enumerated()), id: \.element.id) { index, place in
-                        row(place, last: index == places.count - 1 && !status.isLoadingMore)
+            LazyVStack(spacing: layout == .rows ? 10 : 14) {
+                ForEach(Array(places.enumerated()), id: \.element.id) { index, place in
+                    item(place)
                         .onAppear { presenter.itemAccessed(index: Int32(index)) }
-                    }
-                    if status.isLoadingMore {
-                        ProgressView().frame(maxWidth: .infinity, minHeight: 56)
-                    } else if status.error != nil {
-                        Button("Couldn't load more. Try again") { presenter.retry() }
-                            .frame(maxWidth: .infinity, minHeight: 56)
-                    }
                 }
-                .mistCard()
+            }
+            Group {
+                if status.isLoadingMore {
+                    ProgressView().frame(maxWidth: .infinity, minHeight: 56)
+                } else if status.error != nil {
+                    Button("Couldn't load more. Try again") { presenter.retry() }
+                        .frame(maxWidth: .infinity, minHeight: 56)
+                }
             }
         }
     }
 
-    private func row(_ place: Location, last: Bool) -> PlaceRow {
-        PlaceRow(
-            place: place,
-            last: last,
-            onShare: { vm.shareLocation(location: place) },
-            onDuplicate: { vm.duplicateLocation(location: place) },
-            onEdit: { editing = (place, false) },
-            onAddPhoto: { editing = (place, true) },
-            onCollections: { managing = place },
-            onDelete: { deleting = place }
-        )
+    @ViewBuilder
+    private func item(_ place: Location) -> some View {
+        switch layout {
+        case .rows: PlaceListRow(place: place, open: { opened = place }) { actions(place) }
+        case .photos: PlacePhotoCard(place: place, open: { opened = place }) { actions(place) }
+        }
     }
 
-    /// Android's Country sort: a card per country, with its flag and how many places are in it.
+    @ViewBuilder
+    private func actions(_ place: Location) -> some View {
+        Button("Edit", systemImage: "pencil") { editing = (place, false) }
+        Button("Add Photo", systemImage: "photo.badge.plus") { editing = (place, true) }
+        Divider()
+        Button("Share", systemImage: "square.and.arrow.up") { vm.shareLocation(location: place) }
+        Button("Duplicate", systemImage: "plus.square.on.square") { vm.duplicateLocation(location: place) }
+        Button("Collections", systemImage: "rectangle.stack") { managing = place }
+        Button("Delete", systemImage: "trash", role: .destructive) { deleting = place }
+    }
+
+    /// Android's Country sort: a heading per country, with its flag and how many places are in it.
     @ViewBuilder
     private var byCountry: some View {
         switch countryGroups.map({ onEnum(of: $0) }) {
@@ -294,13 +290,9 @@ struct PlacesView: View {
                     ForEach(Array(r.groups.enumerated()), id: \.offset) { _, group in
                         let title = group.country.map { name in group.countryCode.map { "\(flag($0)) \(name)" } ?? name } ?? "No country"
                         SectionLabel(text: title, trailing: "\(group.locations.count)").padding(.top, 6)
-                        // Lazy too: one country can hold every place, and each row loads a photo.
-                        LazyVStack(spacing: 0) {
-                            ForEach(Array(group.locations.enumerated()), id: \.element.id) { index, place in
-                                row(place, last: index == group.locations.count - 1)
-                            }
+                        VStack(spacing: layout == .rows ? 10 : 14) {
+                            ForEach(group.locations, id: \.id) { place in item(place) }
                         }
-                        .mistCard()
                     }
                 }
             }
@@ -318,104 +310,14 @@ struct PlacesView: View {
     }
 }
 
-/// A filter chip: teal when on, frosted white when off.
-private struct Chip: View {
-    let title: String
-    let selected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(selected ? Theme.onAccent : Theme.ink)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 34)
-                .background {
-                    if selected { Capsule().fill(Theme.accent) }
-                }
-        }
-        .buttonStyle(.plain)
-        .background { if !selected { Color.clear.mistCard(radius: 17) } }
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
-/// One place in the card: photo, name, "Region, Country · ★ 5.0", its tags, and a menu.
-private struct PlaceRow: View {
-    let place: Location
-    let last: Bool
-    let onShare: () -> Void
-    let onDuplicate: () -> Void
-    let onEdit: () -> Void
-    let onAddPhoto: () -> Void
-    let onCollections: () -> Void
-    let onDelete: () -> Void
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            NavigationLink(value: place) {
-                HStack(alignment: .top, spacing: 12) {
-                    RemoteImage(url: primaryPhoto(place)) {
-                        Rectangle().fill(Theme.Tone.teal.fill)
-                            .overlay(Text(place.category?.icon ?? "📍").font(.title3))
-                    }
-                    .frame(width: 48, height: 48)
-                    .clipShape(.rect(cornerRadius: Theme.Radius.thumb, style: .continuous))
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(place.name).font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
-                        Text(subtitle).font(.subheadline).foregroundStyle(Theme.muted)
-                        tags.padding(.top, 3)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.bottom, 12)
-                }
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-
-            Menu {
-                Button("Edit", systemImage: "pencil", action: onEdit)
-                Button("Add Photo", systemImage: "photo.badge.plus", action: onAddPhoto)
-                Divider()
-                Button("Share", systemImage: "square.and.arrow.up", action: onShare)
-                Button("Duplicate", systemImage: "plus.square.on.square", action: onDuplicate)
-                Button("Collections", systemImage: "rectangle.stack", action: onCollections)
-                Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(Theme.glyph)
-                    .frame(width: 32, height: 32)
-            }
-            // A glyph in a fixed 32-point target: it can't grow with the text.
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            .accessibilityLabel("More for \(place.name)")
-        }
-        .padding(.leading, 12)
-        .padding(.trailing, 6)
-        .padding(.top, 12)
-        // Under the text and the menu both, to the card's edge, as on the other lists; under
-        // the text alone it stopped short of the menu.
-        .overlay(alignment: .bottom) {
-            if !last { Rectangle().fill(Theme.separator).frame(height: 0.5).padding(.leading, 72) }
-        }
-    }
-
-    private var subtitle: String {
-        let whereabouts = whereabouts(place)
-        guard let rating = place.rating?.doubleValue, rating > 0 else { return whereabouts }
-        let stars = "★ " + rating.formatted(.number.precision(.fractionLength(0...1)))
-        return whereabouts.isEmpty ? stars : "\(whereabouts) · \(stars)"
-    }
-
-    private var tags: some View {
-        HStack(spacing: 6) {
-            if let category = place.category {
-                ToneTag(text: category.displayName, tone: categoryTone(category.name))
-            }
-            visitTag(place)
+/// Rows sit together in one grouped card, as an iOS list does; photo cards stand on their own.
+struct RowsCard: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on {
+            content.clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous)).mistCard()
+        } else {
+            content
         }
     }
 }

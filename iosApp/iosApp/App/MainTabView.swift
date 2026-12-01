@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// The tabs of the Coast Mist bar: Home, Places, Collections and World. Search is not a tab: the
-/// bar is for moving between places in the app, and Home opens search from its own bar. The map is not a tab of its own; it is half of World. Each tab keeps its own
-/// navigation stack; switching tabs keeps where each one was.
-enum AppTab: Hashable { case home, places, collections, world }
+/// The five tabs, as Android has them: Home, Places, Collections, Map and World. Search is not a
+/// tab: Home opens it from its own bar. Each tab keeps its own navigation stack; switching tabs
+/// keeps where each one was.
+enum AppTab: Hashable { case home, places, collections, map, world }
 
 struct MainTabView: View {
     @State private var selection: AppTab = .home
@@ -19,8 +19,11 @@ struct MainTabView: View {
             Tab("Collections", systemImage: "rectangle.stack", value: .collections) {
                 NavigationStack { CollectionsView() }
             }
+            Tab("Map", systemImage: "map", value: .map) {
+                NavigationStack { MapScreen() }
+            }
             Tab("World", systemImage: "globe", value: .world) {
-                NavigationStack { WorldView() }
+                NavigationStack { WorldView(openMap: { selection = .map }) }
             }
         }
         .tint(Theme.accent)
