@@ -2,29 +2,29 @@ import SwiftUI
 import ComposeApp
 
 /// A place in a list, laid out as Android's row (the photo the full height of the row on its left,
-/// the name, "Kyoto · General · ★ 5", the "…" menu) and drawn as an iOS grouped row: rows share
-/// one card with hairlines between them, and the place's state is a small tag under its name.
+/// the name, "Kyoto · General · ★ 5", the "…" menu) on a frosted card of its own. The photo sits
+/// inside the card's edge, its corners rounded to follow the card's, and the place's state is a
+/// small tag under its name.
 ///
 /// The row is a plain label with a tap: each screen decides where the place opens, which keeps
 /// it out of the value-link trap a pushed screen falls into.
 struct PlaceListRow<Actions: View>: View {
     let place: Location
-    /// The last row of its card draws no hairline under it.
-    var last = false
     let open: () -> Void
     @ViewBuilder var actions: () -> Actions
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let large = typeSize.isAccessibilitySize
-        let photoWidth: CGFloat = large ? 60 : 76
+        let inset: CGFloat = 8
         HStack(spacing: 0) {
             Button(action: open) {
                 HStack(spacing: 12) {
                     PlacePhoto(place: place, glyph: .title3)
-                        .frame(width: photoWidth)
+                        .frame(width: large ? 60 : 80)
                         .frame(maxHeight: .infinity)
-                        .clipped()
+                        // Concentric with the card: its radius less the gap between them.
+                        .clipShape(.rect(cornerRadius: Theme.Radius.card - inset, style: .continuous))
                     VStack(alignment: .leading, spacing: 3) {
                         Text(place.name).font(.body.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(large ? 4 : 2)
                         let line = rowLine(place)
@@ -33,7 +33,7 @@ struct PlaceListRow<Actions: View>: View {
                         }
                         visitTag(place).padding(.top, 3)
                     }
-                    .padding(.vertical, 12)
+                    .padding(.vertical, 4)
                     Spacer(minLength: 4)
                 }
                 .contentShape(.rect)
@@ -58,11 +58,10 @@ struct PlaceListRow<Actions: View>: View {
                     .accessibilityHidden(true)
             }
         }
-        .frame(minHeight: 76)
+        .padding(inset)
+        .frame(minHeight: 92)
         .fixedSize(horizontal: false, vertical: true)
-        .overlay(alignment: .bottom) {
-            if !last { Rectangle().fill(Theme.separator).frame(height: 0.5).padding(.leading, photoWidth + 12) }
-        }
+        .mistCard()
         .accessibilityElement(children: .contain)
     }
 
@@ -75,8 +74,8 @@ struct PlaceListRow<Actions: View>: View {
 }
 
 extension PlaceListRow where Actions == EmptyView {
-    init(place: Location, last: Bool = false, open: @escaping () -> Void) {
-        self.init(place: place, last: last, open: open) { EmptyView() }
+    init(place: Location, open: @escaping () -> Void) {
+        self.init(place: place, open: open) { EmptyView() }
     }
 }
 

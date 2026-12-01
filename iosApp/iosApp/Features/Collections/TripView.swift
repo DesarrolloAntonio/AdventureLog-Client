@@ -493,15 +493,14 @@ struct TripView: View {
         if collection.locations.isEmpty {
             Text("No places yet").foregroundStyle(Theme.muted).padding(.horizontal, 4)
         } else {
-            LazyVStack(spacing: 0) {
+            LazyVStack(spacing: 10) {
                 ForEach(collection.locations, id: \.id) { place in
-                    PlaceListRow(place: place, last: place.id == collection.locations.last?.id, open: { openedPlace = place }) {
+                    PlaceListRow(place: place, open: { openedPlace = place }) {
                         Button("Open", systemImage: "info.circle") { openedPlace = place }
                         placeActions(place)
                     }
                 }
             }
-            .modifier(RowsCard(on: true))
         }
     }
 

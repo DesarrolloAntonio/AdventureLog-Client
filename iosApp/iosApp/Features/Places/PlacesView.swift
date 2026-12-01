@@ -10,7 +10,8 @@ struct PlacesView: View {
     enum Layout: String { case rows, photos }
 
     @StateObject private var host = ViewModelHost()
-    @AppStorage("places.layout") private var layout: Layout = .rows
+    // Photos first; under a new key, so a list chosen under the old default starts on photos too.
+    @AppStorage("places.view") private var layout: Layout = .photos
     @State private var places: [Location] = []
     @State private var status = PagingStatus(isRefreshing: true, isLoadingMore: false, endReached: false, error: nil)
     @State private var counts: UserStats?
@@ -237,13 +238,12 @@ struct PlacesView: View {
                 }
             }
         } else {
-            LazyVStack(spacing: layout == .rows ? 0 : 14) {
+            LazyVStack(spacing: layout == .rows ? 10 : 14) {
                 ForEach(Array(places.enumerated()), id: \.element.id) { index, place in
-                    item(place, last: index == places.count - 1)
+                    item(place)
                         .onAppear { presenter.itemAccessed(index: Int32(index)) }
                 }
             }
-            .modifier(RowsCard(on: layout == .rows))
             Group {
                 if status.isLoadingMore {
                     ProgressView().frame(maxWidth: .infinity, minHeight: 56)
@@ -256,9 +256,9 @@ struct PlacesView: View {
     }
 
     @ViewBuilder
-    private func item(_ place: Location, last: Bool) -> some View {
+    private func item(_ place: Location) -> some View {
         switch layout {
-        case .rows: PlaceListRow(place: place, last: last, open: { opened = place }) { actions(place) }
+        case .rows: PlaceListRow(place: place, open: { opened = place }) { actions(place) }
         case .photos: PlacePhotoCard(place: place, open: { opened = place }) { actions(place) }
         }
     }
@@ -290,10 +290,9 @@ struct PlacesView: View {
                     ForEach(Array(r.groups.enumerated()), id: \.offset) { _, group in
                         let title = group.country.map { name in group.countryCode.map { "\(flag($0)) \(name)" } ?? name } ?? "No country"
                         SectionLabel(text: title, trailing: "\(group.locations.count)").padding(.top, 6)
-                        VStack(spacing: layout == .rows ? 0 : 14) {
-                            ForEach(group.locations, id: \.id) { place in item(place, last: place.id == group.locations.last?.id) }
+                        VStack(spacing: layout == .rows ? 10 : 14) {
+                            ForEach(group.locations, id: \.id) { place in item(place) }
                         }
-                        .modifier(RowsCard(on: layout == .rows))
                     }
                 }
             }
