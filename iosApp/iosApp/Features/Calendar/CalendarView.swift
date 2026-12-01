@@ -9,6 +9,9 @@ struct CalendarView: View {
     @State private var state: CalendarUiState?
     @State private var month = Calendar.mondayFirst.dateInterval(of: .month, for: .now)!.start
     @State private var selected: Date?
+    /// The event opened. A value link would not do: this screen is pushed by a view link, and a
+    /// value pushed above one finds no destination and does nothing.
+    @State private var opened: CalendarEvent?
 
     private var vm: CalendarViewModel { host.owner.calendarViewModel() }
     private let cal = Calendar.mondayFirst
@@ -70,7 +73,7 @@ struct CalendarView: View {
                 Button("Today") { withAnimation { month = cal.dateInterval(of: .month, for: .now)!.start; selected = nil } }
             }
         }
-        .navigationDestination(for: CalendarEvent.self) { event in
+        .navigationDestination(item: $opened) { event in
             if event.type == "visit" {
                 PlaceView(placeId: event.resourceId, name: event.title)
             } else {
@@ -215,7 +218,7 @@ struct CalendarView: View {
                 ForEach(Array(comingUp.enumerated()), id: \.element.event.id) { index, trip in
                     let days = cal.dateComponents([.day], from: today, to: trip.start).day ?? 0
                     let when = days > 1 ? "in \(days) days" : days == 1 ? "tomorrow" : "on now"
-                    NavigationLink(value: trip.event) {
+                    Button { opened = trip.event } label: {
                         EventRow(icon: "rectangle.stack", tone: .teal, title: trip.event.title,
                                  detail: DayRange(start: Self.day(trip.event.start), end: Self.day(trip.event.end))?.shortText ?? "",
                                  trailing: when, last: index == comingUp.count - 1)
@@ -297,7 +300,7 @@ struct CalendarView: View {
                 let detail = visit
                     ? [event.locationLabel, event.collectionName ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
                     : DayRange(start: Self.day(event.start), end: Self.day(event.end))?.shortText ?? ""
-                NavigationLink(value: event) {
+                Button { opened = event } label: {
                     EventRow(icon: visit ? "mappin" : "rectangle.stack", tone: visit ? .coral : .teal,
                              title: event.title, detail: detail.isEmpty ? (visit ? "Visit" : "Trip") : detail,
                              trailing: showDate ? date?.formatted(.dateTime.day().month(.abbreviated)) : nil,

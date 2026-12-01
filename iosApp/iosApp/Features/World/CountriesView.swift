@@ -155,7 +155,9 @@ private struct AllCountriesView: View {
     var body: some View {
         List {
             ForEach(state.filteredCountries, id: \.id) { country in
-                NavigationLink(value: country) {
+                // A view link: this list is pushed by `isPresented`, and a value pushed above it finds no
+                // destination and does nothing.
+                NavigationLink { CountryView(country: country) } label: {
                     HStack(spacing: 12) {
                         Text(flag(country.countryCode)).font(.title2)
                         VStack(alignment: .leading, spacing: 1) {

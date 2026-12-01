@@ -31,6 +31,9 @@ struct TripView: View {
     @State private var state = CollectionDetailUiState(collection: nil, isLoading: true, errorMessage: nil)
     @State private var page: Page = .itinerary
     @State private var working = false
+    /// The place opened. Not a value link: Home, Search, a place and the calendar push this screen
+    /// with a view link or an item, and a value pushed above those finds no destination.
+    @State private var openedPlace: Location?
     @State private var message: String?
     @State private var form: Form?
     @State private var userId: String?
@@ -150,7 +153,7 @@ struct TripView: View {
         } message: { _ in
             Text("The place stays in Places and in its other collections.")
         }
-        .navigationDestination(for: Location.self) { PlaceView(placeId: $0.id, name: $0.name, subtitle: whereabouts($0)) }
+        .navigationDestination(item: $openedPlace) { PlaceView(placeId: $0.id, name: $0.name, subtitle: whereabouts($0)) }
         .refreshable { vm.loadCollection(collectionId: collectionId) }
         .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { vm.clearActionMessage() } })) {
             Button("OK", role: .cancel) {}
@@ -267,7 +270,7 @@ struct TripView: View {
                     Group {
                     switch item {
                     case .place(let place):
-                        NavigationLink(value: place) {
+                        Button { openedPlace = place } label: {
                             TripRow(kind: .location, title: place.name, subtitle: whereabouts(place), showsKind: false,
                                     last: last, chevron: true)
                         }
@@ -370,7 +373,7 @@ struct TripView: View {
                 let last = index == items.count - 1
                 Group {
                     if let place = place(for: item, in: collection) {
-                        NavigationLink(value: place) {
+                        Button { openedPlace = place } label: {
                             TripRow(kind: item.kind, title: item.title, subtitle: item.subtitle ?? whereabouts(place), last: last, chevron: true)
                         }
                         .buttonStyle(.plain)
