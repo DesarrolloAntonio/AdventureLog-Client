@@ -1,85 +1,111 @@
 import SwiftUI
 import ComposeApp
 
-/// How Collections is sorted and which trips it shows, as Android's sort sheet has it. Choices
-/// apply on Done, so the list behind doesn't reload on every tap.
+/// Filter & sort, as Android's sheet: which trips show by where they stand (on Mine), then the
+/// order as a list with a tick and which way. Every choice applies as it is tapped.
 struct CollectionsFilterSheet: View {
     let vm: CollectionsViewModel
+    let sort: CollectionSortOptions
+    let status: TripStatus?
+    /// Trip status only means something on Mine: the server's shared and archived lists are whole.
+    let showsStatus: Bool
     @Environment(\.dismiss) private var dismiss
 
-    @State private var sortField: CollectionSortField
-    @State private var ascending: Bool
-    @State private var status: TripStatus?
-
-    init(vm: CollectionsViewModel, sort: CollectionSortOptions, status: TripStatus?) {
-        self.vm = vm
-        _sortField = State(initialValue: sort.sortField)
-        _ascending = State(initialValue: sort.sortDirection == .ascending)
-        _status = State(initialValue: status)
-    }
+    private static let statuses: [(TripStatus?, String)] = [
+        (nil, "All"), (.folder, "📁 Folder"), (.upcoming, "🚀 Upcoming"), (.inProgress, "🎯 In progress"), (.completed, "🏁 Completed"),
+    ]
+    private static let fields: [(CollectionSortField, String, String)] = [
+        (.updatedAt, "Recently updated", "clock.arrow.circlepath"), (.startDate, "Start date", "calendar"), (.name, "Name", "textformat"),
+    ]
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Show") {
-                    Picker("Show", selection: $status) {
-                        Text("Every collection").tag(TripStatus?.none)
-                        Text("On now").tag(TripStatus?.some(.inProgress))
-                        Text("Planned").tag(TripStatus?.some(.upcoming))
-                        Text("Past").tag(TripStatus?.some(.completed))
-                        Text("Folders").tag(TripStatus?.some(.folder))
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                }
-
-                Section {
-                    Picker("Sort by", selection: $sortField) {
-                        Text("Where they stand").tag(CollectionSortField.updatedAt)
-                        Text("Name").tag(CollectionSortField.name)
-                        Text("Start date").tag(CollectionSortField.startDate)
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-
-                    if sortField != .updatedAt {
-                        Picker("Order", selection: $ascending) {
-                            Text(sortField == .name ? "Z–A" : "Newest first").tag(false)
-                            Text(sortField == .name ? "A–Z" : "Oldest first").tag(true)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if showsStatus {
+                        SheetHeading(text: "Trip status")
+                        FlowLayout(spacing: 8) {
+                            ForEach(Self.statuses.indices, id: \.self) { i in
+                                let option = Self.statuses[i]
+                                SheetPill(title: option.1, systemImage: status == option.0 ? "checkmark" : nil,
+                                          active: status == option.0) {
+                                    vm.onStatusFilterChanged(status: option.0)
+                                }
+                            }
                         }
-                        .pickerStyle(.segmented)
+                        .padding(.bottom, 6)
                     }
-                } header: {
-                    Text("Sort by")
-                } footer: {
-                    Text(sortField == .updatedAt
-                         ? "On now first, then planned, past and folders, each in date order."
-                         : "One list in this order, without the groups.")
+
+                    SheetHeading(text: "Sort by")
+                    VStack(spacing: 0) {
+                        ForEach(Self.fields.indices, id: \.self) { i in
+                            let field = Self.fields[i]
+                            SheetChoiceRow(title: field.1, systemImage: field.2, selected: sort.sortField == field.0,
+                                           last: i == Self.fields.count - 1) {
+                                apply(field.0, field.0 == .name ? .ascending : .descending)
+                            }
+                        }
+                    }
+                    .clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
+                    .mistCard()
+                    .padding(.bottom, 6)
+
+                    SheetHeading(text: "Direction")
+                    let words = sort.sortField == .name ? ("A → Z", "Z → A") : ("Oldest first", "Newest first")
+                    CountSegments(
+                        options: [(SortDirection.ascending, words.0, nil), (SortDirection.descending, words.1, nil)],
+                        selection: Binding(get: { sort.sortDirection }, set: { apply(sort.sortField, $0) })
+                    )
                 }
+                .padding(16)
             }
-            .navigationTitle("Filters")
+            .mistBackground()
+            .navigationTitle("Filter & sort")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Reset") {
-                        sortField = .updatedAt
-                        ascending = false
-                        status = nil
+                        vm.onStatusFilterChanged(status: nil)
+                        apply(.updatedAt, .descending)
                     }
+                    .disabled(status == nil && sort.sortField == .updatedAt && sort.sortDirection == .descending)
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { apply(); dismiss() }
-                }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.fraction(0.8), .large])
     }
 
-    private func apply() {
-        // "Where they stand" is the server's default order (last updated, newest first): the
-        // groups then put the trips in date order themselves.
-        let direction: SortDirection = sortField == .updatedAt ? .descending : (ascending ? .ascending : .descending)
-        vm.onSortOptionsChanged(options: CollectionSortOptions(sortField: sortField, sortDirection: direction))
-        vm.onStatusFilterChanged(status: status)
+    private func apply(_ field: CollectionSortField, _ direction: SortDirection) {
+        vm.onSortOptionsChanged(options: CollectionSortOptions(sortField: field, sortDirection: direction))
+    }
+}
+
+/// Lays its children out in rows, wrapping to the next when one is full: Android's FlowRow.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, widest: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width { x = 0; y += row + spacing; row = 0 }
+            x += size.width + spacing
+            widest = max(widest, x - spacing)
+            row = max(row, size.height)
+        }
+        return CGSize(width: min(widest, width), height: y + row)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + size.width > bounds.maxX { x = bounds.minX; y += row + spacing; row = 0 }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            row = max(row, size.height)
+        }
     }
 }

@@ -1,9 +1,10 @@
 import SwiftUI
 import ComposeApp
 
-/// Collections, as the Mist-Collections artboard draws it: Mine / Shared / Archived / Invites, the
-/// next trip as the teal card, then the rest grouped by where they stand (on now, planned, past,
-/// folders), each a frosted card with its cover, dates, size and status.
+/// Collections, as Android lays it out: a search field with Filter & sort beside it, Mine / Shared
+/// / Archived / Invites under it, the trip status filter when one is on, then the collections in
+/// the chosen order as tickets: the cover the full height on the left, the name, DATES and PLACES,
+/// and the "…" menu.
 struct CollectionsView: View {
     @StateObject private var host = ViewModelHost()
     @State private var tab: CollectionsTab = .mine
@@ -33,18 +34,27 @@ struct CollectionsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Picker("Show", selection: Binding(get: { tab }, set: { vm.onTabSelected(tab: $0) })) {
-                    Text("Mine").tag(CollectionsTab.mine)
-                    Text("Shared").tag(CollectionsTab.shared)
-                    Text("Archived").tag(CollectionsTab.archived)
-                    Text(invites.isEmpty ? "Invites" : "Invites · \(invites.count)").tag(CollectionsTab.invites)
-                }
-                .pickerStyle(.segmented)
-                .padding(.bottom, 12)
-
-                if tab != .invites {
+                HStack(spacing: 10) {
                     SearchField(text: $query, prompt: "Search collections")
-                        .padding(.bottom, 16)
+                    RoundFieldButton(systemImage: "slider.horizontal.3", label: "Filter and sort", badge: activeFilters) {
+                        showFilters = true
+                    }
+                    .disabled(tab == .invites)
+                }
+                CountSegments(
+                    options: [(CollectionsTab.mine, "Mine", nil), (CollectionsTab.shared, "Shared", nil),
+                              (CollectionsTab.archived, "Archived", nil), (CollectionsTab.invites, "Invites", invites.isEmpty ? nil : invites.count)],
+                    selection: Binding(get: { tab }, set: { vm.onTabSelected(tab: $0) })
+                )
+                .padding(.top, 12)
+                .padding(.bottom, statusFilter == nil || tab == .invites ? 16 : 10)
+
+                if let statusFilter, tab != .invites {
+                    SheetPill(title: Self.statusName(statusFilter), trailingImage: "xmark", active: true) {
+                        vm.onStatusFilterChanged(status: nil)
+                    }
+                    .accessibilityLabel("\(Self.statusName(statusFilter)), remove filter")
+                    .padding(.bottom, 16)
                 }
 
                 switch tab {
@@ -61,19 +71,14 @@ struct CollectionsView: View {
         .navigationTitle("Collections")
         .navigationSubtitle(count == 1 ? "1 collection" : "\(count) collections")
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Button { showFilters = true } label: { Image(systemName: "arrow.up.arrow.down") }
-                    .accessibilityLabel(activeFilters > 0 ? "Sort and filter, \(activeFilters) on" : "Sort and filter")
-                    .badge(activeFilters)
-                    // A toolbar keeps the badge it first drew; a new identity redraws it.
-                    .id(activeFilters)
+            ToolbarItem(placement: .topBarTrailing) {
                 Button { creating = true } label: { Image(systemName: "plus") }
                     .accessibilityLabel("New collection")
             }
         }
         .navigationDestination(for: UltraSlimCollection.self) { TripView(collectionId: $0.id, name: $0.name, subtitle: dates($0)) }
         .sheet(isPresented: $creating) { CollectionFormView { presenter.refresh() } }
-        .sheet(isPresented: $showFilters) { CollectionsFilterSheet(vm: vm, sort: sort, status: statusFilter) }
+        .sheet(isPresented: $showFilters) { CollectionsFilterSheet(vm: vm, sort: sort, status: statusFilter, showsStatus: tab == .mine) }
         .onChange(of: query) { _, v in vm.onSearchQueryChange(query: v.trimmingCharacters(in: .whitespaces)) }
         .task { for await o in vm.sortOptions { sort = o } }
         .task { for await f in vm.statusFilter { statusFilter = f } }
@@ -147,9 +152,9 @@ struct CollectionsView: View {
         } else if mine.isEmpty {
             ContentUnavailableView("No collections yet", systemImage: "rectangle.stack",
                                    description: Text("Group places into a trip, or into a folder of your own."))
-        } else if sort.sortField != .updatedAt {
-            // A sort of their own: one list in that order, as the server sends it.
-            VStack(spacing: 10) {
+        } else {
+            // In the order the filter sheet sets (last updated, newest first, by default), as Android.
+            LazyVStack(spacing: 10) {
                 ForEach(Array(mine.enumerated()), id: \.element.id) { index, collection in
                     CollectionCard(collection: collection, menu: { menu(collection) })
                         .onAppear { presenter.itemAccessed(index: Int32(index)) }
@@ -158,60 +163,6 @@ struct CollectionsView: View {
                     ProgressView().frame(maxWidth: .infinity, minHeight: 56)
                 }
             }
-        } else {
-            let next = upNext
-            VStack(alignment: .leading, spacing: 0) {
-                if let next {
-                    NavigationLink(value: next) { UpNextCard(collection: next) }
-                        .buttonStyle(.plain)
-                        .contextMenu { menu(next) }
-                }
-                let groups = groups(excluding: next?.id)
-                ForEach(groups, id: \.title) { group in
-                    // Under the picker the first label needs no gap of its own: 16 + 20 stood out.
-                    SectionLabel(text: group.title)
-                        .padding(.top, next == nil && group.title == groups.first?.title ? 4 : 20)
-                        .padding(.bottom, 8)
-                    VStack(spacing: 10) {
-                        ForEach(group.items, id: \.id) { collection in
-                            CollectionCard(collection: collection, menu: { menu(collection) })
-                                .onAppear {
-                                    if let i = mine.firstIndex(where: { $0.id == collection.id }) {
-                                        presenter.itemAccessed(index: Int32(i))
-                                    }
-                                }
-                        }
-                    }
-                }
-                if status.isLoadingMore {
-                    ProgressView().frame(maxWidth: .infinity, minHeight: 56)
-                }
-            }
-        }
-    }
-
-    /// The trip on now, or else the soonest one ahead.
-    private var upNext: UltraSlimCollection? {
-        mine.first { $0.status == .inProgress }
-            ?? mine.filter { $0.status == .upcoming }.min { ($0.daysUntilStart?.intValue ?? .max) < ($1.daysUntilStart?.intValue ?? .max) }
-    }
-
-    private struct Group { let title: String; let items: [UltraSlimCollection] }
-
-    private func groups(excluding id: String?) -> [Group] {
-        let rest = mine.filter { $0.id != id }
-        let order: [(TripStatus, String)] = [(.inProgress, "On now"), (.upcoming, "Planned"), (.completed, "Past"), (.folder, "Folders")]
-        return order.compactMap { status, title in
-            // In date order, as the headings promise: the server sends them by last update, which
-            // put a 2025 trip between two from 2026.
-            let items = rest.filter { $0.status == status }.sorted { a, b in
-                switch status {
-                case .completed: (a.endDate ?? a.startDate ?? "") > (b.endDate ?? b.startDate ?? "")
-                case .upcoming, .inProgress: (a.startDate ?? "~") < (b.startDate ?? "~")
-                default: a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
-                }
-            }
-            return items.isEmpty ? nil : Group(title: title, items: items)
         }
     }
 
@@ -219,7 +170,16 @@ struct CollectionsView: View {
 
     /// Sort and status away from the default, for the button's badge (the tab has its own picker).
     private var activeFilters: Int {
-        (statusFilter != nil ? 1 : 0) + (sort.sortField != .updatedAt ? 1 : 0)
+        (statusFilter != nil ? 1 : 0) + (sort.sortField != .updatedAt || sort.sortDirection != .descending ? 1 : 0)
+    }
+
+    static func statusName(_ status: TripStatus) -> String {
+        switch status {
+        case .folder: "📁 Folder"
+        case .upcoming: "🚀 Upcoming"
+        case .inProgress: "🎯 In progress"
+        default: "🏁 Completed"
+        }
     }
 
     private var narrowing: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty || statusFilter != nil }
@@ -271,7 +231,7 @@ struct CollectionsView: View {
                 description: Text(tab == .shared ? "Collections other people share with you show up here." : "Collections you archive wait here.")
             )
         } else {
-            VStack(spacing: 10) {
+            LazyVStack(spacing: 10) {
                 ForEach(collections, id: \.id) { collection in
                     CollectionCard(collection: collection, menu: { menu(collection) })
                 }
@@ -367,51 +327,8 @@ func dates(_ collection: UltraSlimCollection) -> String {
     return "\(range.shortText) · \(places)"
 }
 
-/// The next trip in teal: when, what it is, how big, and its cover on the right.
-private struct UpNextCard: View {
-    let collection: UltraSlimCollection
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 6) {
-                Label(eyebrow, systemImage: "calendar")
-                    .font(.caption.weight(.bold))
-                    .tracking(0.9)
-                    .foregroundStyle(.white.opacity(0.9))
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                Spacer(minLength: 8)
-                Text(collection.name).font(.title2.weight(.heavy))
-                Text(dates(collection)).font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.92))
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            if let cover = collection.featuredImage {
-                RemoteImage(url: cover) { Color.white.opacity(0.15) }
-                    .frame(width: 94, height: 116)
-                    .clipShape(.rect(cornerRadius: 16, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.5)))
-                    .accessibilityHidden(true)
-            }
-        }
-        .padding(18)
-        .frame(minHeight: 146)
-        .background { HeroGlow().clipShape(.rect(cornerRadius: Theme.Radius.hero)) }
-        .heroCard()
-        .accessibilityElement(children: .combine)
-    }
-
-    private var eyebrow: String {
-        if collection.status == .inProgress { return "ON NOW" }
-        guard let days = collection.daysUntilStart?.intValue else { return "UP NEXT" }
-        switch days {
-        case ...0: return "UP NEXT · TODAY"
-        case 1: return "UP NEXT · TOMORROW"
-        default: return "UP NEXT · IN \(days) DAYS"
-        }
-    }
-}
-
-/// One collection: cover, name, dates and size, its status tag, a chevron; long-press for more.
+/// A collection as Android's ticket: the cover the full height of the card on the left, past a
+/// perforation the name, then DATES and PLACES as the stubs a ticket would print, and the "…" menu.
 private struct CollectionCard<Menu: View>: View {
     let collection: UltraSlimCollection
     @ViewBuilder let menu: () -> Menu
@@ -419,42 +336,73 @@ private struct CollectionCard<Menu: View>: View {
 
     var body: some View {
         NavigationLink(value: collection) {
-            // At the accessibility sizes the cover goes above, so the text gets the whole width.
-            (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 14))) {
+            HStack(spacing: 0) {
                 RemoteImage(url: collection.featuredImage) {
                     Rectangle().fill(Theme.Tone.teal.fill)
-                        .overlay(Image(systemName: "rectangle.stack").foregroundStyle(Theme.Tone.teal.ink))
+                        .overlay(Image(systemName: "rectangle.stack").font(.title2).foregroundStyle(Theme.Tone.teal.ink))
                 }
-                .frame(width: 64, height: 64)
-                .clipShape(.rect(cornerRadius: 14, style: .continuous))
+                .frame(width: typeSize.isAccessibilitySize ? 88 : 116)
+                .frame(maxHeight: .infinity)
+                .overlay(alignment: .trailing) {
+                    Rectangle()
+                        .stroke(Theme.separator, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                        .frame(width: 1)
+                }
 
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(collection.name).font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
-                    Text(dates(collection)).font(.subheadline).foregroundStyle(Theme.muted)
-                    statusTag.padding(.top, 2)
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(collection.name)
+                        .font(.title3.weight(.heavy))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(2)
+                        .padding(.trailing, 32)
+                    HStack(alignment: .top, spacing: 18) {
+                        stub("Dates", dates)
+                        stub("Places", "\(collection.adventureCount)")
+                    }
                 }
-                if !typeSize.isAccessibilitySize {
-                    Spacer(minLength: 8)
-                    Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.glyph)
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 14)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(12)
+            .frame(minHeight: 116)
+            .fixedSize(horizontal: false, vertical: true)
+            .clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
             .mistCard()
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .overlay(alignment: .topTrailing) {
+            SwiftUI.Menu { menu() } label: {
+                Image(systemName: "ellipsis")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Theme.glyph)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+            }
+            .padding(.top, 2)
+            .padding(.trailing, 2)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .accessibilityLabel("More for \(collection.name)")
+        }
         .contextMenu { menu() }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 
-    @ViewBuilder
-    private var statusTag: some View {
-        switch collection.status {
-        case .upcoming: ToneTag(text: "Planned", tone: .coral)
-        case .inProgress: ToneTag(text: "On now", tone: .teal)
-        case .completed: ToneTag(text: "Completed", tone: .green, systemImage: "checkmark")
-        default: ToneTag(text: "Folder", tone: .blue)
+    /// "10–22 OCT", or "—" for a folder with no dates.
+    private var dates: String {
+        DayRange(start: collection.startDate, end: collection.endDate)?.shortText.uppercased() ?? "—"
+    }
+
+    private func stub(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label.uppercased())
+                .font(.caption2.weight(.bold)).tracking(0.8)
+                .foregroundStyle(Theme.muted)
+            Text(value)
+                .font(.headline.weight(.heavy))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
     }
 }
