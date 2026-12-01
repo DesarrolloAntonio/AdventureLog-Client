@@ -66,7 +66,7 @@ all, in Apple's idiom. It is not distributed yet.
     <td align="center" width="33%"><img src="docs/screenshots/ios-place.png" width="235" alt="A place on iOS"/><br/><sub><b>A place</b><br/>photos, directions, visits</sub></td>
   </tr>
   <tr>
-    <td align="center" width="33%"><img src="docs/screenshots/ios-collections.png" width="235" alt="Collections on iOS"/><br/><sub><b>Collections</b><br/>trips as tickets; yours, shared, archived, invites</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/ios-collections.png" width="235" alt="Collections on iOS"/><br/><sub><b>Collections</b><br/>yours, shared, archived and invites</sub></td>
     <td align="center" width="33%"><img src="docs/screenshots/ios-trip.png" width="235" alt="A trip on iOS"/><br/><sub><b>A trip</b><br/>items, itinerary, map, stats and nearby</sub></td>
     <td align="center" width="33%"><img src="docs/screenshots/ios-calendar.png" width="235" alt="Calendar on iOS"/><br/><sub><b>Calendar</b><br/>trips and visits by month</sub></td>
   </tr>
