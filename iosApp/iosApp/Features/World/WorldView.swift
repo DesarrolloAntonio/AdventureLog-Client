@@ -1,199 +1,256 @@
 import SwiftUI
-import MapKit
 import ComposeApp
 
-/// World, as the Mist canvas splits it: a Map of every place and the Countries visited, under one
-/// switch at the top.
+/// The World tab, as Android's: search for a country (and the map beside it), the passport page
+/// with how many countries out of all of them and the regions behind them, your stamps, then every
+/// country, narrowed by region and by how far through it you are.
 struct WorldView: View {
-    enum Page: Hashable { case map, countries }
-
-    @State private var page: Page = .map
-
-    var body: some View {
-        Group {
-            switch page {
-            case .map: WorldMap(switcher: switcher)
-            case .countries: CountriesView().mistBackground()
-            }
-        }
-        .toolbar {
-            if page == .countries {
-                ToolbarItem(placement: .principal) { switcher }
-            }
-        }
-        // Large on both pages: a mode switched at runtime never opened the title out, and
-        // screens pushed from an inline bar open with their own large titles folded.
-        .navigationTitle(page == .countries ? "World" : "")
-        .navigationBarTitleDisplayMode(.large)
-        // The map runs to the top with no bar over it: the bar laid a blurred band with a hard
-        // edge over the map. Its switch floats in the bar's place instead.
-        .toolbarVisibility(page == .map ? .hidden : .automatic, for: .navigationBar)
-    }
-
-    private var switcher: some View {
-        Picker("View", selection: $page) {
-            Text("Map").tag(Page.map)
-            Text("Countries").tag(Page.countries)
-        }
-        .pickerStyle(.segmented)
-        .frame(width: 220)
-    }
-}
-
-/// Every place on the map, framed on the biggest group; a pin opens its place.
-private struct WorldMap<Switcher: View>: View {
-    /// The Map/Countries switch, floating where the bar holds it on the Countries page.
-    let switcher: Switcher
+    /// Switches to the Map tab.
+    let openMap: () -> Void
 
     @StateObject private var host = ViewModelHost()
-    /// Nil until the shared map state first arrives (Swift can't build its defaults).
-    @State private var state: MapUiState?
-    @State private var selected: Location?
-    /// The pin tapped last: its card, with the place and the way there, as on Android.
-    @State private var focused: Location?
-    @State private var showFilters = false
-    @State private var satellite = false
-    @State private var camera: MapCameraPosition = .automatic
-    @State private var viewport = MapViewport()
+    @State private var state = WorldUiState(isLoading: true, countries: [], filteredCountries: [], visitedCountriesCount: 0,
+                                            completeCountriesCount: 0, partiallyVisitedCount: 0, totalCountriesCount: 0,
+                                            selectedRegion: .all, searchQuery: "", filterMode: .all, error: nil)
+    @State private var query = ""
+    /// The country opened, from a stamp or a row.
+    @State private var opened: Country?
 
-    /// Every place with coordinates, not a page of them, with the shared filters' choice of pins.
-    private var vm: MapViewModel { host.owner.mapViewModel() }
-    private var places: [Location] { state.map { MapUiStateKt.mapMarkers($0.locations, filters: $0.filters) } ?? [] }
-
-    /// Filters away from "everything", for the button's look: layers only add, so they don't count.
-    private var narrowed: Bool {
-        guard let f = state?.filters else { return false }
-        return !f.showVisited || !f.showPlanned || !f.selectedCategories.isEmpty
-    }
+    private var vm: WorldViewModel { host.owner.worldViewModel() }
 
     var body: some View {
-        GeometryReader { geo in
-            PlacesMap(places: places, satellite: satellite, camera: $camera,
-                      regions: state?.filters.showRegions == true ? state?.visitedRegions ?? [] : [],
-                      cities: state?.filters.showCities == true ? state?.visitedCities ?? [] : []) { place in
-                withAnimation(.snappy) { focused = place }
-            }
-                .ignoresSafeArea()
-                .overlay(alignment: .bottom) {
-                    if let focused {
-                        PinCard(place: focused, open: { selected = focused }, close: { withAnimation(.snappy) { self.focused = nil } })
-                            .padding(.horizontal, 16)
-                            // Above the floating tab bar.
-                            .padding(.bottom, 8)
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 10) {
+                    SearchField(text: $query, prompt: "Search countries")
+                    RoundFieldButton(systemImage: "map", label: "Map", action: openMap)
                 }
-                .overlay(alignment: .top) {
-                    // The bar's row: the switch in the middle, the map style where Countries has search.
-                    ZStack {
-                        switcher.padding(4).glassEffect(.regular.interactive(), in: .capsule)
-                        HStack {
-                            Button { showFilters = true } label: {
-                                Image(systemName: narrowed ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
-                                    .font(.system(size: 17, weight: .semibold))
-                                    .frame(width: 44, height: 44)
-                            }
-                            .glassEffect(.regular.interactive(), in: .circle)
-                            .tint(narrowed ? Theme.accent : .primary)
-                            .accessibilityLabel(narrowed ? "Map filters, on" : "Map filters")
-                            Spacer()
-                            Button { satellite.toggle() } label: {
-                                Image(systemName: satellite ? "map" : "globe.europe.africa")
-                                    .font(.system(size: 17, weight: .semibold))
-                                    .frame(width: 44, height: 44)
-                            }
-                            .glassEffect(.regular.interactive(), in: .circle)
-                            .tint(.primary)
-                            .accessibilityLabel(satellite ? "Standard map" : "Satellite map")
-                        }
+
+                if state.countries.isEmpty, state.isLoading {
+                    ProgressView().controlSize(.large).frame(maxWidth: .infinity).padding(.top, 120)
+                } else if state.countries.isEmpty, let error = state.error {
+                    ContentUnavailableView {
+                        Label("Couldn't load countries", systemImage: "wifi.exclamationmark")
+                    } description: {
+                        Text(error)
+                    } actions: {
+                        Button("Try again") { vm.onRefresh() }.buttonStyle(.glassProminent)
                     }
-                    .frame(height: 44)
-                    .padding(.horizontal, 16)
-                }
-                .onChange(of: geo.size, initial: true) {
-                    viewport = MapViewport(
-                        size: CGSize(width: geo.size.width, height: geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom),
-                        // The floating row, plus a pin's height: a pin stands above its point.
-                        top: geo.safeAreaInsets.top + 44 + 52,
-                        bottom: geo.safeAreaInsets.bottom + 8
+                    .padding(.top, 60)
+                } else {
+                    passport.padding(.top, 16)
+                    // While searching or narrowing, the stamps would only stand between the field
+                    // and what it found.
+                    if !narrowing, !visited.isEmpty { stamps.padding(.top, 24) }
+                    regionMenu.padding(.top, 24)
+                    CountSegments(
+                        options: [(FilterMode.all, "All", nil), (FilterMode.complete, "Complete", nil),
+                                  (FilterMode.partial, "Partial", nil), (FilterMode.notVisited, "Not visited", nil)],
+                        selection: Binding(get: { state.filterMode }, set: { vm.onFilterModeChanged(filterMode: $0) })
                     )
+                    .padding(.top, 12)
+                    countries.padding(.top, 16)
                 }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+            .padding(.bottom, 120)
         }
-        .navigationDestination(item: $selected) { PlaceView(placeId: $0.id, name: $0.name, subtitle: whereabouts($0)) }
-        .sheet(isPresented: $showFilters) { if let state { MapFiltersSheet(vm: vm, state: state) } }
+        .mistBackground()
+        .navigationTitle("World")
+        .navigationSubtitle(subtitle)
+        .refreshable { vm.onRefresh() }
+        .onChange(of: query) { _, v in vm.onSearchQueryChanged(query: v) }
+        .navigationDestination(item: $opened) { CountryView(country: $0) }
         .task { for await s in vm.uiState { state = s } }
-        // A card for a place the filters took off the map, or that was deleted, goes with it.
-        .onChange(of: places.map(\.id)) { _, ids in
-            if let focused, !ids.contains(focused.id) { withAnimation(.snappy) { self.focused = nil } }
+    }
+
+    private var visited: [Country] {
+        state.countries.filter { $0.numVisits > 0 }.sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
+    }
+
+    private var regionsVisited: Int { state.countries.reduce(0) { $0 + Int($1.numVisits) } }
+
+    private var narrowing: Bool {
+        !query.isEmpty || state.filterMode != .all || state.selectedRegion != .all
+    }
+
+    /// "7 countries · 14 regions", with a placeholder of the same height until loaded.
+    private var subtitle: String {
+        guard !state.countries.isEmpty else { return "Countries and regions" }
+        return "\(plural(visited.count, "country", "countries")) · \(plural(regionsVisited, "region")) visited"
+    }
+
+    // MARK: Passport
+
+    /// The passport page: how many countries, of how many, then the regions behind them and how
+    /// many countries are done or begun.
+    private var passport: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .center, spacing: 14) {
+                Text("\(visited.count)")
+                    .font(.system(size: 72, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Color(light: 0xB4F0F4, dark: 0x9BE3EA))
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(visited.count == 1 ? "country visited" : "countries visited")
+                        .font(.title3.weight(.heavy))
+                    Text("of \(state.countries.count)")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.8))
+                }
+            }
+            Line()
+                .stroke(.white.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+                .frame(height: 1.5)
+            HStack(alignment: .top, spacing: 0) {
+                figure("Regions", regionsVisited)
+                figure("Complete", Int(state.completeCountriesCount))
+                figure("Partial", Int(state.partiallyVisitedCount))
+            }
         }
-        // A place saved or deleted anywhere moves, adds or takes away a pin.
-        .onReceive(NotificationCenter.default.publisher(for: .placeSaved)) { _ in vm.refresh() }
-        // Framed on every place, not the filtered ones: a filter shouldn't swing the map around.
-        .task(id: state?.locations.map(\.id) ?? []) {
-            guard let all = state?.locations, !all.isEmpty else { return }
-            // Set once the map is on screen: a camera given before it has laid out is dropped.
-            try? await Task.sleep(for: .milliseconds(400))
-            withAnimation { camera = PlacesMap.fit(all, in: viewport) }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background { HeroGlow().clipShape(.rect(cornerRadius: Theme.Radius.hero)) }
+        .heroCard()
+        .accessibilityElement(children: .combine)
+    }
+
+    private func figure(_ label: String, _ value: Int) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label.uppercased())
+                .font(.caption2.weight(.bold)).tracking(0.8)
+                .foregroundStyle(.white.opacity(0.75))
+            Text("\(value)").font(.title2.weight(.heavy)).monospacedDigit()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: Stamps
+
+    private var stamps: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Your stamps").font(.title3.weight(.heavy)).foregroundStyle(Theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: 14) {
+                    ForEach(visited, id: \.id) { country in
+                        Button { opened = country } label: {
+                            VStack(spacing: 6) {
+                                CountryStamp(code: country.countryCode, size: 68)
+                                Text(country.name)
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(Theme.ink)
+                                    .lineLimit(1)
+                                    .frame(width: 76)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(country.name)
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+            .contentMargins(.horizontal, 16, for: .scrollContent)
+            .padding(.horizontal, -16)
+            .scrollClipDisabled()
+        }
+    }
+
+    // MARK: Countries
+
+    private var regionMenu: some View {
+        Menu {
+            Picker("Region", selection: Binding(get: { state.selectedRegion }, set: { vm.onRegionSelected(region: $0) })) {
+                ForEach(WorldRegion.allCases, id: \.self) { region in
+                    Text(region.displayName).tag(region)
+                }
+            }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "line.3.horizontal.decrease").font(.subheadline.weight(.semibold))
+                Text(state.selectedRegion.displayName).font(.body.weight(.medium)).lineLimit(1)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Theme.muted)
+            }
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 48)
+            .mistCard(radius: 24)
+        }
+        .accessibilityLabel("Region, \(state.selectedRegion.displayName)")
+    }
+
+    @ViewBuilder
+    private var countries: some View {
+        let list = state.filteredCountries
+        if list.isEmpty {
+            ContentUnavailableView {
+                Label("No countries match", systemImage: "globe")
+            } actions: {
+                Button("Show All") {
+                    query = ""
+                    vm.onFilterModeChanged(filterMode: .all)
+                    vm.onRegionSelected(region: .all)
+                }
+                .buttonStyle(.glass)
+            }
+            .padding(.top, 20)
+        } else {
+            LazyVStack(spacing: 0) {
+                ForEach(Array(list.enumerated()), id: \.element.id) { index, country in
+                    Button { opened = country } label: {
+                        CountryRow(country: country, last: index == list.count - 1)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .mistCard()
         }
     }
 }
 
-/// A tapped pin's place, as Android's map card: its photo, name and where it is, then Open and
-/// Directions, which hands the spot to Maps.
-private struct PinCard: View {
-    let place: Location
-    let open: () -> Void
-    let close: () -> Void
+/// A country: its code, its name, "3 of 15 regions · Northern Europe", a chevron.
+private struct CountryRow: View {
+    let country: Country
+    let last: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                RemoteImage(url: primaryPhoto(place)) {
-                    Theme.Tone.mint.fill.overlay(Text(place.category?.icon ?? "📍"))
-                }
-                .frame(width: 56, height: 56)
-                .clipShape(.rect(cornerRadius: 14, style: .continuous))
+        HStack(spacing: 12) {
+            CountryCode(code: country.countryCode, visited: country.numVisits > 0)
+            HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(place.name).font(.headline).foregroundStyle(Theme.ink).lineLimit(2)
-                    let whereText = whereabouts(place)
-                    if !whereText.isEmpty { Text(whereText).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(1) }
+                    Text(country.name).font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
+                    Text(detail).font(.footnote).foregroundStyle(Theme.muted).lineLimit(2)
                 }
-                Spacer(minLength: 4)
-                Button(action: close) {
-                    Image(systemName: "xmark").font(.footnote.weight(.bold)).frame(width: 30, height: 30)
-                }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .accessibilityLabel("Close")
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.glyph)
             }
-            HStack(spacing: 10) {
-                Button(action: open) {
-                    Label("Open", systemImage: "info.circle").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.glass)
-                Button(action: directions) {
-                    Label("Directions", systemImage: "arrow.triangle.turn.up.right.diamond").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.glassProminent)
-                .tint(Theme.accent)
-                .disabled(coordinate == nil)
+            .padding(.vertical, 12)
+            .frame(minHeight: 64)
+            .overlay(alignment: .bottom) {
+                if !last { Rectangle().fill(Theme.separator).frame(height: 0.5) }
             }
-            .controlSize(.large)
         }
-        .padding(14)
-        .glassEffect(.regular, in: .rect(cornerRadius: 24))
+        .padding(.horizontal, 14)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
     }
 
-    private var coordinate: CLLocationCoordinate2D? {
-        guard let lat = place.latitude.flatMap(Double.init), let lon = place.longitude.flatMap(Double.init) else { return nil }
-        return CLLocationCoordinate2D(latitude: lat, longitude: lon)
-    }
-
-    /// Maps, with the route from here already asked for.
-    private func directions() {
-        guard let coordinate else { return }
-        let item = MKMapItem(location: CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude), address: nil)
-        item.name = place.name
-        item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDefault])
+    private var detail: String {
+        let regions = "\(country.numVisits) of \(country.numRegions) regions"
+        guard let sub = country.subregion, !sub.isEmpty else { return regions }
+        return "\(regions) · \(sub)"
     }
 }
+
+/// A straight line across, for a dashed rule.
+private struct Line: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { $0.move(to: CGPoint(x: 0, y: rect.midY)); $0.addLine(to: CGPoint(x: rect.width, y: rect.midY)) }
+    }
+}
+
+extension Country: @retroactive Identifiable {}

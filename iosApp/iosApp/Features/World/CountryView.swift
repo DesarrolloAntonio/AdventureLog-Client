@@ -1,9 +1,9 @@
 import SwiftUI
 import ComposeApp
 
-/// One country, as the Mist-Country artboard draws it: its continent over the name, how many of
-/// its regions are visited as the teal card with a bar, a search field, then the visited regions
-/// and the rest, each with a tick to mark it.
+/// One country, as Android's page: its stamp and capital, how many of its regions are visited as
+/// the card with a bar, a search field, then every region in one list, the visited ones in bold,
+/// each with how many cities it has and the switch that marks it.
 struct CountryView: View {
     let country: Country
 
@@ -28,10 +28,9 @@ struct CountryView: View {
                     }
                     .padding(.top, 60)
                 } else {
-                    hero
+                    progress
                     SearchField(text: $query, prompt: "Search regions").padding(.top, 16)
-                    section("Visited", rows: state.filtered.filter(\.visited))
-                    section("Not visited yet", rows: state.filtered.filter { !$0.visited })
+                    regions.padding(.top, 12)
                 }
             }
             .padding(.horizontal, 16)
@@ -51,29 +50,32 @@ struct CountryView: View {
         .task { for await s in vm.uiState { state = s } }
     }
 
-    /// "Europe · 3 of 15 regions" — the continent stands where the canvas puts it over the title.
+    /// "Reykjavik · Northern Europe": the capital, as Android puts it under the name, then where it is.
     private var subtitle: String {
-        let regions = state.regions.isEmpty ? "\(country.numVisits) of \(country.numRegions) regions" : "\(state.visitedCount) of \(state.regions.count) regions"
-        return [Continent(subregion: country.subregion)?.name, regions].compactMap { $0 }.joined(separator: " · ")
+        [country.capital, country.subregion].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
-    private var hero: some View {
-        let total = max(state.regions.count, 1)
-        let done = Int(state.visitedCount)
-        let share = Double(done) / Double(total)
-        return VStack(alignment: .leading, spacing: 8) {
-            Label("REGIONS VISITED", systemImage: "map")
-                .font(.caption.weight(.bold)).tracking(0.9)
-                .foregroundStyle(.white.opacity(0.9))
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("\(done)").font(.system(size: 40, weight: .heavy)).monospacedDigit()
-                Text("of \(state.regions.count) · \(share.formatted(.percent.precision(.fractionLength(0...1)))) of \(country.name)")
-                    .font(.subheadline.weight(.semibold))
+    /// The stamp, "4 / 72 regions visited" and a bar of how far through it is.
+    private var progress: some View {
+        let total = state.regions.isEmpty ? Int(country.numRegions) : state.regions.count
+        let done = state.regions.isEmpty ? Int(country.numVisits) : Int(state.visitedCount)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 14) {
+                CountryStamp(code: country.countryCode, size: 60, onHero: true)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("\(done)")
+                        .font(.system(size: 44, weight: .heavy, design: .rounded))
+                        .foregroundStyle(Color(light: 0xB4F0F4, dark: 0x9BE3EA))
+                        .monospacedDigit()
+                    Text("/ \(total)").font(.title2.weight(.heavy)).monospacedDigit()
+                    Text("regions visited").font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.85))
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             }
-            ProgressView(value: share)
-                .tint(.white)
-                .background(.white.opacity(0.25), in: .capsule)
+            ProgressView(value: Double(done), total: Double(max(total, 1)))
+                .tint(Color(light: 0xB4F0F4, dark: 0x9BE3EA))
+                .background(.white.opacity(0.2), in: .capsule)
                 .accessibilityHidden(true)
         }
         .padding(18)
@@ -84,9 +86,11 @@ struct CountryView: View {
     }
 
     @ViewBuilder
-    private func section(_ title: String, rows: [RegionRow]) -> some View {
-        if !rows.isEmpty {
-            SectionLabel(text: title, trailing: "\(rows.count)").padding(.top, 20).padding(.bottom, 8)
+    private var regions: some View {
+        let rows = state.filtered
+        if rows.isEmpty {
+            ContentUnavailableView.search(text: query).padding(.top, 20)
+        } else {
             LazyVStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.element.region.id) { index, row in
                     RegionLine(row: row, last: index == rows.count - 1) { vm.onRegionToggled(regionId: row.region.id) }
@@ -97,7 +101,8 @@ struct CountryView: View {
     }
 }
 
-/// A region: its tick, its name, and "Mark visited" on the ones not ticked yet.
+/// A region: its name (bold once visited), how many cities it has, and the switch: "Mark visited"
+/// outlined, or "Visited" in teal.
 private struct RegionLine: View {
     let row: RegionRow
     let last: Bool
@@ -105,36 +110,43 @@ private struct RegionLine: View {
 
     var body: some View {
         HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(row.region.name)
+                    .font(row.visited ? .body.weight(.bold) : .body)
+                    .foregroundStyle(Theme.ink)
+                if row.region.numCities > 0 {
+                    Text(row.region.numCities == 1 ? "1 city" : "\(row.region.numCities) cities")
+                        .font(.footnote).foregroundStyle(Theme.muted)
+                }
+            }
+            Spacer(minLength: 8)
             Button(action: toggle) {
-                Image(systemName: row.visited ? "checkmark.circle.fill" : "circle")
-                    .font(.title2)
-                    .foregroundStyle(row.visited ? Theme.accent : Theme.glyph)
-                    .frame(width: 32, height: 44)
+                HStack(spacing: 4) {
+                    if row.visited { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
+                    Text(row.visited ? "Visited" : "Mark visited")
+                }
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(row.visited ? Theme.onAccent : Theme.ink)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 32)
+                .background {
+                    if row.visited {
+                        Capsule().fill(Theme.accent)
+                    } else {
+                        Capsule().strokeBorder(Theme.glyph, lineWidth: 1)
+                    }
+                }
             }
             .buttonStyle(.plain)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .accessibilityLabel(row.region.name)
             .accessibilityValue(row.visited ? "Visited" : "Not visited")
             .accessibilityHint(row.visited ? "Marks it not visited" : "Marks it visited")
-
-            HStack {
-                Text(row.region.name).foregroundStyle(Theme.ink)
-                Spacer(minLength: 8)
-                if !row.visited {
-                    Button("Mark visited", action: toggle)
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Theme.Tone.teal.ink)
-                        .padding(.horizontal, 10)
-                        .frame(minHeight: 28)
-                        .background(Theme.Tone.teal.fill, in: .rect(cornerRadius: 8, style: .continuous))
-                        .buttonStyle(.plain)
-                        .accessibilityHidden(true)
-                }
-            }
-            .frame(minHeight: 52)
-            .overlay(alignment: .bottom) {
-                if !last { Rectangle().fill(Theme.separator).frame(height: 0.5) }
-            }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 16)
+        .frame(minHeight: 60)
+        .overlay(alignment: .bottom) {
+            if !last { Rectangle().fill(Theme.separator).frame(height: 0.5).padding(.leading, 16) }
+        }
     }
 }
