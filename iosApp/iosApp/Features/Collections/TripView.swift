@@ -1,16 +1,20 @@
 import SwiftUI
 import ComposeApp
 
-/// One collection as a trip, as the Mist-Trip artboard draws it: its dates and how far off it is
-/// under the title, Itinerary / Lists / Notes, the packing list as the teal card, and the days,
-/// each a frosted card of what happens on it with a coloured dot per kind.
+/// One collection as a trip, as Android draws it: where it stands, how many days and from when to
+/// when on a ticket, its description and who sees it, then the views (Items, Itinerary, Map, Stats,
+/// Nearby). Items lists what the trip holds by kind, each place with its photo; Itinerary is the
+/// days, each a frosted card of what happens on it.
 struct TripView: View {
     let collectionId: String
     let name: String
     /// Shown under the title from the first frame, so the large title opens out (see PlaceView).
     var subtitle: String = ""
 
-    enum Page: String, Hashable, CaseIterable { case itinerary = "Itinerary", lists = "Lists", notes = "Notes", map = "Map", stats = "Stats", nearby = "Nearby" }
+    enum Page: String, Hashable, CaseIterable { case items = "Items", itinerary = "Itinerary", map = "Map", stats = "Stats", nearby = "Nearby" }
+
+    /// What Items shows: everything, or one kind of thing.
+    enum Kind: String, CaseIterable { case all = "All", places = "Places", transport = "Transport", lodging = "Lodging", notes = "Notes", checklists = "Checklists" }
 
     /// A form over the trip: something new in it, or one of its things to edit.
     enum Form: Identifiable {
@@ -29,7 +33,8 @@ struct TripView: View {
 
     @StateObject private var host = ViewModelHost()
     @State private var state = CollectionDetailUiState(collection: nil, isLoading: true, errorMessage: nil)
-    @State private var page: Page = .itinerary
+    @State private var page: Page = .items
+    @State private var kind: Kind = .all
     @State private var working = false
     /// The place opened. Not a value link: Home, Search, a place and the calendar push this screen
     /// with a view link or an item, and a value pushed above those finds no destination.
@@ -52,17 +57,17 @@ struct TripView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if let collection = state.collection {
-                    // Six views, as on Android and the web: more than a segmented control holds.
+                    TripHeader(collection: collection).padding(.bottom, 18)
+                    // Five views, as on Android and the web: more than a segmented control holds.
                     ChoiceChips(
                         options: Page.allCases.map { ($0.rawValue, $0.rawValue) },
-                        selection: Binding(get: { page.rawValue }, set: { page = Page(rawValue: $0) ?? .itinerary })
+                        selection: Binding(get: { page.rawValue }, set: { page = Page(rawValue: $0) ?? .items })
                     )
                     .padding(.bottom, 16)
 
                     switch page {
+                    case .items: items(collection)
                     case .itinerary: itinerary(collection)
-                    case .lists: lists(collection)
-                    case .notes: notes(collection)
                     case .map: TripMap(collection: collection)
                     case .stats: TripStats(collection: collection)
                     case .nearby: TripNearby(collection: collection) { vm.loadCollection(collectionId: collectionId) }
@@ -220,7 +225,7 @@ struct TripView: View {
     private func itinerary(_ collection: ComposeApp.Collection) -> some View {
         let hero = collection.checklists.first
         if let hero {
-            Button { page = .lists } label: { ChecklistCard(list: hero) }
+            Button { page = .items; kind = .checklists } label: { ChecklistCard(list: hero) }
                 .buttonStyle(.plain)
                 .accessibilityHint("Opens the lists")
                 .padding(.bottom, 20)
@@ -272,7 +277,7 @@ struct TripView: View {
                     case .place(let place):
                         Button { openedPlace = place } label: {
                             TripRow(kind: .location, title: place.name, subtitle: whereabouts(place), showsKind: false,
-                                    last: last, chevron: true)
+                                    last: last, chevron: true, place: place)
                         }
                         .buttonStyle(.plain)
                     case .transport(let journey):
@@ -374,7 +379,8 @@ struct TripView: View {
                 Group {
                     if let place = place(for: item, in: collection) {
                         Button { openedPlace = place } label: {
-                            TripRow(kind: item.kind, title: item.title, subtitle: item.subtitle ?? whereabouts(place), last: last, chevron: true)
+                            TripRow(kind: item.kind, title: item.title, subtitle: item.subtitle ?? whereabouts(place), last: last, chevron: true,
+                                    place: place)
                         }
                         .buttonStyle(.plain)
                     } else if let edit = edit(for: item, in: collection) {
@@ -415,6 +421,118 @@ struct TripView: View {
         case .note: return .note(id)
         case .checklist: return .checklist(id)
         default: return nil
+        }
+    }
+
+    // MARK: Items
+
+    /// Android's Items: the kinds as chips with how many of each, then each kind under its heading
+    /// with a + to add one. Places are rows with their photos, as in Places.
+    @ViewBuilder
+    private func items(_ collection: ComposeApp.Collection) -> some View {
+        let counts: [Kind: Int] = [
+            .places: collection.locations.count, .transport: collection.transportations.count,
+            .lodging: collection.lodging.count, .notes: collection.notes.count, .checklists: collection.checklists.count,
+        ]
+        FlowLayout(spacing: 8) {
+            ForEach(Kind.allCases, id: \.self) { k in
+                let n = counts[k] ?? 0
+                SheetPill(title: k == .all || n == 0 ? k.rawValue : "\(k.rawValue) \(n)",
+                          systemImage: kind == k ? "checkmark" : nil, active: kind == k) { kind = k }
+            }
+        }
+        .padding(.bottom, 18)
+
+        let shown = Kind.allCases.dropFirst().filter { (kind == .all || kind == $0) && (kind != .all || (counts[$0] ?? 0) > 0) }
+        if shown.isEmpty {
+            ContentUnavailableView("Nothing here yet", systemImage: "rectangle.stack",
+                                   description: Text("Add places, journeys, stays, notes and lists to this trip."))
+        }
+        ForEach(Array(shown), id: \.self) { k in
+            itemsHeading(k, count: counts[k] ?? 0)
+            switch k {
+            case .places: placesList(collection)
+            case .transport: transportList(collection)
+            case .lodging: lodgingList(collection)
+            case .notes: notes(collection)
+            case .checklists: lists(collection)
+            case .all: EmptyView()
+            }
+            Spacer().frame(height: 22)
+        }
+    }
+
+    private func itemsHeading(_ k: Kind, count: Int) -> some View {
+        HStack {
+            Text(k.rawValue).font(.title3.weight(.heavy)).foregroundStyle(Theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            Button {
+                switch k {
+                case .places: form = .place
+                case .transport: form = .transport(nil)
+                case .lodging: form = .lodging(nil)
+                case .notes: form = .note(nil)
+                default: form = .checklist(nil)
+                }
+            } label: {
+                Image(systemName: "plus").font(.body.weight(.semibold)).frame(width: 40, height: 40)
+            }
+            .foregroundStyle(Theme.ink)
+            .accessibilityLabel("Add to \(k.rawValue)")
+        }
+        .padding(.bottom, 8)
+    }
+
+    @ViewBuilder
+    private func placesList(_ collection: ComposeApp.Collection) -> some View {
+        if collection.locations.isEmpty {
+            Text("No places yet").foregroundStyle(Theme.muted).padding(.horizontal, 4)
+        } else {
+            LazyVStack(spacing: 8) {
+                ForEach(collection.locations, id: \.id) { place in
+                    PlaceListRow(place: place, open: { openedPlace = place }) {
+                        Button("Open", systemImage: "info.circle") { openedPlace = place }
+                        placeActions(place)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func transportList(_ collection: ComposeApp.Collection) -> some View {
+        if collection.transportations.isEmpty {
+            Text("No journeys yet").foregroundStyle(Theme.muted).padding(.horizontal, 4)
+        } else {
+            VStack(spacing: 0) {
+                ForEach(Array(collection.transportations.enumerated()), id: \.element.id) { index, journey in
+                    Button { form = .transport(journey.id) } label: {
+                        TripRow(kind: .transportation, title: journey.name, subtitle: [route(journey), journey.date.flatMap(DayRange.day)?.formatted(.dateTime.day().month(.abbreviated))].compactMap { $0 }.joined(separator: " · "),
+                                showsKind: false, last: index == collection.transportations.count - 1, chevron: true)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .mistCard()
+        }
+    }
+
+    @ViewBuilder
+    private func lodgingList(_ collection: ComposeApp.Collection) -> some View {
+        if collection.lodging.isEmpty {
+            Text("No stays yet").foregroundStyle(Theme.muted).padding(.horizontal, 4)
+        } else {
+            VStack(spacing: 0) {
+                ForEach(Array(collection.lodging.enumerated()), id: \.element.id) { index, stay in
+                    Button { form = .lodging(stay.id) } label: {
+                        TripRow(kind: .lodging, title: stay.name, subtitle: DayRange(start: stay.checkIn, end: stay.checkOut)?.shortText,
+                                showsKind: false, last: index == collection.lodging.count - 1, chevron: true)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .mistCard()
         }
     }
 
@@ -566,10 +684,19 @@ private struct TripRow: View {
     var showsKind = true
     let last: Bool
     let chevron: Bool
+    /// A place's row shows its photo where the others have a dot.
+    var place: Location? = nil
 
     var body: some View {
         HStack(spacing: 12) {
-            Circle().fill(dot).frame(width: 9, height: 9).accessibilityHidden(true)
+            if let place {
+                PlacePhoto(place: place, glyph: .body)
+                    .frame(width: 40, height: 40)
+                    .clipShape(.rect(cornerRadius: 10, style: .continuous))
+                    .accessibilityHidden(true)
+            } else {
+                Circle().fill(dot).frame(width: 9, height: 9).accessibilityHidden(true)
+            }
             HStack {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).foregroundStyle(Theme.ink)
@@ -582,7 +709,7 @@ private struct TripRow: View {
                 }
             }
             .padding(.vertical, 10)
-            .frame(minHeight: 58)
+            .frame(minHeight: place == nil ? 58 : 62)
             .overlay(alignment: .bottom) {
                 if !last { Rectangle().fill(Theme.separator).frame(height: 0.5) }
             }
@@ -610,5 +737,63 @@ private struct TripRow: View {
         case .checklist: "List"
         default: "Place"
         }
+    }
+}
+
+/// The top of a trip, as Android's: where it stands, then a ticket with how many days and from
+/// when to when and how many places, its description, and who sees it.
+private struct TripHeader: View {
+    let collection: ComposeApp.Collection
+
+    var body: some View {
+        let range = DayRange(start: collection.startDate, end: collection.endDate)
+        VStack(alignment: .leading, spacing: 12) {
+            Text(status).font(.caption.weight(.bold)).tracking(1).foregroundStyle(Theme.accent)
+            if let range, case let .range(start, end) = range {
+                HStack(spacing: 0) {
+                    VStack(spacing: 0) {
+                        Text("\(range.nights + 1)")
+                            .font(.system(size: 44, weight: .heavy, design: .rounded))
+                            .foregroundStyle(Theme.accent)
+                            .monospacedDigit()
+                        Text(range.nights == 0 ? "DAY" : "DAYS").font(.caption2.weight(.bold)).tracking(0.8).foregroundStyle(Theme.muted)
+                    }
+                    .frame(width: 96)
+                    Rectangle()
+                        .stroke(Theme.separator, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                        .frame(width: 1)
+                        .padding(.vertical, 14)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(Self.day(start) + (end > start ? " → " + Self.day(end) : ""))
+                            .font(.title3.weight(.heavy)).foregroundStyle(Theme.ink)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                        Text(collection.locations.count == 1 ? "1 place" : "\(collection.locations.count) places")
+                            .font(.subheadline).foregroundStyle(Theme.muted)
+                    }
+                    .padding(.horizontal, 16)
+                    Spacer(minLength: 0)
+                }
+                .padding(.vertical, 12)
+                .mistCard()
+                .accessibilityElement(children: .combine)
+            }
+            if !collection.description_.isEmpty {
+                Text(collection.description_).font(.body).foregroundStyle(Theme.ink)
+            }
+            ToneTag(text: collection.isPublic ? "🌐 Public" : "🔒 Private", tone: .teal)
+        }
+    }
+
+    private var status: String {
+        guard let range = DayRange(start: collection.startDate, end: collection.endDate), case let .range(start, end) = range else { return "FOLDER" }
+        let today = Calendar.current.startOfDay(for: .now)
+        if today < start { return "UPCOMING" }
+        if today > end { return "COMPLETED" }
+        return "IN PROGRESS"
+    }
+
+    /// "5 SEP", as a ticket prints a date.
+    private static func day(_ date: Date) -> String {
+        date.formatted(.dateTime.day().month(.abbreviated)).uppercased()
     }
 }
