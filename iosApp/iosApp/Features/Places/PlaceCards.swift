@@ -117,13 +117,16 @@ struct PlacePhotoCard<Actions: View>: View {
         .buttonStyle(.plain)
         .overlay(alignment: .topTrailing) {
             if Actions.self != EmptyView.self {
+                // A dark disc behind the dots so they read on a bright sky; on a dark photo it
+                // all but disappears, which is fine: the dots read there anyway.
                 Menu { actions() } label: {
                     Image(systemName: "ellipsis")
                         .font(.body.weight(.bold))
                         .foregroundStyle(.white)
                         .frame(width: 36, height: 36)
-                        .background(.black.opacity(0.35), in: .circle)
+                        .contentShape(.circle)
                 }
+                .background(Circle().fill(.black.opacity(0.4)))
                 .padding(10)
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .accessibilityLabel("More for \(place.name)")
