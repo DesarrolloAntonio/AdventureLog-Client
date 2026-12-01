@@ -1,0 +1,3 @@
+- First release on F-Droid: no Google Play services, maps are drawn with MapLibre
+- Maps follow the base map style chosen in your account (CARTO styles use their OpenFreeMap equivalent)
+- Itinerary: entries from server 0.14 show on their day, and Ideas are no longer dropped

@@ -26,8 +26,6 @@ dependencyResolutionManagement {
             }
         }
         mavenCentral()
-        maven("https://maven.pkg.jetbrains.space/kotlin/p/wasm/experimental")
-        maven("https://maven.pkg.jetbrains.space/public/p/ktor/eap")
     }
 }
 
@@ -54,3 +52,4 @@ include(":feature:detail")
 include(":feature:ui")
 include(":feature:world")
 include(":feature:map")
+include(":feature:map-google")
