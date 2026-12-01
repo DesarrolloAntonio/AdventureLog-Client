@@ -6,7 +6,7 @@ func primaryPhoto(_ place: Location) -> String? {
     place.images.first(where: { $0.isPrimary })?.image ?? place.images.first?.image
 }
 
-/// Dates as the canvas writes them: "5–9 September", "28 August – 3 September", "Jul 2026".
+/// Dates as the canvas writes them, in the reader's locale: "5 – 9 September", "28 August – 3 September".
 enum DayRange {
     case range(Date, Date)
 
@@ -15,31 +15,25 @@ enum DayRange {
         self = .range(s, end.flatMap(DayRange.day) ?? s)
     }
 
+    /// The range in the reader's own order: "5 – 9 September" in Britain or Spain, "September 5 – 9"
+    /// in the US. Gluing a bare day onto a formatted date read "5–September 9" there.
     var text: String {
         guard case let .range(a, b) = self else { return "" }
-        let cal = Calendar.current
-        let day = Date.FormatStyle().day()
-        let dayMonth = Date.FormatStyle().day().month(.wide)
-        if cal.isDate(a, inSameDayAs: b) { return a.formatted(dayMonth) }
-        if cal.component(.month, from: a) == cal.component(.month, from: b), cal.component(.year, from: a) == cal.component(.year, from: b) {
-            return "\(a.formatted(day))–\(b.formatted(dayMonth))"
-        }
-        return "\(a.formatted(dayMonth)) – \(b.formatted(dayMonth))"
+        if Calendar.current.isDate(a, inSameDayAs: b) { return a.formatted(Date.FormatStyle().day().month(.wide)) }
+        return (a..<b).formatted(Date.IntervalFormatStyle().day().month(.wide))
     }
 
-    /// The canvas's short form: "5–9 Sep", "28 Aug – 3 Sep", and the year only when it isn't
-    /// this one ("3–11 Jul 2026" read in 2027).
+    /// The canvas's short form: "5 – 9 Sep" ("Sep 5 – 9" in the US), "28 Aug – 3 Sep", and the year
+    /// only when it isn't this one ("3 – 11 Jul 2026" read in 2027).
     var shortText: String {
         guard case let .range(a, b) = self else { return "" }
-        let cal = Calendar.current
-        let thisYear = cal.component(.year, from: .now) == cal.component(.year, from: b)
-        let day = Date.FormatStyle().day()
-        let dayMonth = thisYear ? Date.FormatStyle().day().month(.abbreviated) : Date.FormatStyle().day().month(.abbreviated).year()
-        if cal.isDate(a, inSameDayAs: b) { return b.formatted(dayMonth) }
-        if cal.component(.month, from: a) == cal.component(.month, from: b), cal.component(.year, from: a) == cal.component(.year, from: b) {
-            return "\(a.formatted(day))–\(b.formatted(dayMonth))"
+        let thisYear = Calendar.current.component(.year, from: .now) == Calendar.current.component(.year, from: b)
+        if Calendar.current.isDate(a, inSameDayAs: b) {
+            let style = Date.FormatStyle().day().month(.abbreviated)
+            return b.formatted(thisYear ? style : style.year())
         }
-        return "\(a.formatted(Date.FormatStyle().day().month(.abbreviated))) – \(b.formatted(dayMonth))"
+        let style = Date.IntervalFormatStyle().day().month(.abbreviated)
+        return (a..<b).formatted(thisYear ? style : style.year())
     }
 
     /// Nights between the first and the last day.
