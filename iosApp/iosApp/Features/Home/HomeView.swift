@@ -199,7 +199,7 @@ struct HomeView: View {
 
     private func header(_ title: String, _ trailing: String, action: @escaping () -> Void) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.title3.weight(.heavy)).foregroundStyle(Theme.ink)
+            Text(title).font(.title3.weight(.bold)).foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Button(trailing, action: action).font(.subheadline.weight(.semibold))
@@ -234,8 +234,9 @@ struct HomeView: View {
     }
 }
 
-/// The trip on now or next as a ticket, as Android's: its cover on the left, the name and its
-/// description, the FROM / TO / PLACES stubs, and + to add a place to it.
+/// The trip on now or next, where Android puts it (first, under the greeting), drawn as the iOS
+/// screens draw a hero: a teal card with the trip's name, its dates and size, its cover, and a
+/// button to add a place to it.
 private struct FeaturedTrip: View {
     let trip: UltraSlimCollection
     let isActive: Bool
@@ -243,61 +244,40 @@ private struct FeaturedTrip: View {
     let add: () -> Void
 
     var body: some View {
-        Button(action: open) {
-            HStack(spacing: 0) {
-                RemoteImage(url: trip.featuredImage) {
-                    Rectangle().fill(Theme.Tone.teal.fill)
-                        .overlay(Image(systemName: "airplane").font(.title).foregroundStyle(Theme.Tone.teal.ink))
-                }
-                .frame(width: 110)
-                .frame(maxHeight: .infinity)
-                VStack(alignment: .leading, spacing: 10) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(isActive ? "ON THIS TRIP" : "NEXT TRIP").font(.caption2.weight(.bold)).tracking(0.9).foregroundStyle(Theme.accent)
-                        Text(trip.name).font(.title3.weight(.heavy)).foregroundStyle(Theme.ink).lineLimit(2)
-                        let line = trip.description_.split(separator: "\n").first.map(String.init) ?? ""
-                        if !line.isEmpty { Text(line).font(.footnote).foregroundStyle(Theme.muted).lineLimit(2) }
+        VStack(alignment: .leading, spacing: 14) {
+            Button(action: open) {
+                HStack(alignment: .top, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label(isActive ? "On this trip" : "Your next trip", systemImage: "airplane")
+                            .font(.caption.weight(.semibold))
+                            .textCase(.uppercase)
+                            .foregroundStyle(.white.opacity(0.85))
+                        Text(trip.name).font(.title2.weight(.bold)).foregroundStyle(.white).lineLimit(2)
+                        Text(dates(trip)).font(.subheadline).foregroundStyle(.white.opacity(0.85))
                     }
-                    .padding(.trailing, 44)
-                    HStack(alignment: .top, spacing: 16) {
-                        if let from = Self.day(trip.startDate) { stub("From", from) }
-                        if let to = Self.day(trip.endDate), trip.endDate != trip.startDate { stub("To", to) }
-                        stub("Places", "\(trip.adventureCount)")
+                    Spacer(minLength: 8)
+                    RemoteImage(url: trip.featuredImage) {
+                        Rectangle().fill(.white.opacity(0.2))
+                            .overlay(Image(systemName: "airplane").font(.title2).foregroundStyle(.white))
                     }
+                    .frame(width: 68, height: 68)
+                    .clipShape(.rect(cornerRadius: 14, style: .continuous))
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(14)
-            }
-            .frame(minHeight: 132)
-            .fixedSize(horizontal: false, vertical: true)
-            .clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
-            .mistCard()
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .overlay(alignment: .topTrailing) {
-            Button(action: add) {
-                Image(systemName: "plus").font(.body.weight(.bold)).frame(width: 40, height: 40)
-                    .background(Theme.Tone.teal.fill, in: .circle)
+                .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(Theme.accent)
-            .padding(10)
+            Button(action: add) {
+                Label("Add a place", systemImage: "plus").font(.subheadline.weight(.semibold))
+            }
+            .buttonStyle(.glass)
+            .tint(.white)
             .accessibilityLabel("Add a place to \(trip.name)")
         }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background { HeroGlow().clipShape(.rect(cornerRadius: Theme.Radius.hero)) }
+        .heroCard()
         .accessibilityElement(children: .contain)
-    }
-
-    private func stub(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(label.uppercased()).font(.caption2.weight(.bold)).tracking(0.8).foregroundStyle(Theme.muted)
-            Text(value).font(.headline.weight(.heavy)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.8)
-        }
-    }
-
-    /// "5 SEP", as a ticket prints a date.
-    static func day(_ iso: String?) -> String? {
-        iso.flatMap(DayRange.day)?.formatted(.dateTime.day().month(.abbreviated)).uppercased()
     }
 }
 
@@ -317,7 +297,7 @@ private struct YourMap: View {
                         .stroke(Theme.accent, style: StrokeStyle(lineWidth: 9, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                     Text("\(max(total - done, 0))")
-                        .font(.system(size: 30, weight: .heavy, design: .rounded))
+                        .font(.system(size: 28, weight: .bold, design: .rounded))
                         .foregroundStyle(Theme.ink)
                         .monospacedDigit()
                         .minimumScaleFactor(0.6)
@@ -325,7 +305,7 @@ private struct YourMap: View {
                 }
                 .frame(width: 92, height: 92)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("still to visit").font(.title3.weight(.heavy)).foregroundStyle(Theme.ink)
+                    Text("still to visit").font(.headline).foregroundStyle(Theme.ink)
                     Text("\(done) of \(total) visited").font(.subheadline).foregroundStyle(Theme.muted)
                 }
                 Spacer(minLength: 0)
@@ -335,26 +315,37 @@ private struct YourMap: View {
             .accessibilityElement(children: .combine)
 
             HStack(spacing: 8) {
-                figure(Int(stats.visitedCountryCount), Int(stats.totalCountries), "country", "countries", lobes: 9, tone: nil)
-                figure(Int(stats.visitedRegionCount), Int(stats.totalRegions), "region", "regions", lobes: 4, tone: .blue)
-                figure(Int(stats.visitedCityCount), Int(stats.totalCities), "city", "cities", lobes: 12, tone: .mint)
+                figure(Int(stats.visitedCountryCount), Int(stats.totalCountries), "country", "countries", icon: "globe.europe.africa.fill", tone: .teal)
+                figure(Int(stats.visitedRegionCount), Int(stats.totalRegions), "region", "regions", icon: "map.fill", tone: .blue)
+                figure(Int(stats.visitedCityCount), Int(stats.totalCities), "city", "cities", icon: "building.2.fill", tone: .mint)
             }
         }
     }
 
-    private func figure(_ value: Int, _ total: Int, _ one: String, _ many: String, lobes: Int, tone: Theme.Tone?) -> some View {
-        VStack(spacing: 6) {
+    /// One of the three totals, as a frosted tile: its symbol, the number, and out of how many.
+    private func figure(_ value: Int, _ total: Int, _ one: String, _ many: String, icon: String, tone: Theme.Tone) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Image(systemName: icon)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(tone.ink)
+                .frame(width: 28, height: 28)
+                .background(tone.fill, in: .circle)
             Text("\(value)")
-                .font(.system(size: 26, weight: .heavy, design: .rounded))
-                .foregroundStyle(tone?.ink ?? Theme.onAccent)
+                .font(.system(.title2, design: .rounded).weight(.bold))
+                .foregroundStyle(Theme.ink)
                 .monospacedDigit()
                 .minimumScaleFactor(0.6)
-                .frame(width: 76, height: 76)
-                .background(tone?.fill ?? Theme.accent, in: StampShape(lobes: lobes, depth: 0.08))
-            Text(value == 1 ? one : many).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-            Text("of \(total.formatted())").font(.caption).foregroundStyle(Theme.muted)
+                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(value == 1 ? one : many).font(.subheadline.weight(.medium)).foregroundStyle(Theme.ink)
+                Text("of \(total.formatted())").font(.caption).foregroundStyle(Theme.muted)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
         }
-        .frame(maxWidth: .infinity)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .mistCard()
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityElement(children: .combine)
     }

@@ -1,56 +1,44 @@
 import SwiftUI
 import ComposeApp
 
-/// The three sheets under Places' search, as Android splits them: Sort, Categories and Filters.
-/// Sort and Categories change the list as they are tapped; Filters waits for Apply.
+/// What the three pills under Places' search open, as Android splits them: Sort, Categories and
+/// Filters, each the iOS way. Sort is a menu with ticks; Categories and Filters are sheets with
+/// grouped lists. Sort and Categories change the list as they are tapped; Filters waits for Apply.
 
 // MARK: - Sort
 
-/// How Places is ordered: the field as a list with a tick, then which way, in words that fit the
-/// field ("A → Z", "Newest first"). Picking a field puts it in its natural direction.
-struct PlacesSortSheet: View {
+/// The Sort pill's menu: the field, then which way, in words that fit the field ("A → Z",
+/// "Newest first"). Picking a field puts it in its natural direction.
+struct PlacesSortMenu: View {
     let vm: LocationsViewModel
-    let filters: LocationFilters
-    @Environment(\.dismiss) private var dismiss
+    let filters: LocationFilters?
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    VStack(spacing: 0) {
-                        let fields = PlaceSort.fields
-                        ForEach(fields.indices, id: \.self) { i in
-                            let field = fields[i]
-                            SheetChoiceRow(title: PlaceSort.name(field), systemImage: PlaceSort.icon(field),
-                                           selected: filters.sortField == field, last: i == fields.count - 1) {
-                                apply(field, PlaceSort.natural(field))
-                            }
-                        }
-                    }
-                    .clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
-                    .mistCard()
-
-                    SheetHeading(text: "Direction")
-                    let words = PlaceSort.directionWords(filters.sortField)
-                    CountSegments(
-                        options: [(SortDirection.ascending, words.ascending, nil), (SortDirection.descending, words.descending, nil)],
-                        selection: Binding(get: { filters.sortDirection }, set: { apply(filters.sortField, $0) })
-                    )
+        let field = filters?.sortField ?? .updatedAt
+        let direction = filters?.sortDirection ?? .descending
+        let active = field != .updatedAt || direction != .descending
+        Menu {
+            Picker("Sort by", selection: Binding(get: { field }, set: { apply($0, PlaceSort.natural($0)) })) {
+                ForEach(PlaceSort.fields, id: \.self) { f in
+                    Label(PlaceSort.name(f), systemImage: PlaceSort.icon(f)).tag(f)
                 }
-                .padding(16)
             }
-            .mistBackground()
-            .navigationTitle("Sort")
-            .navigationSubtitle("\(PlaceSort.name(filters.sortField)) · \(PlaceSort.directionWord(filters.sortField, filters.sortDirection))")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            Picker("Direction", selection: Binding(get: { direction }, set: { apply(field, $0) })) {
+                let words = PlaceSort.directionWords(field)
+                Text(words.ascending).tag(SortDirection.ascending)
+                Text(words.descending).tag(SortDirection.descending)
             }
+        } label: {
+            PillLabel(title: PlaceSort.short(field), systemImage: direction == .ascending ? "arrow.up" : "arrow.down",
+                      active: active)
         }
-        .presentationDetents([.fraction(0.8), .large])
+        .pillBackground(active)
+        .disabled(filters == nil)
+        .accessibilityLabel("Sort, \(PlaceSort.name(field)), \(PlaceSort.directionWord(field, direction))")
     }
 
     private func apply(_ field: LocationSortField, _ direction: SortDirection) {
+        guard let filters else { return }
         vm.onFiltersChanged(filters: filters.doCopy(
             categoryNames: filters.categoryNames, sortField: field, sortDirection: direction,
             visitedFilter: filters.visitedFilter, includeCollections: filters.includeCollections
@@ -72,7 +60,7 @@ enum PlaceSort {
         }
     }
 
-    /// The pill's word: "Sort: Updated".
+    /// The pill's word: "Updated".
     static func short(_ field: LocationSortField) -> String {
         field == .updatedAt ? "Updated" : name(field)
     }
@@ -107,9 +95,9 @@ enum PlaceSort {
 
 // MARK: - Categories
 
-/// Every category as a lazy list with a search on top, so a library with thousands of them is a
+/// Every category as a grouped list with a search field, so a library with thousands of them is a
 /// scroll and a few letters, not a wall of chips. Each row says how many places use it; a tap
-/// ticks it. Long-press a row to change or delete it; New Category is at the end.
+/// ticks it. Swipe or long-press a row to change or delete it; New Category is at the end.
 struct CategoryList: View {
     let vm: LocationsViewModel
     @Binding var selected: Set<String>
@@ -123,42 +111,33 @@ struct CategoryList: View {
     @State private var error: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SearchField(text: $query, prompt: "Search categories")
+        List {
             switch onEnum(of: categories) {
             case .loading:
-                ProgressView().frame(maxWidth: .infinity).padding(.top, 30)
+                ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
             case .error(let e):
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(e.message).foregroundStyle(Theme.muted)
+                Section {
+                    Text(e.message).foregroundStyle(.secondary)
                     Button("Try again") { vm.retryLoadCategories() }
                 }
-                .padding(.top, 12)
             case .success(let s):
                 let shown = s.categories.filter {
                     query.isEmpty || $0.displayName.localizedCaseInsensitiveContains(query) || $0.name.localizedCaseInsensitiveContains(query)
                 }
-                if shown.isEmpty {
-                    Text(s.categories.isEmpty ? "No categories yet" : "No category called “\(query)”")
-                        .foregroundStyle(Theme.muted).padding(.top, 12).padding(.horizontal, 4)
-                } else {
-                    LazyVStack(spacing: 0) {
-                        ForEach(Array(shown.enumerated()), id: \.element.id) { index, category in
-                            row(category, last: index == shown.count - 1)
-                        }
+                Section {
+                    if shown.isEmpty {
+                        Text(s.categories.isEmpty ? "No categories yet" : "No category called “\(query)”")
+                            .foregroundStyle(.secondary)
                     }
-                    .mistCard()
+                    ForEach(shown, id: \.id) { row($0) }
                 }
-                Button { editing = (nil, "", "") } label: {
-                    Label("New Category", systemImage: "plus")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Theme.accent)
-                        .padding(.horizontal, 4)
+                Section {
+                    Button("New Category", systemImage: "plus") { editing = (nil, "", "") }
+                        .accessibilityIdentifier("newCategory")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("newCategory")
             }
         }
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search categories")
         .task { for await c in vm.categoriesState { categories = c } }
         .task {
             for await op in vm.categoryOperationState {
@@ -192,7 +171,7 @@ struct CategoryList: View {
         }
     }
 
-    private func row(_ category: ComposeApp.Category, last: Bool) -> some View {
+    private func row(_ category: ComposeApp.Category) -> some View {
         let on = selected.contains(category.name)
         let places = Int(category.numAdventures) ?? 0
         return Button {
@@ -200,28 +179,21 @@ struct CategoryList: View {
             onChange(selected)
         } label: {
             HStack(spacing: 12) {
-                Text(category.icon.isEmpty ? "📍" : category.icon)
-                    .font(.title3)
-                    .frame(width: 40, height: 40)
-                    .background(Theme.Tone.teal.fill, in: StampShape(lobes: 8, depth: 0.05))
+                Text(category.icon.isEmpty ? "📍" : category.icon).font(.title3)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(category.displayName).font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
+                    Text(category.displayName).foregroundStyle(Theme.ink)
                     Text(places == 1 ? "1 place" : "\(places) places").font(.footnote).foregroundStyle(Theme.muted)
                 }
                 Spacer(minLength: 8)
-                Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                    .font(.title2)
-                    .foregroundStyle(on ? Theme.accent : Theme.glyph)
+                if on { Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Theme.accent) }
             }
-            .padding(.horizontal, 14)
-            .frame(minHeight: 60)
             .contentShape(.rect)
-            .overlay(alignment: .bottom) {
-                if !last { Rectangle().fill(Theme.separator).frame(height: 0.5).padding(.leading, 66) }
-            }
         }
-        .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
+        .swipeActions {
+            Button("Delete", systemImage: "trash", role: .destructive) { deleting = category }
+            Button("Edit", systemImage: "pencil") { editing = (category.id, category.displayName, category.icon) }
+        }
         .contextMenu {
             Button("Edit", systemImage: "pencil") { editing = (category.id, category.displayName, category.icon) }
             Button("Delete", systemImage: "trash", role: .destructive) { deleting = category }
@@ -253,19 +225,18 @@ struct PlacesCategorySheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                CategoryList(vm: vm, selected: $selected) { apply($0) }.padding(16)
-            }
-            .mistBackground()
-            .navigationTitle("Categories")
-            .navigationSubtitle(selected.isEmpty ? "All categories" : (selected.count == 1 ? "1 selected" : "\(selected.count) selected"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Clear") { selected = []; apply([]) }.disabled(selected.isEmpty)
+            CategoryList(vm: vm, selected: $selected) { apply($0) }
+                .navigationTitle("Categories")
+                .navigationSubtitle(selected.isEmpty ? "All categories" : (selected.count == 1 ? "1 selected" : "\(selected.count) selected"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Clear") { selected = []; apply([]) }.disabled(selected.isEmpty)
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done", systemImage: "checkmark") { dismiss() }
+                    }
                 }
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
         }
         .presentationDetents([.medium, .large])
     }
@@ -281,8 +252,8 @@ struct PlacesCategorySheet: View {
 // MARK: - Filters
 
 /// The Filters pill's sheet, as Android's: the categories and whether places filed in collections
-/// count, applied together with Apply. The categories are a row that opens the same searchable
-/// list, so this sheet stays short however many there are.
+/// count, applied together. The categories are a row that opens the same searchable list, so this
+/// sheet stays short however many there are.
 struct PlacesFiltersSheet: View {
     let vm: LocationsViewModel
     let filters: LocationFilters
@@ -307,49 +278,35 @@ struct PlacesFiltersSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    SheetHeading(text: "Categories")
+            Form {
+                Section {
                     NavigationLink {
-                        ScrollView { CategoryList(vm: vm, selected: $selected).padding(16) }
-                            .mistBackground()
+                        CategoryList(vm: vm, selected: $selected)
                             .navigationTitle("Categories")
                             .navigationBarTitleDisplayMode(.inline)
                     } label: {
-                        HStack {
-                            Text(selected.isEmpty ? "All categories" : pickedNames)
-                                .foregroundStyle(Theme.ink).lineLimit(2)
-                            Spacer(minLength: 8)
-                            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.glyph)
-                        }
-                        .padding(.horizontal, 16)
-                        .frame(minHeight: 52)
-                        .mistCard()
+                        LabeledContent("Categories", value: selected.isEmpty ? "All" : pickedNames)
                     }
-                    .buttonStyle(.plain)
-
+                }
+                Section {
                     Toggle(isOn: $includeCollections) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Places in collections").font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
-                            Text("Show the places that belong to a collection too").font(.footnote).foregroundStyle(Theme.muted)
-                        }
+                        Text("Places in collections")
+                        Text("Show the places that belong to a collection too")
                     }
                     .tint(Theme.accent)
-                    .padding(14)
-                    .mistCard()
                 }
-                .padding(16)
+                Section {
+                    Button("Reset Filters") { selected = []; includeCollections = true }
+                        .disabled(selected.isEmpty && includeCollections)
+                }
             }
-            .mistBackground()
             .navigationTitle("Filters")
             .navigationSubtitle(summary)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Apply") { apply(); dismiss() } }
-                ToolbarItem(placement: .bottomBar) {
-                    Button("Reset") { selected = []; includeCollections = true }
-                        .disabled(selected.isEmpty && includeCollections)
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel", systemImage: "xmark") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Apply", systemImage: "checkmark") { apply(); dismiss() }
                 }
             }
         }

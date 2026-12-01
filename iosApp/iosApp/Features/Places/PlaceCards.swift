@@ -1,45 +1,40 @@
 import SwiftUI
 import ComposeApp
 
-/// A place in a list, as Android draws it in Places and inside a collection: the photo the full
-/// height of the row on its left, the name, "Kyoto · General", the rating as a pill and the "…"
-/// menu. A visited place has a green tick on its photo.
+/// A place in a list, laid out as Android's row (the photo the full height of the row on its left,
+/// the name, "Kyoto · General · ★ 5", the "…" menu) and drawn as an iOS grouped row: rows share
+/// one card with hairlines between them, and the place's state is a small tag under its name.
 ///
 /// The row is a plain label with a tap: each screen decides where the place opens, which keeps
 /// it out of the value-link trap a pushed screen falls into.
 struct PlaceListRow<Actions: View>: View {
     let place: Location
+    /// The last row of its card draws no hairline under it.
+    var last = false
     let open: () -> Void
     @ViewBuilder var actions: () -> Actions
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let large = typeSize.isAccessibilitySize
+        let photoWidth: CGFloat = large ? 60 : 76
         HStack(spacing: 0) {
             Button(action: open) {
                 HStack(spacing: 12) {
-                    PlacePhoto(place: place, glyph: .title2)
-                        .frame(width: large ? 64 : 88)
+                    PlacePhoto(place: place, glyph: .title3)
+                        .frame(width: photoWidth)
                         .frame(maxHeight: .infinity)
-                        .overlay(alignment: .bottomLeading) {
-                            if place.isVisited { VisitedTick().padding(6) }
-                        }
+                        .clipped()
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(place.name).font(.body.weight(.bold)).foregroundStyle(Theme.ink).lineLimit(large ? 4 : 2)
-                        let line = placeLine(place)
+                        Text(place.name).font(.body.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(large ? 4 : 2)
+                        let line = rowLine(place)
                         if !line.isEmpty {
                             Text(line).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(large ? 3 : 2)
                         }
-                        if let next = nextVisit(place) {
-                            Text("Next visit \(next.formatted(.dateTime.day().month(.abbreviated)))")
-                                .font(.caption.weight(.semibold)).foregroundStyle(Theme.Tone.coral.ink)
-                        }
-                        // Under the text at the largest sizes, so the name keeps the row's width.
-                        if large { RatingPill(place: place).padding(.top, 2) }
+                        visitTag(place).padding(.top, 3)
                     }
                     .padding(.vertical, 12)
                     Spacer(minLength: 4)
-                    if !large { RatingPill(place: place) }
                 }
                 .contentShape(.rect)
             }
@@ -56,20 +51,32 @@ struct PlaceListRow<Actions: View>: View {
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .accessibilityLabel("More for \(place.name)")
             } else {
-                Spacer().frame(width: 12)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(Theme.glyph)
+                    .padding(.trailing, 14)
+                    .accessibilityHidden(true)
             }
         }
-        .frame(minHeight: 84)
+        .frame(minHeight: 76)
         .fixedSize(horizontal: false, vertical: true)
-        .clipShape(.rect(cornerRadius: 18, style: .continuous))
-        .mistCard(radius: 18)
+        .overlay(alignment: .bottom) {
+            if !last { Rectangle().fill(Theme.separator).frame(height: 0.5).padding(.leading, photoWidth + 12) }
+        }
         .accessibilityElement(children: .contain)
+    }
+
+    /// "Kyoto · General · ★ 5".
+    private func rowLine(_ place: Location) -> String {
+        let stars = place.rating?.doubleValue ?? 0
+        let rating = stars > 0 ? "★ \(stars.formatted(.number.precision(.fractionLength(0...1))))" : ""
+        return [placeLine(place), rating].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 
 extension PlaceListRow where Actions == EmptyView {
-    init(place: Location, open: @escaping () -> Void) {
-        self.init(place: place, open: open) { EmptyView() }
+    init(place: Location, last: Bool = false, open: @escaping () -> Void) {
+        self.init(place: place, last: last, open: open) { EmptyView() }
     }
 }
 
@@ -90,7 +97,7 @@ struct PlacePhotoCard<Actions: View>: View {
                 }
                 .overlay(alignment: .bottomLeading) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(place.name).font(.title3.weight(.heavy)).lineLimit(2)
+                        Text(place.name).font(.title3.weight(.bold)).lineLimit(2)
                         let whereText = whereabouts(place)
                         if !whereText.isEmpty {
                             Label(whereText, systemImage: "mappin.and.ellipse").font(.footnote.weight(.medium)).lineLimit(1)
@@ -98,10 +105,10 @@ struct PlacePhotoCard<Actions: View>: View {
                         HStack(spacing: 8) {
                             let stars = Int(place.rating?.doubleValue ?? 0)
                             if stars > 0 { Text(String(repeating: "★", count: min(stars, 5))) }
-                            if let category = place.category { Text(category.displayName.uppercased()).tracking(0.6) }
+                            if let category = place.category { Text(category.displayName) }
                             if place.isVisited { Label("Visited", systemImage: "checkmark").labelStyle(.titleAndIcon) }
                         }
-                        .font(.caption.weight(.bold))
+                        .font(.footnote.weight(.semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                         // One line over the photo: past this the words broke mid-word ("GENER-AL").
@@ -146,24 +153,6 @@ struct PlacePhoto: View {
         RemoteImage(url: primaryPhoto(place)) {
             Rectangle().fill(Theme.Tone.teal.fill)
                 .overlay(Text(place.category?.icon ?? "📍").font(glyph))
-        }
-    }
-}
-
-/// The rating as a soft pill, "★ 5", as Android's rows have it; nothing when there is none.
-struct RatingPill: View {
-    let place: Location
-
-    var body: some View {
-        if let rating = place.rating?.doubleValue, rating > 0 {
-            Text("★ \(rating.formatted(.number.precision(.fractionLength(0...1))))")
-                .font(.footnote.weight(.bold))
-                .foregroundStyle(Theme.Tone.teal.ink)
-                .padding(.horizontal, 10)
-                .frame(minHeight: 28)
-                .background(Color(light: 0xBFEFF5, dark: 0x16424A), in: .capsule)
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .accessibilityLabel("Rated \(rating.formatted()) of 5")
         }
     }
 }

@@ -32,7 +32,7 @@ struct PlacesView: View {
     @State private var savingCollections = false
     @State private var collectionsError: String?
 
-    private enum Sheet: Identifiable { case filters, category, sort; var id: Self { self } }
+    private enum Sheet: Identifiable { case filters, category; var id: Self { self } }
 
     private var vm: LocationsViewModel { host.owner.locationsViewModel() }
     private var presenter: PagingListPresenter<Location> { host.owner.locationsPresenter() }
@@ -40,7 +40,7 @@ struct PlacesView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     SearchField(text: $query, prompt: "Search places") { submit() }
                     RoundFieldButton(systemImage: layout == .rows ? "rectangle.grid.1x2" : "list.bullet",
                                      label: layout == .rows ? "Show photos" : "Show as a list") {
@@ -91,7 +91,6 @@ struct PlacesView: View {
                 switch which {
                 case .filters: PlacesFiltersSheet(vm: vm, filters: filters, categories: categories)
                 case .category: PlacesCategorySheet(vm: vm, filters: filters)
-                case .sort: PlacesSortSheet(vm: vm, filters: filters)
                 }
             }
         }
@@ -179,21 +178,18 @@ struct PlacesView: View {
         ))
     }
 
-    /// Filters, Category and Sort: each says what it is set to, and is teal while it changes
-    /// the list.
+    /// Filters, Category and Sort, as Android lines them up: each says what it is set to, and is
+    /// teal while it changes the list. Sort is a menu; the other two open a sheet.
     private var pills: some View {
         let f = filters
         let picked = f?.categoryNames ?? []
         let filterCount = picked.count + ((f?.includeCollections ?? true) ? 0 : 1)
-        let field = f?.sortField ?? .updatedAt
-        let direction = f?.sortDirection ?? .descending
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 SheetPill(title: filterCount > 0 ? "Filters · \(filterCount)" : "Filters", systemImage: "slider.horizontal.3",
                           active: filterCount > 0) { sheet = .filters }
                 SheetPill(title: categoryTitle(picked), trailingImage: "chevron.down", active: !picked.isEmpty) { sheet = .category }
-                SheetPill(title: "Sort: \(PlaceSort.short(field))", systemImage: direction == .ascending ? "arrow.up" : "arrow.down",
-                          active: field != .updatedAt || direction != .descending) { sheet = .sort }
+                PlacesSortMenu(vm: vm, filters: f)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 2)
@@ -241,11 +237,14 @@ struct PlacesView: View {
                 }
             }
         } else {
-            LazyVStack(spacing: layout == .rows ? 8 : 14) {
+            LazyVStack(spacing: layout == .rows ? 0 : 14) {
                 ForEach(Array(places.enumerated()), id: \.element.id) { index, place in
-                    item(place)
+                    item(place, last: index == places.count - 1)
                         .onAppear { presenter.itemAccessed(index: Int32(index)) }
                 }
+            }
+            .modifier(RowsCard(on: layout == .rows))
+            Group {
                 if status.isLoadingMore {
                     ProgressView().frame(maxWidth: .infinity, minHeight: 56)
                 } else if status.error != nil {
@@ -257,9 +256,9 @@ struct PlacesView: View {
     }
 
     @ViewBuilder
-    private func item(_ place: Location) -> some View {
+    private func item(_ place: Location, last: Bool) -> some View {
         switch layout {
-        case .rows: PlaceListRow(place: place, open: { opened = place }) { actions(place) }
+        case .rows: PlaceListRow(place: place, last: last, open: { opened = place }) { actions(place) }
         case .photos: PlacePhotoCard(place: place, open: { opened = place }) { actions(place) }
         }
     }
@@ -291,7 +290,10 @@ struct PlacesView: View {
                     ForEach(Array(r.groups.enumerated()), id: \.offset) { _, group in
                         let title = group.country.map { name in group.countryCode.map { "\(flag($0)) \(name)" } ?? name } ?? "No country"
                         SectionLabel(text: title, trailing: "\(group.locations.count)").padding(.top, 6)
-                        ForEach(group.locations, id: \.id) { place in item(place) }
+                        VStack(spacing: layout == .rows ? 0 : 14) {
+                            ForEach(group.locations, id: \.id) { place in item(place, last: place.id == group.locations.last?.id) }
+                        }
+                        .modifier(RowsCard(on: layout == .rows))
                     }
                 }
             }
@@ -305,6 +307,18 @@ struct PlacesView: View {
             }
         default:
             ProgressView().controlSize(.large).frame(maxWidth: .infinity).padding(.top, 80)
+        }
+    }
+}
+
+/// Rows sit together in one grouped card, as an iOS list does; photo cards stand on their own.
+struct RowsCard: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on {
+            content.clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous)).mistCard()
+        } else {
+            content
         }
     }
 }

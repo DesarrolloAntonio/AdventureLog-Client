@@ -1,11 +1,37 @@
 import SwiftUI
 
-/// The pieces the list screens share, as Android lays them out: a search field with a round
-/// button beside it, the pills under it that open a sheet each, and the rows those sheets choose
-/// from.
+/// The pieces the list screens share. The screens are laid out as Android's (a search field with a
+/// round button beside it, a choice of what to show, the pills that narrow or order the list), but
+/// every piece is drawn the iOS way: frosted glass, the system's segmented control, menus with
+/// ticks and grouped lists.
+
+/// The round frosted face of the button beside a search field.
+struct RoundFieldLabel: View {
+    let systemImage: String
+    var badge: Int = 0
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.system(size: 16, weight: .medium))
+            .foregroundStyle(Theme.ink)
+            .frame(width: 40, height: 40)
+            .mistCard(radius: 20)
+            .overlay(alignment: .topTrailing) {
+                if badge > 0 {
+                    Text("\(badge)")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(Theme.onAccent)
+                        .frame(minWidth: 17, minHeight: 17)
+                        .background(Theme.accent, in: .circle)
+                        .offset(x: 3, y: -3)
+                }
+            }
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+}
 
 /// A round frosted button the height of the search field beside it: the view switch on Places,
-/// filters on Collections, the map on World.
+/// the map on World.
 struct RoundFieldButton: View {
     let systemImage: String
     let label: String
@@ -13,31 +39,44 @@ struct RoundFieldButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Theme.ink)
-                .frame(width: 44, height: 44)
-                .mistCard(radius: 22)
-                .overlay(alignment: .topTrailing) {
-                    if badge > 0 {
-                        Text("\(badge)")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(Theme.onAccent)
-                            .frame(minWidth: 18, minHeight: 18)
-                            .background(Theme.accent, in: .capsule)
-                            .offset(x: 4, y: -4)
-                    }
-                }
-        }
-        .buttonStyle(.plain)
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .accessibilityLabel(badge > 0 ? "\(label), \(badge) on" : label)
+        Button(action: action) { RoundFieldLabel(systemImage: systemImage, badge: badge) }
+            .buttonStyle(.plain)
+            .accessibilityLabel(badge > 0 ? "\(label), \(badge) on" : label)
     }
 }
 
-/// A pill that opens a sheet: "Filters", "Category ▾", "Sort: Updated". Teal while it narrows
-/// or reorders the list, frosted otherwise.
+/// What a pill shows: "Filters", "Category ⌄", "↓ Updated". Used as a button's label or a menu's.
+struct PillLabel: View {
+    let title: String
+    var systemImage: String?
+    var trailingImage: String?
+    var active = false
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if let systemImage { Image(systemName: systemImage).font(.caption.weight(.semibold)) }
+            Text(title).lineLimit(1)
+            if let trailingImage { Image(systemName: trailingImage).font(.caption2.weight(.bold)) }
+        }
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(active ? Theme.onAccent : Theme.ink)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 32)
+        .contentShape(.capsule)
+    }
+}
+
+extension View {
+    /// A pill's ground: teal while it narrows or reorders the list, frosted otherwise. Set on the
+    /// button or menu itself, not inside its label, where a menu would drop it.
+    func pillBackground(_ active: Bool) -> some View {
+        background {
+            if active { Capsule().fill(Theme.accent) } else { Color.clear.mistCard(radius: 16) }
+        }
+    }
+}
+
+/// A pill that opens a sheet or acts at once.
 struct SheetPill: View {
     let title: String
     var systemImage: String?
@@ -47,131 +86,57 @@ struct SheetPill: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
-                if let systemImage { Image(systemName: systemImage).font(.footnote.weight(.semibold)) }
-                Text(title).lineLimit(1)
-                if let trailingImage { Image(systemName: trailingImage).font(.caption.weight(.bold)) }
-            }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(active ? Theme.onAccent : Theme.ink)
-            .padding(.horizontal, 14)
-            .frame(minHeight: 36)
-            .background { if active { Capsule().fill(Theme.accent) } }
+            PillLabel(title: title, systemImage: systemImage, trailingImage: trailingImage, active: active)
         }
         .buttonStyle(.plain)
-        .background { if !active { Color.clear.mistCard(radius: 18) } }
+        .pillBackground(active)
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 }
 
-/// A segmented choice with a count in each segment: "All 22 · Visited 10 · Planned 12", as
-/// Android's connected group. The selected one is solid ink, the others frosted.
+/// A choice of what the list shows, as the system's segmented control, each with its count when
+/// there is one: "All 22 · Visited 10 · Planned 12".
 struct CountSegments<Value: Hashable>: View {
     let options: [(value: Value, title: String, count: Int?)]
     @Binding var selection: Value
 
     var body: some View {
-        HStack(spacing: 4) {
+        Picker("Show", selection: $selection) {
             ForEach(options.indices, id: \.self) { i in
                 let option = options[i]
-                let on = option.value == selection
-                Button { selection = option.value } label: {
-                    // At the largest text sizes the count goes under the word, then away, before
-                    // the word is cut: "Visit…" said nothing.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 5) {
-                            Text(option.title).lineLimit(1)
-                            if let count = option.count {
-                                Text("\(count)").monospacedDigit().opacity(on ? 0.85 : 0.6)
-                            }
-                        }
-                        VStack(spacing: 0) {
-                            Text(option.title).lineLimit(1)
-                            if let count = option.count {
-                                Text("\(count)").font(.caption.weight(.semibold)).monospacedDigit().opacity(on ? 0.85 : 0.6)
-                            }
-                        }
-                        Text(option.title).lineLimit(1).minimumScaleFactor(0.5)
-                    }
-                    .padding(.horizontal, 4)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(on ? Theme.onAccent : Theme.ink)
-                    .frame(maxWidth: .infinity, minHeight: 40)
-                    .background { if on { Capsule().fill(Theme.accent) } }
-                    .contentShape(.capsule)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
+                Text(option.count.map { "\(option.title) \($0)" } ?? option.title).tag(option.value)
             }
         }
-        .padding(4)
-        .mistCard(radius: 24)
+        .pickerStyle(.segmented)
+        .labelsHidden()
     }
 }
 
-/// A choice in a sheet's list: an icon in a soft square, its name, and a tick when chosen.
-struct SheetChoiceRow: View {
-    let title: String
-    let systemImage: String
-    let selected: Bool
-    var last = false
-    let action: () -> Void
+/// Lays its children out in rows, wrapping to the next when one is full.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
 
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(selected ? Theme.onAccent : Theme.muted)
-                    .frame(width: 34, height: 34)
-                    .background(selected ? Theme.accent : Theme.separator, in: .rect(cornerRadius: 10, style: .continuous))
-                Text(title).font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
-                Spacer(minLength: 8)
-                if selected {
-                    Image(systemName: "checkmark").font(.body.weight(.bold)).foregroundStyle(Theme.accent)
-                }
-            }
-            .padding(.horizontal, 14)
-            .frame(minHeight: 56)
-            .background(selected ? Theme.Tone.teal.fill.opacity(0.7) : .clear)
-            .contentShape(.rect)
-            .overlay(alignment: .bottom) {
-                if !last { Rectangle().fill(Theme.separator).frame(height: 0.5).padding(.leading, 60) }
-            }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, widest: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width { x = 0; y += row + spacing; row = 0 }
+            x += size.width + spacing
+            widest = max(widest, x - spacing)
+            row = max(row, size.height)
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        return CGSize(width: min(widest, width), height: y + row)
     }
-}
 
-/// A small teal heading inside a sheet, as Android's ("Direction", "Trip status").
-struct SheetHeading: View {
-    let text: String
-    var body: some View {
-        Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
-            .padding(.horizontal, 4)
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
-/// A postage stamp's edge: a circle whose rim waves in and out, as Android marks countries
-/// ("Your stamps", a country's page).
-struct StampShape: Shape {
-    var lobes = 9
-    var depth: CGFloat = 0.07
-
-    func path(in rect: CGRect) -> Path {
-        let c = CGPoint(x: rect.midX, y: rect.midY)
-        let r = min(rect.width, rect.height) / 2
-        var path = Path()
-        let steps = 180
-        for i in 0...steps {
-            let a = Double(i) / Double(steps) * 2 * .pi
-            let radius = r * (1 - depth + depth * CGFloat(cos(Double(lobes) * a)))
-            let p = CGPoint(x: c.x + radius * CGFloat(cos(a)), y: c.y + radius * CGFloat(sin(a)))
-            if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + size.width > bounds.maxX { x = bounds.minX; y += row + spacing; row = 0 }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            row = max(row, size.height)
         }
-        path.closeSubpath()
-        return path
     }
 }

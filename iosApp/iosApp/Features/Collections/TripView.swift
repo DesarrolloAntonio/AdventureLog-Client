@@ -434,13 +434,17 @@ struct TripView: View {
             .places: collection.locations.count, .transport: collection.transportations.count,
             .lodging: collection.lodging.count, .notes: collection.notes.count, .checklists: collection.checklists.count,
         ]
-        FlowLayout(spacing: 8) {
-            ForEach(Kind.allCases, id: \.self) { k in
-                let n = counts[k] ?? 0
-                SheetPill(title: k == .all || n == 0 ? k.rawValue : "\(k.rawValue) \(n)",
-                          systemImage: kind == k ? "checkmark" : nil, active: kind == k) { kind = k }
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Kind.allCases, id: \.self) { k in
+                    let n = counts[k] ?? 0
+                    SheetPill(title: k == .all || n == 0 ? k.rawValue : "\(k.rawValue) \(n)", active: kind == k) { kind = k }
+                }
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 2)
         }
+        .padding(.horizontal, -16)
         .padding(.bottom, 18)
 
         let shown = Kind.allCases.dropFirst().filter { (kind == .all || kind == $0) && (kind != .all || (counts[$0] ?? 0) > 0) }
@@ -464,7 +468,7 @@ struct TripView: View {
 
     private func itemsHeading(_ k: Kind, count: Int) -> some View {
         HStack {
-            Text(k.rawValue).font(.title3.weight(.heavy)).foregroundStyle(Theme.ink)
+            Text(k.rawValue).font(.title3.weight(.bold)).foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Button {
@@ -489,14 +493,15 @@ struct TripView: View {
         if collection.locations.isEmpty {
             Text("No places yet").foregroundStyle(Theme.muted).padding(.horizontal, 4)
         } else {
-            LazyVStack(spacing: 8) {
+            LazyVStack(spacing: 0) {
                 ForEach(collection.locations, id: \.id) { place in
-                    PlaceListRow(place: place, open: { openedPlace = place }) {
+                    PlaceListRow(place: place, last: place.id == collection.locations.last?.id, open: { openedPlace = place }) {
                         Button("Open", systemImage: "info.circle") { openedPlace = place }
                         placeActions(place)
                     }
                 }
             }
+            .modifier(RowsCard(on: true))
         }
     }
 
@@ -746,54 +751,26 @@ private struct TripHeader: View {
     let collection: ComposeApp.Collection
 
     var body: some View {
-        let range = DayRange(start: collection.startDate, end: collection.endDate)
-        VStack(alignment: .leading, spacing: 12) {
-            Text(status).font(.caption.weight(.bold)).tracking(1).foregroundStyle(Theme.accent)
-            if let range, case let .range(start, end) = range {
-                HStack(spacing: 0) {
-                    VStack(spacing: 0) {
-                        Text("\(range.nights + 1)")
-                            .font(.system(size: 44, weight: .heavy, design: .rounded))
-                            .foregroundStyle(Theme.accent)
-                            .monospacedDigit()
-                        Text(range.nights == 0 ? "DAY" : "DAYS").font(.caption2.weight(.bold)).tracking(0.8).foregroundStyle(Theme.muted)
-                    }
-                    .frame(width: 96)
-                    Rectangle()
-                        .stroke(Theme.separator, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                        .frame(width: 1)
-                        .padding(.vertical, 14)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(Self.day(start) + (end > start ? " → " + Self.day(end) : ""))
-                            .font(.title3.weight(.heavy)).foregroundStyle(Theme.ink)
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                        Text(collection.locations.count == 1 ? "1 place" : "\(collection.locations.count) places")
-                            .font(.subheadline).foregroundStyle(Theme.muted)
-                    }
-                    .padding(.horizontal, 16)
-                    Spacer(minLength: 0)
-                }
-                .padding(.vertical, 12)
-                .mistCard()
-                .accessibilityElement(children: .combine)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                ToneTag(text: status.text, tone: status.tone, systemImage: status.image)
+                ToneTag(text: collection.isPublic ? "Public" : "Private", tone: .teal,
+                        systemImage: collection.isPublic ? "globe" : "lock.fill")
             }
             if !collection.description_.isEmpty {
                 Text(collection.description_).font(.body).foregroundStyle(Theme.ink)
             }
-            ToneTag(text: collection.isPublic ? "🌐 Public" : "🔒 Private", tone: .teal)
         }
     }
 
-    private var status: String {
-        guard let range = DayRange(start: collection.startDate, end: collection.endDate), case let .range(start, end) = range else { return "FOLDER" }
+    /// Where the trip stands, as Android's header names it: Folder, Upcoming, In progress, Completed.
+    private var status: (text: String, tone: Theme.Tone, image: String?) {
+        guard let range = DayRange(start: collection.startDate, end: collection.endDate), case let .range(start, end) = range else {
+            return ("Folder", .blue, "folder")
+        }
         let today = Calendar.current.startOfDay(for: .now)
-        if today < start { return "UPCOMING" }
-        if today > end { return "COMPLETED" }
-        return "IN PROGRESS"
-    }
-
-    /// "5 SEP", as a ticket prints a date.
-    private static func day(_ date: Date) -> String {
-        date.formatted(.dateTime.day().month(.abbreviated)).uppercased()
+        if today < start { return ("Upcoming", .blue, "airplane") }
+        if today > end { return ("Completed", .green, "checkmark") }
+        return ("In progress", .amber, "location.fill")
     }
 }

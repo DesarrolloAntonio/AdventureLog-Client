@@ -21,7 +21,7 @@ struct WorldView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     SearchField(text: $query, prompt: "Search countries")
                     RoundFieldButton(systemImage: "map", label: "Map", action: openMap)
                 }
@@ -89,22 +89,20 @@ struct WorldView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .center, spacing: 14) {
                 Text("\(visited.count)")
-                    .font(.system(size: 72, weight: .heavy, design: .rounded))
+                    .font(.system(size: 56, weight: .bold, design: .rounded))
                     .foregroundStyle(Color(light: 0xB4F0F4, dark: 0x9BE3EA))
                     .monospacedDigit()
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(visited.count == 1 ? "country visited" : "countries visited")
-                        .font(.title3.weight(.heavy))
+                        .font(.headline)
                     Text("of \(state.countries.count)")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(.white.opacity(0.8))
                 }
             }
-            Line()
-                .stroke(.white.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
-                .frame(height: 1.5)
+            Rectangle().fill(.white.opacity(0.25)).frame(height: 0.5)
             HStack(alignment: .top, spacing: 0) {
                 figure("Regions", regionsVisited)
                 figure("Complete", Int(state.completeCountriesCount))
@@ -124,7 +122,7 @@ struct WorldView: View {
                 .font(.caption2.weight(.bold)).tracking(0.8)
                 .foregroundStyle(.white.opacity(0.75))
                 .lineLimit(1).minimumScaleFactor(0.6)
-            Text("\(value)").font(.title2.weight(.heavy)).monospacedDigit()
+            Text("\(value)").font(.title3.weight(.bold)).monospacedDigit()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         // Three figures side by side: past this the labels broke mid-word ("COM-PLETE").
@@ -135,14 +133,14 @@ struct WorldView: View {
 
     private var stamps: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Your stamps").font(.title3.weight(.heavy)).foregroundStyle(Theme.ink)
+            Text("Your countries").font(.title3.weight(.bold)).foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 14) {
                     ForEach(visited, id: \.id) { country in
                         Button { opened = country } label: {
                             VStack(spacing: 6) {
-                                CountryStamp(code: country.countryCode, size: 68)
+                                CountryStamp(code: country.countryCode, size: 56)
                                 Text(country.name)
                                     .font(.caption.weight(.medium))
                                     .foregroundStyle(Theme.ink)
@@ -174,17 +172,10 @@ struct WorldView: View {
                 }
             }
         } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "line.3.horizontal.decrease").font(.subheadline.weight(.semibold))
-                Text(state.selectedRegion.displayName).font(.body.weight(.medium)).lineLimit(1)
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Theme.muted)
-            }
-            .foregroundStyle(Theme.ink)
-            .padding(.horizontal, 16)
-            .frame(minHeight: 48)
-            .mistCard(radius: 24)
+            PillLabel(title: state.selectedRegion.displayName, systemImage: "globe.europe.africa",
+                      trailingImage: "chevron.down", active: state.selectedRegion != .all)
         }
+        .pillBackground(state.selectedRegion != .all)
         .accessibilityLabel("Region, \(state.selectedRegion.displayName)")
     }
 
@@ -227,7 +218,7 @@ private struct CountryRow: View {
             CountryCode(code: country.countryCode, visited: country.numVisits > 0)
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(country.name).font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
+                    Text(country.name).foregroundStyle(Theme.ink)
                     Text(detail).font(.footnote).foregroundStyle(Theme.muted).lineLimit(2)
                 }
                 Spacer(minLength: 8)
@@ -248,13 +239,6 @@ private struct CountryRow: View {
         let regions = "\(country.numVisits) of \(country.numRegions) regions"
         guard let sub = country.subregion, !sub.isEmpty else { return regions }
         return "\(regions) · \(sub)"
-    }
-}
-
-/// A straight line across, for a dashed rule.
-private struct Line: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { $0.move(to: CGPoint(x: 0, y: rect.midY)); $0.addLine(to: CGPoint(x: rect.width, y: rect.midY)) }
     }
 }
 

@@ -61,13 +61,13 @@ struct CountryView: View {
         let done = state.regions.isEmpty ? Int(country.numVisits) : Int(state.visitedCount)
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 14) {
-                CountryStamp(code: country.countryCode, size: 60, onHero: true)
+                CountryStamp(code: country.countryCode, size: 52, onHero: true)
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("\(done)")
-                        .font(.system(size: 44, weight: .heavy, design: .rounded))
+                        .font(.system(size: 40, weight: .bold, design: .rounded))
                         .foregroundStyle(Color(light: 0xB4F0F4, dark: 0x9BE3EA))
                         .monospacedDigit()
-                    Text("/ \(total)").font(.title2.weight(.heavy)).monospacedDigit()
+                    Text("/ \(total)").font(.title3.weight(.bold)).monospacedDigit()
                     Text("regions visited").font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.85))
                 }
                 .lineLimit(1)

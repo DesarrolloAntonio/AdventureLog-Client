@@ -72,47 +72,41 @@ func plural(_ n: Int, _ one: String, _ many: String? = nil) -> String {
     n == 1 ? "1 \(one)" : "\(n) \(many ?? one + "s")"
 }
 
-/// A country's two letters on a stamp. The look comes from the code, so a country keeps its
-/// stamp wherever it shows; the first look is solid teal, the others soft.
+/// A country's two letters in a round badge, as iOS marks things: the look comes from the code, so
+/// a country keeps its colour wherever it shows; the first look is solid teal, the others soft.
 struct CountryStamp: View {
     let code: String
-    var size: CGFloat = 64
+    var size: CGFloat = 56
     /// On a teal card: white, with the code in teal, whatever its usual look.
     var onHero = false
 
-    private static let looks: [(lobes: Int, fill: Color, ink: Color)] = [
-        (9, Theme.accent, Theme.onAccent),
-        (12, Theme.Tone.blue.fill, Theme.Tone.blue.ink),
-        (8, Theme.Tone.mint.fill, Theme.Tone.mint.ink),
-        (10, Color(light: 0xC6F1F6, dark: 0x16424A), Theme.accent),
+    private static let looks: [(fill: Color, ink: Color)] = [
+        (Theme.accent, Theme.onAccent),
+        (Theme.Tone.blue.fill, Theme.Tone.blue.ink),
+        (Theme.Tone.mint.fill, Theme.Tone.mint.ink),
+        (Color(light: 0xC6F1F6, dark: 0x16424A), Theme.accent),
     ]
 
     var body: some View {
         let look = Self.looks[code.unicodeScalars.reduce(0) { $0 + Int($1.value) } % Self.looks.count]
         Text(code.uppercased())
-            .font(.system(size: size * 0.34, weight: .heavy, design: .rounded))
+            .font(.system(size: size * 0.34, weight: .bold, design: .rounded))
             .foregroundStyle(onHero ? Color(light: 0x0B7A84, dark: 0x0B7A84) : look.ink)
             .frame(width: size, height: size)
-            .background(onHero ? Color.white : look.fill, in: StampShape(lobes: look.lobes))
+            .background(onHero ? Color.white : look.fill, in: .circle)
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .accessibilityHidden(true)
     }
 }
 
-/// "AF" in an outlined box, as Android's country list marks each row: teal once visited.
+/// A country's code in a small round badge at the head of its row: teal once visited.
 struct CountryCode: View {
     let code: String
     let visited: Bool
 
     var body: some View {
-        Text(code.uppercased())
-            .font(.system(.subheadline, design: .rounded).weight(.heavy))
-            .foregroundStyle(visited ? Theme.accent : Theme.muted)
-            .frame(width: 48, height: 38)
-            .background(visited ? Theme.Tone.teal.fill : .clear, in: .rect(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(visited ? Theme.accent.opacity(0.6) : Theme.glyph.opacity(0.7), lineWidth: 1.5))
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            .accessibilityHidden(true)
+        CodeBadge(code: code, tone: visited ? .teal : .blue, size: 36)
+            .saturation(visited ? 1 : 0)
+            .opacity(visited ? 1 : 0.75)
     }
 }
