@@ -61,7 +61,7 @@ all, in Apple's idiom. It is not distributed yet.
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/screenshots/ios-home.png" width="235" alt="Home on iOS"/><br/><sub><b>Home</b><br/>your next trip, your map, recently updated</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/ios-home.png" width="235" alt="Home on iOS"/><br/><sub><b>Home</b><br/>your map, what's coming up, recently updated</sub></td>
     <td align="center" width="33%"><img src="docs/screenshots/ios-places.png" width="235" alt="Places on iOS"/><br/><sub><b>Places</b><br/>rows or photos; filter, category and sort sheets</sub></td>
     <td align="center" width="33%"><img src="docs/screenshots/ios-place.png" width="235" alt="A place on iOS"/><br/><sub><b>A place</b><br/>photos, directions, visits</sub></td>
   </tr>
