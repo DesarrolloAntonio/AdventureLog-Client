@@ -36,11 +36,28 @@ struct PlacesMap: View {
                     if cluster.places.count == 1 {
                         Button { onSelect(cluster.places[0]) } label: { PhotoPin(place: cluster.places[0]) }
                             .buttonStyle(.plain)
-                    } else {
+                    } else if comesApart(cluster) {
                         Button { zoom(into: cluster) } label: { PhotoPin(place: cluster.places[0], count: cluster.places.count) }
                             .buttonStyle(.plain)
                             .accessibilityLabel("\(cluster.places.count) places")
                             .accessibilityHint("Zooms in")
+                    } else {
+                        // Too close together to come apart (a hotel and its spa, an address saved
+                        // twice): zooming framed the same street again and again, so the pin seemed
+                        // stuck. It lists them instead.
+                        Menu {
+                            ForEach(cluster.places, id: \.id) { place in
+                                Button { onSelect(place) } label: {
+                                    Text(place.name)
+                                    let line = placeLine(place)
+                                    if !line.isEmpty { Text(line) }
+                                }
+                            }
+                        } label: {
+                            PhotoPin(place: cluster.places[0], count: cluster.places.count)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(cluster.places.count) places here")
                     }
                 }
                 .annotationTitles(.hidden)
@@ -105,6 +122,18 @@ struct PlacesMap: View {
             return Cluster(id: items.count == 1 ? items[0].0.id : "c-" + items[0].0.id,
                            center: CLLocationCoordinate2D(latitude: lat, longitude: lon), places: items.map(\.0))
         }
+    }
+
+    /// Whether framing a group's places (what a tap on it does) would split it: the map has to
+    /// zoom in, and the places have to end up more than a grid cell apart. Framing never comes
+    /// closer than a few streets, so places a few doors apart stay one pin however often it's tapped.
+    private func comesApart(_ cluster: Cluster) -> Bool {
+        guard let region, let rect = Self.bounds(Self.coordinates(cluster.places).map(\.1)) else { return true }
+        let target = Self.padded(rect)
+        // MapKit fits the rect inside a portrait map, so the view is at least as tall as the phone.
+        let width = max(target.width, target.height * 0.46), height = width / 0.46
+        let now = region.span.longitudeDelta / 360 * MKMapRect.world.width
+        return width < now * 0.9 && (rect.width > width / 6 || rect.height > height / 11)
     }
 
     /// Frames a group's places, close enough that they come apart.
