@@ -112,6 +112,47 @@ struct CountSegments<Value: Hashable>: View {
     }
 }
 
+/// A list item as a frosted card of its own, the same on Places, a trip's places and Collections:
+/// a square photo inside the card's edge, then the title, a line under it and an optional tag.
+///
+/// The photo keeps its square at every text size: drawn the full height of the row, it became a
+/// tall sliver once a large text size wrapped the title. And there is no "…" column: each screen
+/// hangs the item's actions on a long press (`contextMenu`), so the text has the card's whole width.
+struct ThumbCard<Thumb: View, Tag: View>: View {
+    let title: String
+    let detail: String
+    @ViewBuilder var thumb: () -> Thumb
+    @ViewBuilder var tag: () -> Tag
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 72
+
+    var body: some View {
+        let large = typeSize.isAccessibilitySize
+        let inset: CGFloat = 8
+        let photo = large ? 64 : min(side, 88)
+        HStack(spacing: 12) {
+            thumb()
+                .frame(width: photo, height: photo)
+                // Concentric with the card: its radius less the gap between them.
+                .clipShape(.rect(cornerRadius: Theme.Radius.card - inset, style: .continuous))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.body.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(large ? 4 : 2)
+                if !detail.isEmpty {
+                    Text(detail).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(large ? 3 : 2)
+                }
+                tag().padding(.top, 3)
+            }
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(inset)
+        .mistCard()
+        .contentShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
+        // The long press lifts the card itself, its own corners, not a grey box around it.
+        .contentShape(.contextMenuPreview, .rect(cornerRadius: Theme.Radius.card, style: .continuous))
+    }
+}
+
 /// Lays its children out in rows, wrapping to the next when one is full.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8

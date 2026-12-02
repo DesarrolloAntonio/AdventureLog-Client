@@ -1,10 +1,8 @@
 import SwiftUI
 import ComposeApp
 
-/// A place in a list, laid out as Android's row (the photo the full height of the row on its left,
-/// the name, "Kyoto · General · ★ 5", the "…" menu) on a frosted card of its own. The photo sits
-/// inside the card's edge, its corners rounded to follow the card's, and the place's state is a
-/// small tag under its name.
+/// A place in a list: its photo, the name, "Kyoto · General · ★ 5" and a Visited/Planned tag, on
+/// a frosted card of its own (`ThumbCard`). Its actions open on a long press.
 ///
 /// The row is a plain label with a tap: each screen decides where the place opens, which keeps
 /// it out of the value-link trap a pushed screen falls into.
@@ -12,57 +10,17 @@ struct PlaceListRow<Actions: View>: View {
     let place: Location
     let open: () -> Void
     @ViewBuilder var actions: () -> Actions
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let large = typeSize.isAccessibilitySize
-        let inset: CGFloat = 8
-        HStack(spacing: 0) {
-            Button(action: open) {
-                HStack(spacing: 12) {
-                    PlacePhoto(place: place, glyph: .title3)
-                        .frame(width: large ? 60 : 80)
-                        .frame(maxHeight: .infinity)
-                        // Concentric with the card: its radius less the gap between them.
-                        .clipShape(.rect(cornerRadius: Theme.Radius.card - inset, style: .continuous))
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(place.name).font(.body.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(large ? 4 : 2)
-                        let line = rowLine(place)
-                        if !line.isEmpty {
-                            Text(line).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(large ? 3 : 2)
-                        }
-                        visitTag(place).padding(.top, 3)
-                    }
-                    .padding(.vertical, 4)
-                    Spacer(minLength: 4)
-                }
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-
-            if Actions.self != EmptyView.self {
-                Menu { actions() } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Theme.glyph)
-                        .frame(width: 40, height: 44)
-                        .contentShape(.rect)
-                }
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .accessibilityLabel("More for \(place.name)")
-            } else {
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.bold))
-                    .foregroundStyle(Theme.glyph)
-                    .padding(.trailing, 14)
-                    .accessibilityHidden(true)
+        Button(action: open) {
+            ThumbCard(title: place.name, detail: rowLine(place)) {
+                PlacePhoto(place: place, glyph: .title3)
+            } tag: {
+                visitTag(place)
             }
         }
-        .padding(inset)
-        .frame(minHeight: 92)
-        .fixedSize(horizontal: false, vertical: true)
-        .mistCard()
-        .accessibilityElement(children: .contain)
+        .buttonStyle(.plain)
+        .contextMenu { actions() }
     }
 
     /// "Kyoto · General · ★ 5".
@@ -70,12 +28,6 @@ struct PlaceListRow<Actions: View>: View {
         let stars = place.rating?.doubleValue ?? 0
         let rating = stars > 0 ? "★ \(stars.formatted(.number.precision(.fractionLength(0...1))))" : ""
         return [placeLine(place), rating].filter { !$0.isEmpty }.joined(separator: " · ")
-    }
-}
-
-extension PlaceListRow where Actions == EmptyView {
-    init(place: Location, open: @escaping () -> Void) {
-        self.init(place: place, open: open) { EmptyView() }
     }
 }
 
@@ -139,6 +91,9 @@ struct PlacePhotoCard<Actions: View>: View {
             }
         }
         .shadow(color: Color(light: 0x14465A, dark: 0x000000).opacity(0.18), radius: 12, y: 7)
+        // The same actions on a long press, as the rows have them.
+        .contentShape(.contextMenuPreview, .rect(cornerRadius: 22, style: .continuous))
+        .contextMenu { actions() }
         .accessibilityElement(children: .contain)
     }
 }
