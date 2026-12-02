@@ -3,8 +3,8 @@ import ComposeApp
 
 /// Collections, laid out as Android's: a search field with Filter & sort beside it (a menu here),
 /// Mine / Shared / Archived / Invites under it, the trip status filter when one is on, then the
-/// collections in the chosen order as grouped rows: the cover the full height on the left, the
-/// name, the dates and size, where the trip stands, and the "…" menu.
+/// collections in the chosen order as cards like Places' (cover, name, dates and size, where the
+/// trip stands), with their actions on a long press.
 struct CollectionsView: View {
     @StateObject private var host = ViewModelHost()
     @State private var tab: CollectionsTab = .mine
@@ -150,13 +150,12 @@ struct CollectionsView: View {
                                    description: Text("Group places into a trip, or into a folder of your own."))
         } else {
             // In the order the filter sheet sets (last updated, newest first, by default), as Android.
-            LazyVStack(spacing: 0) {
+            LazyVStack(spacing: 10) {
                 ForEach(Array(mine.enumerated()), id: \.element.id) { index, collection in
-                    CollectionCard(collection: collection, last: index == mine.count - 1, menu: { menu(collection) })
+                    row(collection)
                         .onAppear { presenter.itemAccessed(index: Int32(index)) }
                 }
             }
-            .modifier(RowsCard(on: true))
             if status.isLoadingMore {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 56)
             }
@@ -275,12 +274,9 @@ struct CollectionsView: View {
                 description: Text(tab == .shared ? "Collections other people share with you show up here." : "Collections you archive wait here.")
             )
         } else {
-            LazyVStack(spacing: 0) {
-                ForEach(collections, id: \.id) { collection in
-                    CollectionCard(collection: collection, last: collection.id == collections.last?.id, menu: { menu(collection) })
-                }
+            LazyVStack(spacing: 10) {
+                ForEach(collections, id: \.id) { collection in row(collection) }
             }
-            .modifier(RowsCard(on: true))
         }
     }
 
@@ -320,6 +316,27 @@ struct CollectionsView: View {
     }
 
     // MARK: Shared pieces
+
+    /// A collection as Places draws a place: its cover, the name, "5–9 Sep · 2 places" and where
+    /// the trip stands. A folder (no dates) has no tag: every collection without dates said
+    /// "Folder", which told nothing. Its actions open on a long press.
+    private func row(_ collection: UltraSlimCollection) -> some View {
+        NavigationLink(value: collection) {
+            ThumbCard(title: collection.name, detail: dates(collection)) {
+                RemoteImage(url: collection.featuredImage) {
+                    Rectangle().fill(Theme.Tone.teal.fill)
+                        .overlay(Image(systemName: "rectangle.stack").font(.title3).foregroundStyle(Theme.Tone.teal.ink))
+                }
+            } tag: {
+                if collection.status != .folder {
+                    let look = Self.statusLook(collection.status)
+                    ToneTag(text: Self.statusName(collection.status), tone: look.tone, systemImage: look.image)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .contextMenu { menu(collection) }
+    }
 
     @ViewBuilder
     private func menu(_ collection: UltraSlimCollection) -> some View {
@@ -370,58 +387,4 @@ func dates(_ collection: UltraSlimCollection) -> String {
     let places = collection.adventureCount == 1 ? "1 place" : "\(collection.adventureCount) places"
     guard let range = DayRange(start: collection.startDate, end: collection.endDate) else { return places }
     return "\(range.shortText) · \(places)"
-}
-
-/// A collection as a grouped row, laid out as Android's card: the cover the full height of the row
-/// on the left, the name, "Oct 10–22 · 3 places", where the trip stands, and the "…" menu.
-private struct CollectionCard<Menu: View>: View {
-    let collection: UltraSlimCollection
-    var last = false
-    @ViewBuilder let menu: () -> Menu
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        let coverWidth: CGFloat = typeSize.isAccessibilitySize ? 60 : 76
-        HStack(spacing: 0) {
-            NavigationLink(value: collection) {
-                HStack(spacing: 12) {
-                    RemoteImage(url: collection.featuredImage) {
-                        Rectangle().fill(Theme.Tone.teal.fill)
-                            .overlay(Image(systemName: "rectangle.stack").font(.title3).foregroundStyle(Theme.Tone.teal.ink))
-                    }
-                    .frame(width: coverWidth)
-                    .frame(maxHeight: .infinity)
-                    .clipped()
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(collection.name).font(.body.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
-                        Text(dates(collection)).font(.subheadline).foregroundStyle(Theme.muted)
-                        let look = CollectionsView.statusLook(collection.status)
-                        ToneTag(text: CollectionsView.statusName(collection.status), tone: look.tone, systemImage: look.image)
-                            .padding(.top, 3)
-                    }
-                    .padding(.vertical, 12)
-                    Spacer(minLength: 4)
-                }
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-
-            SwiftUI.Menu { menu() } label: {
-                Image(systemName: "ellipsis")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(Theme.glyph)
-                    .frame(width: 40, height: 44)
-                    .contentShape(.rect)
-            }
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            .accessibilityLabel("More for \(collection.name)")
-        }
-        .frame(minHeight: 84)
-        .fixedSize(horizontal: false, vertical: true)
-        .overlay(alignment: .bottom) {
-            if !last { Rectangle().fill(Theme.separator).frame(height: 0.5).padding(.leading, coverWidth + 12) }
-        }
-        .contextMenu { menu() }
-        .accessibilityElement(children: .contain)
-    }
 }

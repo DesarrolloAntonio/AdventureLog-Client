@@ -160,15 +160,18 @@ struct HomeView: View {
                 YourMap(stats: d.stats).padding(.bottom, 22)
 
                 if !comingUp.isEmpty {
+                    // The next few in one card, as an agenda; the calendar has the rest.
+                    let shown = Array(comingUp.prefix(4))
                     header("Coming up", "See all") { showCalendar = true }
-                    VStack(spacing: 8) {
-                        ForEach(comingUp) { entry in
+                    VStack(spacing: 0) {
+                        ForEach(shown) { entry in
                             Button {
                                 if let t = entry.trip { openTrip = t } else if let e = entry.event { openEvent = e }
-                            } label: { ComingUpRow(entry: entry) }
+                            } label: { ComingUpRow(entry: entry, last: entry.id == shown.last?.id) }
                             .buttonStyle(.plain)
                         }
                     }
+                    .mistCard()
                     .padding(.bottom, 22)
                 }
 
@@ -358,6 +361,8 @@ struct HomeComingUp: Identifiable {
     let date: String
     let title: String
     let detail: String
+    /// The last day, for a trip or a stay already under way.
+    var end: String?
     var trip: UltraSlimCollection?
     var event: CalendarEvent?
 
@@ -369,40 +374,134 @@ struct HomeComingUp: Identifiable {
                          detail: [DayRange(start: t.startDate, end: t.endDate)?.shortText,
                                   t.adventureCount > 0 ? (t.adventureCount == 1 ? "1 place" : "\(t.adventureCount) places") : nil]
                             .compactMap { $0 }.joined(separator: " · "),
-                         trip: t)
+                         end: t.endDate, trip: t)
         }
         let fromEvents = d.upcomingEvents.filter { !($0.type == "collection" && shown.contains($0.collectionId ?? "")) }.map { e in
             HomeComingUp(id: "event-\(e.id)", date: e.start, title: e.title,
                          detail: [e.locationLabel, e.collectionName ?? ""].first { !$0.isEmpty && $0 != e.title } ?? "",
-                         event: e)
+                         end: e.end, event: e)
         }
         return (fromTrips + fromEvents).sorted { $0.date.prefix(10) < $1.date.prefix(10) }
     }
+
+    /// What kind of thing it is, as a symbol, a word and a tone: a trip, a visit, a stay, a journey.
+    var kind: (symbol: String, name: String, tone: Theme.Tone) {
+        if trip != nil { return ("suitcase.fill", "Trip", .teal) }
+        switch event?.type {
+        case "collection": return ("suitcase.fill", "Trip", .teal)
+        case "visit": return ("mappin.and.ellipse", "Visit", .coral)
+        case "lodging": return ("bed.double.fill", "Stay", .blue)
+        case "transportation": return ("point.topleft.down.to.point.bottomright.curvepath.fill", "Journey", .amber)
+        case "note": return ("note.text", "Note", .mint)
+        case "checklist": return ("checklist", "Checklist", .mint)
+        default: return ("calendar", "Event", .mint)
+        }
+    }
+
+    /// "Today", "Tomorrow", "In 3 days", "In 2 weeks", "In 6 months", or "Until 18 Mar" for one
+    /// already under way: how far off it is, which a bare "5 JUN" didn't say (next week, or next
+    /// year? or begun months ago, as a long journey can be).
+    var countdown: String? {
+        guard let day = DayRange.day(String(date.prefix(10))) else { return nil }
+        let days = Self.daysAway(day)
+        switch days {
+        case ..<0:
+            guard let last = end.flatMap({ DayRange(start: $0, end: $0) }) else { return "On now" }
+            return "Until \(last.shortText)"
+        case 0: return "Today"
+        case 1: return "Tomorrow"
+        case 2..<7: return "In \(days) days"
+        case 7..<14: return "In a week"
+        case 14..<46: return "In \(days / 7) weeks"
+        case 46..<350: return "In \(Int((Double(days) / 30.44).rounded())) months"
+        case 350..<548: return "In a year"
+        default: return "In \(Int((Double(days) / 365.25).rounded())) years"
+        }
+    }
+
+    /// Today, tomorrow, or under way: what to get ready for.
+    var isSoon: Bool {
+        DayRange.day(String(date.prefix(10))).map { Self.daysAway($0) <= 1 } ?? false
+    }
+
+    /// Whole days from today to [day].
+    static func daysAway(_ day: Date) -> Int {
+        let cal = Calendar.current
+        return cal.dateComponents([.day], from: cal.startOfDay(for: .now), to: cal.startOfDay(for: day)).day ?? 0
+    }
 }
 
-/// A dated row: the day and month in a narrow column, then what happens on it.
+/// An agenda row: a calendar-page tile with the month and day, then what it is, a line saying
+/// where or which trip with its kind's symbol, and how far off it is.
 private struct ComingUpRow: View {
     let entry: HomeComingUp
+    let last: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .title3) private var tile: CGFloat = 48
 
     var body: some View {
         let date = DayRange.day(String(entry.date.prefix(10)))
+        let kind = entry.kind
+        let width = min(tile, 62)
         HStack(spacing: 12) {
-            VStack(spacing: 0) {
-                Text(date.map { $0.formatted(.dateTime.day()) } ?? "–").font(.body.weight(.bold)).foregroundStyle(Theme.ink)
-                Text(date.map { $0.formatted(.dateTime.month(.abbreviated)).uppercased() } ?? "").font(.caption2.weight(.semibold)).foregroundStyle(Theme.muted)
+            DateTile(date: date, tone: kind.tone)
+                .frame(width: width)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(entry.title).font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
+                    .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+                Label {
+                    Text(entry.detail.isEmpty ? kind.name : entry.detail).lineLimit(2)
+                } icon: {
+                    Image(systemName: kind.symbol).foregroundStyle(kind.tone.ink)
+                }
+                .font(.subheadline)
+                .foregroundStyle(Theme.muted)
+                .labelStyle(.titleAndIcon)
+                if let countdown = entry.countdown {
+                    ToneTag(text: countdown, tone: entry.isSoon ? .amber : .teal).padding(.top, 2)
+                }
             }
-            .frame(width: 40)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(entry.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
-                if !entry.detail.isEmpty { Text(entry.detail).font(.footnote).foregroundStyle(Theme.muted).lineLimit(1) }
-            }
-            Spacer(minLength: 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.glyph)
+                .accessibilityHidden(true)
         }
-        .padding(.horizontal, 14)
-        .frame(minHeight: 56)
-        .mistCard(radius: 16)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 12)
+        .overlay(alignment: .bottom) {
+            if !last { Rectangle().fill(Theme.separator).frame(height: 0.5).padding(.leading, width + 24) }
+        }
+        .contentShape(.rect)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A calendar page: the month over the day, and the year under them when it isn't this one.
+private struct DateTile: View {
+    let date: Date?
+    let tone: Theme.Tone
+
+    var body: some View {
+        let otherYear = date.map { !Calendar.current.isDate($0, equalTo: .now, toGranularity: .year) } ?? false
+        VStack(spacing: 0) {
+            Text(date.map { $0.formatted(.dateTime.month(.abbreviated)).uppercased() } ?? "")
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(tone.ink)
+            Text(date.map { $0.formatted(.dateTime.day()) } ?? "–")
+                .font(.system(.title2, design: .rounded).weight(.bold))
+                .foregroundStyle(Theme.ink)
+                .monospacedDigit()
+            if otherYear, let date {
+                Text(date.formatted(.dateTime.year()))
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Theme.muted)
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity)
+        .background(tone.fill, in: .rect(cornerRadius: 12, style: .continuous))
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }
 

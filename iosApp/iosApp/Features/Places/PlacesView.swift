@@ -310,18 +310,6 @@ struct PlacesView: View {
     }
 }
 
-/// Rows sit together in one grouped card, as an iOS list does; photo cards stand on their own.
-struct RowsCard: ViewModifier {
-    let on: Bool
-    func body(content: Content) -> some View {
-        if on {
-            content.clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous)).mistCard()
-        } else {
-            content
-        }
-    }
-}
-
 /// "Vestland, Norway": region and country, or what the place was saved with.
 func whereabouts(_ place: Location) -> String {
     let parts = [place.region?.name, place.country?.name].compactMap { $0 }.filter { !$0.isEmpty }

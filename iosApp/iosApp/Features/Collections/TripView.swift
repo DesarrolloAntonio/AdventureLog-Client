@@ -752,7 +752,10 @@ private struct TripHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
-                ToneTag(text: status.text, tone: status.tone, systemImage: status.image)
+                // A folder (no dates) has no status tag, as on the Collections list: "Folder" told nothing.
+                if let status {
+                    ToneTag(text: status.text, tone: status.tone, systemImage: status.image)
+                }
                 ToneTag(text: collection.isPublic ? "Public" : "Private", tone: .teal,
                         systemImage: collection.isPublic ? "globe" : "lock.fill")
             }
@@ -762,10 +765,10 @@ private struct TripHeader: View {
         }
     }
 
-    /// Where the trip stands, as Android's header names it: Folder, Upcoming, In progress, Completed.
-    private var status: (text: String, tone: Theme.Tone, image: String?) {
+    /// Where the trip stands: Upcoming, In progress, Completed; nothing for a folder.
+    private var status: (text: String, tone: Theme.Tone, image: String?)? {
         guard let range = DayRange(start: collection.startDate, end: collection.endDate), case let .range(start, end) = range else {
-            return ("Folder", .blue, "folder")
+            return nil
         }
         let today = Calendar.current.startOfDay(for: .now)
         if today < start { return ("Upcoming", .blue, "airplane") }
