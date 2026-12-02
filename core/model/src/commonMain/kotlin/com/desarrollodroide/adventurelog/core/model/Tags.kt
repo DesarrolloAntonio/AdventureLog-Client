@@ -20,7 +20,8 @@ fun String.isMachineTag(): Boolean = UUID.containsMatchIn(this)
 /**
  * The tags worth showing someone.
  *
- * Only display surfaces filter: the edit form keeps every tag the record actually has, so saving a
- * place never quietly deletes data the user could not see. Removing one stays a deliberate act.
+ * Only what is shown is filtered, the edit forms included: they still keep every tag the record
+ * actually has and save them all, so saving a place never quietly deletes data the user could not
+ * see. The cost is that a machine tag cannot be removed from the apps, only from the web.
  */
 fun List<String>.userTags(): List<String> = filterNot { it.isMachineTag() }

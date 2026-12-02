@@ -142,6 +142,21 @@ jobs:
       - name: Link iOS framework
         run: ./gradlew :composeApp:linkDebugFrameworkIosSimulatorArm64
 
+      # The SwiftUI app needs the iOS 26 SDK (its deployment target). Where the runner's Xcode is
+      # older, say so and stop here rather than fail every build on a tool the runner lacks.
+      - name: Build the SwiftUI app
+        run: |
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          echo "iOS simulator SDK: $sdk"
+          if [ "${sdk%%.*}" -lt 26 ]; then
+            echo "::notice::This runner's Xcode has iOS SDK $sdk, older than 26; the SwiftUI app was not built."
+            exit 0
+          fi
+          # arm64 only: the Kotlin framework has no x86_64 simulator target, and a generic
+          # simulator destination builds both.
+          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
+            -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+
   release:
     name: Create Release
     runs-on: ubuntu-latest
@@ -163,20 +178,38 @@ jobs:
             echo "::notice::No keystore secret set - skipping the release. Add KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS and RELEASE_KEY_PASSWORD to publish signed builds."
           fi
 
+      # One release per version. Merging into main without raising versionName would otherwise
+      # rebuild the app from newer code and upload it over the published release of that same
+      # version - the files people downloaded, and the ones F-Droid compares its build against.
+      # So main can take merges freely; a release happens only when versionName goes up.
+      - name: Is this a version not released yet?
+        id: release
+        run: |
+          VERSION=$(grep '^versionName=' gradle.properties | cut -d'=' -f2)
+          echo "APP_VERSION_NAME=$VERSION" >> $GITHUB_ENV
+          if [ "${{ steps.signing.outputs.ready }}" != "true" ]; then
+            echo "publish=false" >> $GITHUB_OUTPUT
+          elif git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" > /dev/null; then
+            echo "publish=false" >> $GITHUB_OUTPUT
+            echo "::notice::v$VERSION is already released - nothing to publish. Raise versionName in gradle.properties to release."
+          else
+            echo "publish=true" >> $GITHUB_OUTPUT
+          fi
+
       - name: Set up JDK 17
-        if: steps.signing.outputs.ready == 'true'
+        if: steps.release.outputs.publish == 'true'
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
       - name: Setup Gradle
-        if: steps.signing.outputs.ready == 'true'
+        if: steps.release.outputs.publish == 'true'
         uses: gradle/actions/setup-gradle@v3
 
       # Written from a secret and never committed. The workspace is discarded with the runner.
       - name: Decode keystore
-        if: steps.signing.outputs.ready == 'true'
+        if: steps.release.outputs.publish == 'true'
         run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > ${{ github.workspace }}/key_store.jks
 
       - name: Create local.properties
@@ -188,7 +221,7 @@ jobs:
       # developer already has, installs under a different application id, and can never be
       # upgraded to the real app.
       - name: Build signed release APK and bundle
-        if: steps.signing.outputs.ready == 'true'
+        if: steps.release.outputs.publish == 'true'
         # The play APK is for sideloading from GitHub; Google Play only takes the bundle (AAB).
         # The fdroid APK is what F-Droid compares its own build against: when the two match
         # (reproducible build), it publishes this one, signed with our key.
@@ -199,12 +232,8 @@ jobs:
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
 
-      - name: Read version
-        if: steps.signing.outputs.ready == 'true'
-        run: echo "APP_VERSION_NAME=$(grep '^versionName=' gradle.properties | cut -d'=' -f2)" >> $GITHUB_ENV
-
       - name: Create Release
-        if: steps.signing.outputs.ready == 'true'
+        if: steps.release.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.APP_VERSION_NAME }}

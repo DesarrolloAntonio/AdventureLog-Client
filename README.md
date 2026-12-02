@@ -28,7 +28,7 @@ on your own server.
 
 The logic is shared through Kotlin Multiplatform; the interface is not. **Android** is Jetpack
 Compose in Material 3 Expressive, on phones and tablets, and is what is released. **iOS** is a
-SwiftUI app in Liquid Glass, under construction and not distributed yet.
+SwiftUI app in Liquid Glass, with the same screens, not distributed yet.
 
 ### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dark/h-screenshots.png"><img src="docs/readme/light/h-screenshots.png" alt="Screenshots" width="100%"></picture>
 
@@ -55,18 +55,29 @@ server's own image search.</sub>
 
 ### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dark/h-ios.png"><img src="docs/readme/light/h-ios.png" alt="iOS - under construction" width="100%"></picture>
 
-The iOS app is being built in SwiftUI with Liquid Glass (iOS 26). It shares the ViewModels and
-everything below them with Android, and draws its own screens. It is not distributed yet; these
-are from the work in progress, and more will follow as screens are finished.
+The iOS app is built in SwiftUI with Liquid Glass (iOS 26). It shares the ViewModels and
+everything below them with Android, and draws its own screens: Android's layouts, five tabs and
+all, in Apple's idiom. It is not distributed yet.
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/screenshots/ios-login.png" width="235" alt="Sign-in on iOS"/><br/><sub><b>Sign-in</b><br/>light</sub></td>
-    <td align="center" width="33%"><img src="docs/screenshots/ios-login-dark.png" width="235" alt="Sign-in on iOS, dark"/><br/><sub><b>Sign-in</b><br/>dark</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/ios-home.png" width="235" alt="Home on iOS"/><br/><sub><b>Home</b><br/>your map, what's coming up, recently updated</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/ios-places.png" width="235" alt="Places on iOS"/><br/><sub><b>Places</b><br/>rows or photos; filter, category and sort sheets</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/ios-place.png" width="235" alt="A place on iOS"/><br/><sub><b>A place</b><br/>photos, directions, visits</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="docs/screenshots/ios-collections.png" width="235" alt="Collections on iOS"/><br/><sub><b>Collections</b><br/>yours, shared, archived and invites</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/ios-trip.png" width="235" alt="A trip on iOS"/><br/><sub><b>A trip</b><br/>items, itinerary, map, stats and nearby</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/ios-calendar.png" width="235" alt="Calendar on iOS"/><br/><sub><b>Calendar</b><br/>trips and visits by month</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="docs/screenshots/ios-map.png" width="235" alt="Map on iOS"/><br/><sub><b>Map</b><br/>a tab of its own; photo pins, clustered</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/ios-world.png" width="235" alt="World on iOS"/><br/><sub><b>World</b><br/>your passport, stamps and every country</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/ios-search.png" width="235" alt="Search on iOS"/><br/><sub><b>Search</b><br/>places, trips and regions</sub></td>
   </tr>
 </table>
 
-<sub>iPhone 17 simulator.</sub>
+<sub>iOS, on the iPhone 17 Pro simulator, light theme; the same demo account as the Android shots.</sub>
 
 ### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dark/h-features.png"><img src="docs/readme/light/h-features.png" alt="Features" width="100%"></picture>
 
