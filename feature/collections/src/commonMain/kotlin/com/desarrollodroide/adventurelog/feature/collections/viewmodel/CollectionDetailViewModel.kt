@@ -65,9 +65,9 @@ sealed class UpdateCollectionsState {
 
 class CollectionDetailViewModel(
     private val getCollectionDetailUseCase: GetCollectionDetailUseCase,
-    private val deleteLocationUseCase: DeleteLocationUseCase,  // cambiar aquí
+    private val deleteLocationUseCase: DeleteLocationUseCase,
     private val deleteTransportationUseCase: DeleteTransportationUseCase,
-    private val updateLocationCollectionsUseCase: UpdateLocationCollectionsUseCase,  // cambiar aquí
+    private val updateLocationCollectionsUseCase: UpdateLocationCollectionsUseCase,
     private val observeCollectionsUseCase: ObserveCollectionsUseCase,
     private val getAllCollectionsUseCase: GetAllCollectionsUseCase,
     private val deleteNoteUseCase: DeleteNoteUseCase,
@@ -91,8 +91,8 @@ class CollectionDetailViewModel(
     }
 
     /**
-     * Duplicate and Share externally were offered on a place inside a collection and did nothing
-     * (QA 04, CO-09). The copy is made outside any collection - that is the server's duplicate -
+     * Duplicate and Share externally were offered on a place inside a collection and did nothing.
+     * The copy is made outside any collection - that is the server's duplicate -
      * so the message says where to find it.
      */
     fun duplicateLocation(location: Location) {
@@ -116,7 +116,7 @@ class CollectionDetailViewModel(
         }
     }
 
-    /** Out of this collection only - Delete removes the place everywhere (QA 04, CO-10). */
+    /** Out of this collection only - Delete removes the place everywhere. */
     fun removeFromCollection(location: Location, collectionId: String) {
         viewModelScope.launch {
             _actionMessage.value = when (val result = removeLocationFromCollectionUseCase(location.id, collectionId)) {

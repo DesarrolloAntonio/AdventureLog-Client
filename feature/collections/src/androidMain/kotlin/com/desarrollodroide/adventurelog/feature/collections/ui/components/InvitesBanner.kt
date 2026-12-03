@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Pending invitations to someone else's collection. On Collections, and on Home - where a new
- * account with an invitation waiting used to see only "Your journal starts here" (QA 09, MC-05).
+ * account with an invitation waiting used to see only "Your journal starts here".
  */
 @Composable
 fun InvitesBanner(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {

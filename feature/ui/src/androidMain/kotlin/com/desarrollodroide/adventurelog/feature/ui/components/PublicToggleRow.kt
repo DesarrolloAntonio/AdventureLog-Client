@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Whether a place or a collection is public, as a settings row: the badge, the words and the
- * switch, and the whole row toggles it, not only the switch (QA CO-11). The place and collection
+ * switch, and the whole row toggles it, not only the switch. The place and collection
  * forms drew this two different ways; this is the one.
  */
 @Composable

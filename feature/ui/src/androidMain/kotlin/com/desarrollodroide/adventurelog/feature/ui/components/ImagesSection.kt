@@ -489,8 +489,7 @@ private fun ImageItem(
                 ImageType.LOCAL_FILE -> {
                     // For local files
                     val context = LocalPlatformContext.current
-                    logger.d { "Loading local image with URI: ${image.uri}" }
-                    
+
                     AsyncImage(
                         model = ImageRequest.Builder(context)
                             .data(image.uri)
@@ -501,9 +500,6 @@ private fun ImageItem(
                         modifier = Modifier.fillMaxSize(),
                         onError = {
                             logger.e { "Error loading local image: ${image.uri}" }
-                        },
-                        onSuccess = {
-                            logger.d { "Successfully loaded local image: ${image.uri}" }
                         }
                     )
                 }

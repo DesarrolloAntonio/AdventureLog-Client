@@ -6,7 +6,7 @@ import com.desarrollodroide.adventurelog.core.domain.repository.LocationsReposit
 import com.desarrollodroide.adventurelog.core.model.Location
 
 /**
- * Takes a place out of one collection and leaves it everywhere else (QA 04, CO-10).
+ * Takes a place out of one collection and leaves it everywhere else.
  *
  * The web does it from the card: the place's collections without this one. The server replaces
  * the whole list, so the list is read from the server first - a copy kept by the screen would

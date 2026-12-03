@@ -34,7 +34,6 @@ enum Theme {
         static let hero: CGFloat = 24
         static let card: CGFloat = 20
         static let field: CGFloat = 12
-        static let thumb: CGFloat = 12
     }
 
     /// The soft colour pairs the canvas uses for icon badges and tags.

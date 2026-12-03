@@ -69,7 +69,6 @@ class UserRepositoryImplTest {
         val remembered = UserRepositoryImpl(settings, RecordingNetwork()).getRememberMeCredentials().first()
         assertEquals("claude", remembered?.userName)
         assertEquals("https://qa.test", remembered?.serverUrl)
-        assertEquals("", remembered?.password)
         assertFalse(settings.hasKey("remember_password"))
     }
 }

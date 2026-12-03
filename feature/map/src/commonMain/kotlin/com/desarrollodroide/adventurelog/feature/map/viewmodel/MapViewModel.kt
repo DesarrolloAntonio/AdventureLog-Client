@@ -30,7 +30,7 @@ class MapViewModel(
 
     /**
      * What the filter sheet had chosen, as it was before the process died. Chosen filters came back
-     * as the defaults after a `ui.py kill` (QA 06, MP-03). Only the choices are kept: the counts are
+     * as the defaults after a `ui.py kill`. Only the choices are kept: the counts are
      * facts and are loaded again.
      */
     private fun restoredFilters(): MapFilters {
@@ -107,7 +107,7 @@ class MapViewModel(
                     
                     // The count is these regions. It came from the account's stats, whose use case
                     // answers a failure with an all-zero UserStats, so a slow server showed
-                    // "0 Regions" as a fact (QA 06, screenshot). These carry a real outcome.
+                    // "0 Regions" as a fact. These carry a real outcome.
                     _uiState.update { state ->
                         state.copy(
                             visitedRegions = visitedRegions,

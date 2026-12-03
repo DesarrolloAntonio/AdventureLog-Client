@@ -174,8 +174,8 @@ class CountriesRepositoryImpl(
 
     /**
      * Keeps the cached country's count in step with a tick. The world list is drawn from these
-     * counts and was loaded once, so Japan still read 3/47 after its fourth region was ticked
-     * (QA 05, WO-02). A region's id starts with its country's code: "JP-23".
+     * counts and was loaded once, so Japan still read 3/47 after its fourth region was ticked.
+     * A region's id starts with its country's code: "JP-23".
      */
     private fun countVisit(regionId: String, delta: Int) {
         val code = regionId.substringBefore('-')

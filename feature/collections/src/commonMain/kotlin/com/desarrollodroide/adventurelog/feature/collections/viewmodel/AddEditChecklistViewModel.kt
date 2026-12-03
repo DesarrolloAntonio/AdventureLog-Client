@@ -78,7 +78,7 @@ class AddEditChecklistViewModel(
     /**
      * Whether leaving now would lose something: what was typed differs from the checklist as it
      * opened (empty for a new one), counting an item typed but not added yet. Cancel used to throw
-     * a filled-in list away without asking, where the place form asks (QA RL-09).
+     * a filled-in list away without asking, where the place form asks.
      */
     fun hasChanges(form: ChecklistFormState = _state.value): Boolean {
         val start = asLoaded ?: ChecklistFormState()

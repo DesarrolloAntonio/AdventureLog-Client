@@ -126,7 +126,7 @@ fun AddEditLodgingScreen(
 
                     SectionCard(
                         // The rows below it already sit inside the form's 16dp; the card added its own and
-                        // came out narrower than everything else on the page (QA CO-19).
+                        // came out narrower than everything else on the page.
                         inset = 0.dp,
                         title = "The stay",
                         icon = Icons.Default.Hotel,
@@ -194,7 +194,7 @@ fun AddEditLodgingScreen(
                         value = state.price,
                         onValueChange = viewModel::onPriceChange,
                         // Not a dollar sign over a price in euros: the currency the stay is in, by its
-                        // code, and a plain money icon (QA CO-19).
+                        // code, and a plain money icon.
                         label = state.priceCurrency.takeIf { it.isNotBlank() }?.let { "Price ($it)" } ?: "Price",
                         icon = Icons.Outlined.Payments,
                         modifier = Modifier.fillMaxWidth()

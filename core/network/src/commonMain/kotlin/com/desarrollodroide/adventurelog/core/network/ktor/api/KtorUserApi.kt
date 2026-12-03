@@ -175,11 +175,6 @@ internal class KtorUserApi(
         return response.status.isSuccess()
     }
 
-    override suspend fun uploadAvatar(imageData: ByteArray): String {
-        // TODO: Implement avatar upload
-        throw NotImplementedError("Avatar upload not implemented yet")
-    }
-
     override suspend fun getMediaUsage(): MediaUsageDTO {
         val session = sessionProvider()
         val url = "${session.baseUrl}/auth/user-media-usage/"

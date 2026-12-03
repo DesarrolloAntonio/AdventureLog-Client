@@ -40,7 +40,7 @@ class AddEditNoteViewModel(
     /** The note as it was read; null for a new one. */
     private var asLoaded: NoteFormState? = null
 
-    /** Whether leaving now would lose something typed - see AddEditChecklistViewModel.hasChanges (QA RL-09). */
+    /** Whether leaving now would lose something typed - see AddEditChecklistViewModel.hasChanges. */
     fun hasChanges(form: NoteFormState = _state.value): Boolean {
         val start = asLoaded ?: NoteFormState()
         return form.name != start.name || form.content != start.content || form.date != start.date ||

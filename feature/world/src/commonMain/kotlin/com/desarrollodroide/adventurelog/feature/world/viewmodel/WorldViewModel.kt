@@ -31,7 +31,7 @@ class WorldViewModel(
 
     /**
      * While a pull is in flight. The screen used to set its own flag to true and back to false in
-     * the same call, before the request even started, so the indicator was never drawn (QA 05, WO-01).
+     * the same call, before the request even started, so the indicator was never drawn.
      */
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
@@ -40,7 +40,7 @@ class WorldViewModel(
         loadCountries()
         loadVisitedData()
         // The list follows the cache, so a region ticked on a country's page shows here on the way
-        // back instead of after a pull (QA 05, WO-02).
+        // back instead of after a pull.
         viewModelScope.launch {
             observeCountriesUseCase().collect { countries ->
                 if (countries.isEmpty()) return@collect

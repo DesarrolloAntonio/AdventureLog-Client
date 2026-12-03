@@ -3,10 +3,6 @@ package com.desarrollodroide.adventurelog.feature.login.model
 import com.desarrollodroide.adventurelog.core.model.SignInProvider
 
 data class LoginFormState(
-    // Testing data
-//    val userName: String = "TestMaestro",
-//    val password: String = "AdventureLogDev",
-//    val serverUrl: String = "http://192.168.1.27:8016/",
     val userName: String = "",
     val password: String = "",
     val serverUrl: String = "",

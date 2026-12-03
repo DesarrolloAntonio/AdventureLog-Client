@@ -145,7 +145,7 @@ fun AddEditChecklistScreen(
 
                     SectionCard(
                         // The rows below it already sit inside the form's 16dp; the card added its own and
-                        // came out narrower than everything else on the page (QA CO-19).
+                        // came out narrower than everything else on the page.
                         inset = 0.dp,
                         title = "The list",
                         icon = Icons.Default.Checklist,
@@ -253,7 +253,7 @@ fun AddEditChecklistScreen(
 
 /**
  * One line of the list. The checkbox carried no name of its own, so a screen reader said
- * "checkbox, not checked" without saying which item (QA RL-06): the whole row is now the toggle,
+ * "checkbox, not checked" without saying which item: the whole row is now the toggle,
  * read with the item's name, and Remove says what it removes.
  */
 @Composable

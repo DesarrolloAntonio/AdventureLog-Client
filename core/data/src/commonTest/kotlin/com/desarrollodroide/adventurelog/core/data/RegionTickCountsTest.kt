@@ -8,7 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * A region ticked on a country's page counts in the country the world list shows (QA 05, WO-02).
+ * A region ticked on a country's page counts in the country the world list shows.
  * Measured: Aichi ticked, the page read 4/47 and the list still said 3/47 until a pull to refresh.
  */
 class RegionTickCountsTest {

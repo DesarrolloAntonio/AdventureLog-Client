@@ -68,7 +68,7 @@ fun MetaChip(
     onRemove: (() -> Unit)? = null,
     /**
      * For a chip that is a filter: on or off. Colour alone said which one was on, to the eye and to
-     * nobody else - a screen reader heard three identical chips (QA 07, CA-03). Given, the chip is a
+     * nobody else - a screen reader heard three identical chips. Given, the chip is a
      * checkbox with a tick; left null, it is a plain label or button as before.
      */
     selected: Boolean? = null

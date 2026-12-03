@@ -1,7 +1,7 @@
 package com.desarrollodroide.adventurelog.feature.settings.ui.components
 
 /**
- * The Terms of Use and the Privacy Policy, approved by the owner on 2026-10-06 (QA #4). They replace
+ * The Terms of Use and the Privacy Policy, approved by the owner on 2026-10-06. They replace
  * texts copied from another app: terms that named "Shiori" under the wrong licence, and a policy
  * still reading "Effective as of [Insert Date Here]" that said the app reached no third party.
  * Every factual line was checked against the code that day; change it when what the app does

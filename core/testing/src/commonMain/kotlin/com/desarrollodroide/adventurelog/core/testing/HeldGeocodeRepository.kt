@@ -7,7 +7,7 @@ import kotlinx.coroutines.CompletableDeferred
 
 /**
  * A geocoder whose answers the test releases one query at a time, in any order - the way the real
- * server answered "Madrid A" five seconds after "Madrid Atocha" (QA RL-05).
+ * server answered "Madrid A" five seconds after "Madrid Atocha".
  */
 class HeldGeocodeRepository : GeocodeRepositoryStub() {
     /** Every query that reached the server, in the order it was sent. */

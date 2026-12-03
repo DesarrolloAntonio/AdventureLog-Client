@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** A country's page, seen the way a screen reader and a thumb meet it (QA 05). */
+/** A country's page, seen the way a screen reader and a thumb meet it. */
 class CountryDetailScreenTest {
 
     private class Countries : CountriesRepository {
