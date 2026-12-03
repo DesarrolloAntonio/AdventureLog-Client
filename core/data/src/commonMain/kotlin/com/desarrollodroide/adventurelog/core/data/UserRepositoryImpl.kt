@@ -68,7 +68,6 @@ class UserRepositoryImpl(
             rememberMeFlow.value = Account(
                 id = settings.getInt(Keys.REMEMBER_USER_ID, -1),
                 userName = settings.getString(Keys.REMEMBER_USERNAME, ""),
-                password = "",
                 serverUrl = settings.getString(Keys.REMEMBER_URL, "")
             )
         }
@@ -137,7 +136,6 @@ class UserRepositoryImpl(
         rememberMeFlow.value = Account(
             id = id,
             userName = username,
-            password = "",
             serverUrl = url
         )
     }

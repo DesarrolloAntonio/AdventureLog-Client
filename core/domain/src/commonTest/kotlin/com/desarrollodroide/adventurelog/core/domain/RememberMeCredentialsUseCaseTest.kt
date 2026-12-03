@@ -102,7 +102,6 @@ class RememberMeCredentialsUseCaseTest {
     fun `get returns flow from repository when credentials exist`() = runTest {
         val expectedAccount = Account(
             userName = "testuser",
-            password = "testpass",
             serverUrl = "https://test.com"
         )
         fakeRepository.rememberMeCredentialsFlow = flowOf(expectedAccount)
