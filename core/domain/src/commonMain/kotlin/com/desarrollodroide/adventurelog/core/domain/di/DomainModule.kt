@@ -10,7 +10,6 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.GetLocationsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetLocationUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetLocationsPagingUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetAllLocationsUseCase
-import com.desarrollodroide.adventurelog.core.domain.usecase.GetCollectionsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetAllCollectionsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetCollectionsPagingUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.ObserveCollectionsUseCase
@@ -49,7 +48,6 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.SyncLocationTrailsU
 import com.desarrollodroide.adventurelog.core.domain.usecase.SyncLocationImagesUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.SyncLocationVisitsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetUserStatsUseCase
-import com.desarrollodroide.adventurelog.core.domain.usecase.ObserveUserStatsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.ReverseGeocodeUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.SearchWikipediaImageUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetRegionsUseCase
@@ -85,7 +83,6 @@ val domainModule = module {
     factoryOf(::GetLocationUseCase)
     factoryOf(::GetLocationsPagingUseCase)
     factoryOf(::GetAllLocationsUseCase)
-    factoryOf(::GetCollectionsUseCase)
     factoryOf(::GetAllCollectionsUseCase)
     factoryOf(::GetCollectionsPagingUseCase)
     factoryOf(::ObserveCollectionsUseCase)
@@ -128,7 +125,6 @@ val domainModule = module {
     factoryOf(::GetSharedCollectionsUseCase)
     factoryOf(::GetCollectionInvitesUseCase)
     factoryOf(::RespondToCollectionInviteUseCase)
-    factoryOf(::ObserveUserStatsUseCase)
     factoryOf(::SearchWikipediaImageUseCase)
     factoryOf(::GetRegionsUseCase)
     factoryOf(::SetRegionVisitedUseCase)

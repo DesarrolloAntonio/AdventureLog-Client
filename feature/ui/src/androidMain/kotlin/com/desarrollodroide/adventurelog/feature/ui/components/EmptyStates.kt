@@ -46,7 +46,7 @@ import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
  * `PullToRefreshBox` only hears a drag that a scrollable child passes up to it, and a plain `Box`
  * is not one - so an empty list could not be refreshed at all. That is exactly when refreshing
  * matters: measured with a new account whose Collections said "No collections yet" while an
- * invitation waited on the server, and no pull brought it in (QA 09).
+ * invitation waited on the server, and no pull brought it in.
  */
 @Composable
 fun PullableStateBox(

@@ -9,6 +9,7 @@ import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
 import com.desarrollodroide.adventurelog.core.network.ktor.SessionInfo
 import com.desarrollodroide.adventurelog.core.network.ktor.commonHeaders
 import com.desarrollodroide.adventurelog.core.network.ktor.defaultJson
+import com.desarrollodroide.adventurelog.core.network.ktor.jsonParseError
 import com.desarrollodroide.adventurelog.core.network.model.mappers.createAdventureRequest
 import com.desarrollodroide.adventurelog.core.network.model.mappers.toVisitRequest
 import com.desarrollodroide.adventurelog.core.network.model.request.LocationCollectionsRequest
@@ -40,28 +41,7 @@ internal class KtorAdventureApi(
     private val json: Json = defaultJson
 ) : AdventureApi {
 
-    private val logger = Logger.withTag("KtorAdventureNetworkDataSource")
-
-    private fun logJsonError(context: String, jsonContent: String, error: Exception) {
-        logger.e(error) { "$context: ${error.message}" }
-        
-        // Log JSON in chunks to avoid truncation
-        val chunkSize = 3000
-        val totalChunks = (jsonContent.length + chunkSize - 1) / chunkSize
-        
-        logger.e { "=== JSON DEBUG START ($context) ===" }
-        logger.e { "Total JSON length: ${jsonContent.length} characters" }
-        logger.e { "Showing in $totalChunks chunks:" }
-        
-        for (i in 0 until totalChunks) {
-            val start = i * chunkSize
-            val end = minOf(start + chunkSize, jsonContent.length)
-            val chunk = jsonContent.substring(start, end)
-            logger.e { "Chunk ${i + 1}/$totalChunks: $chunk" }
-        }
-        
-        logger.e { "=== JSON DEBUG END ===" }
-    }
+    private val logger = Logger.withTag("KtorAdventureApi")
 
     override suspend fun getLocations(page: Int, pageSize: Int): List<LocationDTO> {
         val session = sessionProvider()
@@ -94,7 +74,7 @@ internal class KtorAdventureApi(
 
             return adventuresResponse.results ?: emptyList()
         } catch (e: Exception) {
-            logJsonError("Locations JSON parse error", responseText, e)
+            logger.jsonParseError("Locations JSON parse error", responseText, e)
             throw e
         }
     }
@@ -183,7 +163,7 @@ internal class KtorAdventureApi(
 
             return adventuresResponse.results ?: emptyList()
         } catch (e: Exception) {
-            logJsonError("Filtered locations JSON parse error", responseText, e)
+            logger.jsonParseError("Filtered locations JSON parse error", responseText, e)
             throw e
         }
     }
@@ -260,7 +240,7 @@ internal class KtorAdventureApi(
         val ids = try {
             json.decodeFromString<SearchResultsDTO>(responseText).locationIds()
         } catch (e: Exception) {
-            logJsonError("Search locations JSON parse error", responseText, e)
+            logger.jsonParseError("Search locations JSON parse error", responseText, e)
             throw e
         }
 
@@ -347,7 +327,7 @@ internal class KtorAdventureApi(
         try {
             return json.decodeFromString<LocationDTO>(responseText)
         } catch (e: Exception) {
-            logJsonError("Location detail JSON parse error", responseText, e)
+            logger.jsonParseError("Location detail JSON parse error", responseText, e)
             throw e
         }
     }
@@ -416,7 +396,7 @@ internal class KtorAdventureApi(
         try {
             return json.decodeFromString<LocationDTO>(responseText)
         } catch (e: Exception) {
-            logJsonError("Location detail JSON parse error", responseText, e)
+            logger.jsonParseError("Location detail JSON parse error", responseText, e)
             throw e
         }
     }
@@ -494,7 +474,7 @@ internal class KtorAdventureApi(
         try {
             return json.decodeFromString<LocationDTO>(responseText)
         } catch (e: Exception) {
-            logJsonError("Location detail JSON parse error", responseText, e)
+            logger.jsonParseError("Location detail JSON parse error", responseText, e)
             throw e
         }
     }

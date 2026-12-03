@@ -6,6 +6,7 @@ import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
 import com.desarrollodroide.adventurelog.core.network.ktor.SessionInfo
 import com.desarrollodroide.adventurelog.core.network.ktor.commonHeaders
 import com.desarrollodroide.adventurelog.core.network.ktor.defaultJson
+import com.desarrollodroide.adventurelog.core.network.ktor.jsonParseError
 import com.desarrollodroide.adventurelog.core.network.model.request.CreateCollectionRequest
 import com.desarrollodroide.adventurelog.core.network.model.request.UpdateCollectionRequest
 import com.desarrollodroide.adventurelog.core.network.model.response.CollectionDTO
@@ -42,27 +43,6 @@ internal class KtorCollectionApi(
 
     private val logger = Logger.withTag("KtorCollectionApi")
 
-    private fun logJsonError(context: String, jsonContent: String, error: Exception) {
-        logger.e(error) { "$context: ${error.message}" }
-        
-        // Log JSON in chunks to avoid truncation
-        val chunkSize = 3000
-        val totalChunks = (jsonContent.length + chunkSize - 1) / chunkSize
-        
-        logger.e { "=== JSON DEBUG START ($context) ===" }
-        logger.e { "Total JSON length: ${jsonContent.length} characters" }
-        logger.e { "Showing in $totalChunks chunks:" }
-        
-        for (i in 0 until totalChunks) {
-            val start = i * chunkSize
-            val end = minOf(start + chunkSize, jsonContent.length)
-            val chunk = jsonContent.substring(start, end)
-            logger.e { "Chunk ${i + 1}/$totalChunks: $chunk" }
-        }
-        
-        logger.e { "=== JSON DEBUG END ===" }
-    }
-
     override suspend fun getCollections(page: Int, pageSize: Int): List<UltraSlimCollectionDTO> {
         val session = sessionProvider()
         val url = "${session.baseUrl}/api/collections/"
@@ -89,7 +69,7 @@ internal class KtorCollectionApi(
             logger.d { "Fetched ${collectionsResponse.results?.size ?: 0} collections" }
             return collectionsResponse.results ?: emptyList()
         } catch (e: Exception) {
-            logJsonError("Collections JSON parse error", responseText, e)
+            logger.jsonParseError("Collections JSON parse error", responseText, e)
             throw e
         }
     }
@@ -121,7 +101,7 @@ internal class KtorCollectionApi(
             // leaves the archived ones out, so they come in a second call.
             return if (paged) collections + getArchivedCollections() else collections
         } catch (e: Exception) {
-            logJsonError("All collections JSON parse error", responseText, e)
+            logger.jsonParseError("All collections JSON parse error", responseText, e)
             throw e
         }
     }
@@ -148,7 +128,7 @@ internal class KtorCollectionApi(
         try {
             return json.decodeFromString<CollectionDTO>(responseText)
         } catch (e: Exception) {
-            logJsonError("Collection detail JSON parse error", responseText, e)
+            logger.jsonParseError("Collection detail JSON parse error", responseText, e)
             throw e
         }
     }
@@ -193,7 +173,7 @@ internal class KtorCollectionApi(
         try {
             return json.decodeFromString<CollectionDTO>(responseText)
         } catch (e: Exception) {
-            logJsonError("Create collection JSON parse error", responseText, e)
+            logger.jsonParseError("Create collection JSON parse error", responseText, e)
             throw e
         }
     }
@@ -239,7 +219,7 @@ internal class KtorCollectionApi(
         try {
             return json.decodeFromString<CollectionDTO>(responseText)
         } catch (e: Exception) {
-            logJsonError("Update collection JSON parse error", responseText, e)
+            logger.jsonParseError("Update collection JSON parse error", responseText, e)
             throw e
         }
     }

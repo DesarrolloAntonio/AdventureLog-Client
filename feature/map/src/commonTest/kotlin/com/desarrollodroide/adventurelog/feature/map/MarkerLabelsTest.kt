@@ -7,7 +7,7 @@ import com.desarrollodroide.adventurelog.feature.map.ui.state.markerLabel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** What the map says to a screen reader (QA 06). */
+/** What the map says to a screen reader. */
 class MarkerLabelsTest {
 
     @Test

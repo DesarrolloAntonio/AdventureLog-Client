@@ -23,7 +23,7 @@ class LocationPriceTest {
             {
               "id": "1", "name": "Cuevas de Nerja",
               "created_at": "2026-08-23T00:00:00Z", "updated_at": "2026-08-23T00:00:00Z",
-              "user": {"uuid": "u1", "username": "memnoch"},
+              "user": {"uuid": "u1", "username": "jdoe"},
               "price": 14.5, "price_currency": "EUR"
             }
             """.trimIndent()
@@ -43,7 +43,7 @@ class LocationPriceTest {
             {
               "id": "1", "name": "Sima de Alcoron",
               "created_at": "2026-08-23T00:00:00Z", "updated_at": "2026-08-23T00:00:00Z",
-              "user": {"uuid": "u1", "username": "memnoch"},
+              "user": {"uuid": "u1", "username": "jdoe"},
               "price": null, "price_currency": "USD"
             }
             """.trimIndent()
@@ -59,7 +59,7 @@ class LocationPriceTest {
             {
               "id": "1", "name": "Alhambra",
               "created_at": "2026-08-23T00:00:00Z", "updated_at": "2026-08-23T00:00:00Z",
-              "user": {"uuid": "u1", "username": "memnoch"},
+              "user": {"uuid": "u1", "username": "jdoe"},
               "price": 19
             }
             """.trimIndent()

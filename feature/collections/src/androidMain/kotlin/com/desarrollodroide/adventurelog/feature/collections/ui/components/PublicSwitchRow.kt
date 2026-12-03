@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
  *
  * The row is the switch, as in Settings (SH-19): only the Switch itself used to toggle, so a tap on
  * the words - where the eye and the finger go - did nothing, and TalkBack found a nameless switch
- * beside a label that was not a control (QA 04, CO-11).
+ * beside a label that was not a control.
  */
 @Composable
 fun PublicSwitchRow(

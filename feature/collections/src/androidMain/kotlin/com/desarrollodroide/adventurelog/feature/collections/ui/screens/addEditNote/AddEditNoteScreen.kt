@@ -122,7 +122,7 @@ fun AddEditNoteScreen(
 
                     SectionCard(
                         // The rows below it already sit inside the form's 16dp; the card added its own and
-                        // came out narrower than everything else on the page (QA CO-19).
+                        // came out narrower than everything else on the page.
                         inset = 0.dp,
                         title = "Note",
                         icon = Icons.AutoMirrored.Filled.Notes,

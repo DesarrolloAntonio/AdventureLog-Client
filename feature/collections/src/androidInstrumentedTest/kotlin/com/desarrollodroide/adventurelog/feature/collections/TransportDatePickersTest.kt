@@ -24,7 +24,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 
 /**
- * The transport form's date and time buttons (QA 04, CO-06): they set a flag that nothing read,
+ * The transport form's date and time buttons: they set a flag that nothing read,
  * so no dialog ever opened and a transport's dates could not be set from the app.
  */
 class TransportDatePickersTest {

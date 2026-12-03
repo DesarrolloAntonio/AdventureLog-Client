@@ -1,11 +1,12 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.screens
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsListTabs
 import com.desarrollodroide.adventurelog.feature.collections.model.CollectionSortOptions
 import androidx.compose.foundation.lazy.LazyColumn
 import com.desarrollodroide.adventurelog.feature.ui.components.shellAppBarExpanded
 import com.desarrollodroide.adventurelog.feature.ui.components.PullableStateBox
-import com.desarrollodroide.adventurelog.feature.collections.ui.components.InvitesBanner
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,21 +20,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material3.AlertDialog
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.FilterChip
 import com.desarrollodroide.adventurelog.core.model.CollectionExport
 import com.desarrollodroide.adventurelog.core.model.TripStatus
-import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.foundation.layout.Spacer
@@ -45,13 +38,11 @@ import com.desarrollodroide.adventurelog.feature.collections.model.CollectionsTa
 import com.desarrollodroide.adventurelog.feature.collections.model.collectionsHeader
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.collectionsLoadErrorMessage
 import com.desarrollodroide.adventurelog.feature.collections.model.CollectionsTabContent
-import androidx.compose.material3.Badge
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import com.desarrollodroide.adventurelog.feature.ui.components.rememberShellAction
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -62,10 +53,8 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -92,13 +81,8 @@ import org.koin.compose.viewmodel.koinViewModel
 import com.desarrollodroide.adventurelog.feature.ui.components.MetaChip
 import com.desarrollodroide.adventurelog.feature.ui.components.ChipTone
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.StatusOptions
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.MarkEmailUnread
 import androidx.compose.material.icons.filled.Tune
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.ShareCollectionSheet
 import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
@@ -231,12 +215,6 @@ fun CollectionsScreen(
         onStatusFilterChanged = viewModel::onStatusFilterChanged,
         modifier = modifier
     )
-
-    LaunchedEffect(pagingItems.loadState.refresh) {
-        if (pagingItems.loadState.refresh is LoadStateNotLoading && isRefreshing) {
-            // Refresh completes automatically in the viewModel
-        }
-    }
 
     LaunchedEffect(deleteState) {
         when (val state = deleteState) {
@@ -541,7 +519,7 @@ private fun CollectionsPagingList(
                         onExportZip = { onExportZip(collection) },
                         busyLabel = busyLabel,
                         // A collection shared with you: the server refuses its owner-only actions, so they
-                        // are not offered (QA 09, MC-02).
+                        // are not offered.
                         isOwner = ownedBy(collection.ownerId, currentUserId)
                     )
                 }
@@ -579,7 +557,7 @@ private fun CollectionsPagingList(
 @Composable
 private fun EmptyState() {
     // Pullable: a new account's list is empty, and a pull is how an invitation that arrived since
-    // gets in (QA 09).
+    // gets in.
     PullableStateBox {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -756,7 +734,7 @@ private fun TabContentList(
                         onExportZip = { onExportZip(collection) },
                         busyLabel = busyLabel,
                         // A collection shared with you: the server refuses its owner-only actions, so they
-                        // are not offered (QA 09, MC-02).
+                        // are not offered.
                         isOwner = ownedBy(collection.ownerId, currentUserId)
                     )
                 }

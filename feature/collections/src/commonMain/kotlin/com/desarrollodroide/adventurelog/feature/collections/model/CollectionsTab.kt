@@ -23,7 +23,7 @@ data class CollectionsTabContent(
 
 /**
  * The line above the search bar. It counts what the tab lists - on Invites that is invitations, not
- * collections: the header said "0 collections · Invites" above two of them (QA RL-08).
+ * collections: the header said "0 collections · Invites" above two of them.
  */
 internal fun collectionsHeader(tab: CollectionsTab, collectionCount: Int, content: CollectionsTabContent): String =
     when (tab) {

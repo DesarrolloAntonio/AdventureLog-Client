@@ -37,7 +37,7 @@ data class CalendarUiState(
 /**
  * What is known about the journal before [CalendarUiState.windowStart].
  *
- * The window hid a year and more of visits and said nothing about it (QA 07, CA-04): three of this
+ * The window hid a year and more of visits and said nothing about it: three of this
  * account's visits were in the API and nowhere on the screen.
  */
 sealed interface Earlier {
@@ -62,7 +62,7 @@ sealed interface EventTarget {
  * a stay, a note - opens that trip, as the web's event sheet offers "View collection". Something
  * that belongs to nothing the app can show opens nothing, rather than a screen that fails.
  *
- * Every row named something that exists elsewhere in the app and opened none of it (QA 07, CA-02).
+ * Every row named something that exists elsewhere in the app and opened none of it.
  */
 fun CalendarEvent.target(): EventTarget? {
     if (type == "visit" && resourceId.isNotBlank()) return EventTarget.Place(resourceId)

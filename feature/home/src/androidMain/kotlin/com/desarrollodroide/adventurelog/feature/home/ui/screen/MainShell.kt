@@ -575,7 +575,7 @@ fun HomeScreenContent(
                                 // A section of its own, like Calendar and Settings. Pushed with a plain
                                 // navigate it landed inside whichever section was open, and that
                                 // section's saved stack then reopened People: Calendar showed People
-                                // until the app restarted (QA RL-10).
+                                // until the app restarted.
                                 onUsers = { navigateTo(CurrentScreen.USERS) },
                                 onLogout = onLogout
                             )
@@ -887,8 +887,7 @@ fun HomeScreenContent(
                                             )
                                         )
                                     )
-                                },
-                                onHomeClick = { navigateTo(CurrentScreen.HOME) }
+                                }
                             )
                         }
 
@@ -1013,9 +1012,6 @@ fun HomeScreenContent(
                                     )
                                 }
 
-                                override fun navigateToHome() {
-                                    navigateToHome()
-                                }
 
                                 override fun navigateBack() {
                                     navController.navigateUp()
@@ -1245,15 +1241,15 @@ private fun HomeScreenSuccessPreview() {
     MaterialTheme {
         HomeScreenContent(
             homeUiState = HomeUiState.Success(
-                userName = "Antonio",
+                userName = "John",
                 dashboard = Dashboard(stats = sampleStats)
             ),
             userDetails = UserDetails(
                 pk = 123,
-                username = "antonio",
-                firstName = "Antonio",
-                lastName = "Garcia",
-                email = "antonio@example.com",
+                username = "jdoe",
+                firstName = "John",
+                lastName = "Doe",
+                email = "john@example.com",
                 profilePic = null,
                 isStaff = false,
                 dateJoined = "2024-01-01",

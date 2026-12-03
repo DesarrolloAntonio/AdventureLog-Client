@@ -35,7 +35,7 @@ import com.desarrollodroide.adventurelog.core.model.Location
 import com.desarrollodroide.adventurelog.feature.ui.components.PlaceRow
 import com.desarrollodroide.adventurelog.feature.ui.components.SegmentedListDefaults
 
-/** A count not loaded yet is a dash, a loaded zero a zero: "0" over a spinner read as an empty account (QA 06). */
+/** A count not loaded yet is a dash, a loaded zero a zero: "0" over a spinner read as an empty account. */
 internal fun statText(value: Int?): String = value?.toString() ?: "\u2013"
 
 /** What the map shows: every place, the visited ones, or the planned ones. */

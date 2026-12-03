@@ -41,7 +41,7 @@ fun StyledTextField(
             onValueChange = onValueChange,
             // A label, not a placeholder: a placeholder goes the moment there is text, and a filled
             // form read "QA123" and "80.00" with nothing saying which was the reservation and
-            // which the price (QA CO-19).
+            // which the price.
             label = { Text(text = label) },
             // Only a single-line field gets a fixed height. It used to be forced on every field
             // together with maxLines = 1, so asking for a multi-line one - a note, a description -
@@ -56,7 +56,7 @@ fun StyledTextField(
             maxLines = if (singleLine) 1 else Int.MAX_VALUE,
             keyboardOptions = keyboardOptions,
             // Only beside a single line. Material centres a leading icon vertically, so in a
-            // multi-line field it floated halfway down, away from the text it labels (QA 04).
+            // multi-line field it floated halfway down, away from the text it labels.
             leadingIcon = if (singleLine) {
                 {
                     Icon(

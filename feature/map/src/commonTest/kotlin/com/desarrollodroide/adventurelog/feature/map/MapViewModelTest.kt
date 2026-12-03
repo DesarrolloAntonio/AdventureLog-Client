@@ -179,7 +179,7 @@ class MapViewModelTest {
     fun theRegionCountIsTheVisitedRegionsNotTheCollectionsNorADefault() = runTest(dispatcher) {
         // tripsCount - the number of collections - sat in this field once, and an account with
         // two collections reported 33 visited regions. Then it came from stats that answer a
-        // failure with zeros (QA 06). It is the visited regions the map loads.
+        // failure with zeros. It is the visited regions the map loads.
         val vm = viewModel(
             regions = Either.Right(listOf(region("JP-26"), region("NO-46")))
         )
@@ -354,7 +354,7 @@ class MapViewModelTest {
         assertEquals(listOf("Prado"), vm.uiState.value.locations.map { it.name })
     }
 
-    // --- through process death (QA 06, MP-03) ----------------------------------------------
+    // --- through process death ----------------------------------------------
 
     @Test
     fun theChosenFiltersComeBackAfterTheProcessDies() = runTest(dispatcher) {

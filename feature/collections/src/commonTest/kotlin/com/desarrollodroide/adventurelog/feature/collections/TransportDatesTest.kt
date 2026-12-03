@@ -7,7 +7,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * A transport's dates as the web stores them (QA 04, CO-06: the app could not set them at all).
+ * A transport's dates as the web stores them.
  * Checked against the server: whatever wall time arrives is kept as UTC, so the conversion is the
  * client's job.
  */

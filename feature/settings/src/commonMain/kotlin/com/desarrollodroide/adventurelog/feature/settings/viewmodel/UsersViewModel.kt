@@ -79,7 +79,7 @@ class UsersViewModel(
     fun onQueryChange(value: String) = _uiState.update { it.copy(query = value) }
 
     /**
-     * A person in the list used to open nothing (QA 09, MC-05). The web opens their profile, whose
+     * A person in the list used to open nothing. The web opens their profile, whose
      * first half is their numbers - `/api/stats/counts/<username>`, which answers for anyone with a
      * public profile, and everyone on this list has one.
      */

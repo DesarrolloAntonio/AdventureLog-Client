@@ -16,8 +16,6 @@ import kotlinx.serialization.json.Json
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
-const val KEY = "key"
-
 /**
  * What the API client writes request bodies with. A null property is left out of the body rather
  * than sent as null - an update then only touches what it names.

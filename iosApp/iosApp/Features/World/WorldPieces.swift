@@ -18,51 +18,6 @@ struct CodeBadge: View {
     }
 }
 
-/// The continents the canvas groups by, read from a country's UN subregion.
-enum Continent: CaseIterable {
-    case europe, asia, africa, americas, oceania
-
-    init?(subregion: String?) {
-        guard let s = subregion?.lowercased() else { return nil }
-        if s.contains("europe") { self = .europe }
-        else if s.contains("asia") { self = .asia }
-        else if s.contains("africa") { self = .africa }
-        else if s.contains("america") || s.contains("caribbean") { self = .americas }
-        else if ["australia", "zealand", "polynesia", "melanesia", "micronesia"].contains(where: s.contains) { self = .oceania }
-        else { return nil }
-    }
-
-    var name: String {
-        switch self {
-        case .europe: "Europe"
-        case .asia: "Asia"
-        case .africa: "Africa"
-        case .americas: "Americas"
-        case .oceania: "Oceania"
-        }
-    }
-
-    var code: String {
-        switch self {
-        case .europe: "EU"
-        case .asia: "AS"
-        case .africa: "AF"
-        case .americas: "AM"
-        case .oceania: "OC"
-        }
-    }
-
-    var tone: Theme.Tone {
-        switch self {
-        case .europe: .mint
-        case .asia: .blue
-        case .africa: .amber
-        case .americas: .coral
-        case .oceania: .green
-        }
-    }
-}
-
 /// The flag emoji for an ISO country code: "NO" → 🇳🇴.
 func flag(_ code: String) -> String {
     code.uppercased().unicodeScalars.compactMap { UnicodeScalar(127397 + $0.value) }.map(String.init).joined()

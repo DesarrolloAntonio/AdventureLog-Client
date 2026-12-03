@@ -161,7 +161,7 @@ class LoginViewModelTest {
     fun `typed text wins over the remembered account`() = runTest(dispatcher) {
         val vm = viewModel(
             SavedStateHandle(mapOf("login_user_name" to "typed-name")),
-            remembered = Account(userName = "remembered-name", password = "", serverUrl = "https://remembered.test")
+            remembered = Account(userName = "remembered-name", serverUrl = "https://remembered.test")
         )
         testScheduler.advanceUntilIdle()
 
@@ -173,7 +173,7 @@ class LoginViewModelTest {
     fun `with nothing typed the remembered account fills the form`() = runTest(dispatcher) {
         val vm = viewModel(
             SavedStateHandle(),
-            remembered = Account(userName = "remembered-name", password = "", serverUrl = "https://remembered.test")
+            remembered = Account(userName = "remembered-name", serverUrl = "https://remembered.test")
         )
         testScheduler.advanceUntilIdle()
 

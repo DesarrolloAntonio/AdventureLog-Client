@@ -111,29 +111,10 @@ struct PlacePhoto: View {
     }
 }
 
-/// The green tick a visited place wears on its photo.
-struct VisitedTick: View {
-    var body: some View {
-        Image(systemName: "checkmark")
-            .font(.system(size: 11, weight: .heavy))
-            .foregroundStyle(.white)
-            .frame(width: 22, height: 22)
-            .background(Theme.Tone.green.ink, in: .circle)
-            .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
-            .accessibilityLabel("Visited")
-    }
-}
-
 /// "Kyoto · General", as Android's `placeRowDetail`: the region, or the first part of what the
 /// place was saved with, then its category.
 func placeLine(_ place: Location) -> String {
     let region = place.region?.name.trimmingCharacters(in: .whitespaces) ?? ""
     let saved = place.location?.split(separator: ",").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
     return [region.isEmpty ? saved : region, place.category?.displayName ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
-}
-
-/// A visit booked after today, if there is one.
-func nextVisit(_ place: Location) -> Date? {
-    let today = Calendar.current.startOfDay(for: .now)
-    return place.visits.compactMap { $0.startDate.flatMap(DayRange.day) }.filter { $0 > today }.min()
 }

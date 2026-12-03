@@ -174,7 +174,7 @@ fun AddEditTransportationContent(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Every other item form says what it is making; this one opened straight on its first
-            // section (QA CO-19).
+            // section.
             FormHeader(
                 title = if (isEditMode) "Edit transport" else "New transport",
                 onClose = leave,

@@ -147,7 +147,7 @@ class AddEditAdventureViewModel(
 
     /**
      * [intoCollectionId]: the trip a new place was started from. The trip card's "Add a place"
-     * opened a blank form and the place landed in no trip at all (QA HM-09).
+     * opened a blank form and the place landed in no trip at all.
      */
     fun saveLocation(formData: LocationFormData, intoCollectionId: String? = null) {
         // One save at a time: a double tap on Create made two places (measured).
@@ -394,7 +394,7 @@ class AddEditAdventureViewModel(
     
     /**
      * Called on every keystroke. Each call used to start its own request and whichever answered last
-     * won, so "Valencia" showed the results for "Valen" (QA RL-05). Only the latest query is kept:
+     * won, so "Valencia" showed the results for "Valen". Only the latest query is kept:
      * the previous one is cancelled, and nothing is sent until typing pauses.
      */
     private var searchJob: Job? = null

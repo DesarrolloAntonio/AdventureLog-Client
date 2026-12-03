@@ -4,7 +4,6 @@ import com.desarrollodroide.adventurelog.feature.collections.ui.components.Invit
 import com.desarrollodroide.adventurelog.feature.calendar.viewmodel.EventTarget
 import com.desarrollodroide.adventurelog.feature.calendar.viewmodel.target
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -17,32 +16,24 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LocationCity
 import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,7 +51,6 @@ import com.desarrollodroide.adventurelog.feature.ui.components.LoadingDialog
 import kotlinx.datetime.LocalDate
 import androidx.compose.foundation.clickable
 import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -71,13 +61,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.rememberAsyncImagePainter
 import com.desarrollodroide.adventurelog.feature.ui.di.LocalImageLoader
-import androidx.compose.foundation.layout.IntrinsicSize
 import com.desarrollodroide.adventurelog.feature.ui.components.LocationPlaceholder
-import com.desarrollodroide.adventurelog.feature.ui.components.placeholderColors
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.text.style.LineHeightStyle
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.ui.text.SpanStyle
@@ -97,7 +81,7 @@ fun DashboardScreen(
     onSeeCalendar: () -> Unit = { },
     onSeeAllPlaces: () -> Unit = { },
     onAddPlace: () -> Unit = { },
-    /** The trip card's own "Add a place": the new place goes into that trip (QA HM-09). */
+    /** The trip card's own "Add a place": the new place goes into that trip. */
     onAddPlaceToTrip: (UltraSlimCollection) -> Unit = { onAddPlace() },
     onAddCollection: () -> Unit = { },
     onRetry: () -> Unit = { },
@@ -132,7 +116,7 @@ fun DashboardScreen(
             is HomeUiState.Success -> Column(Modifier.fillMaxSize()) {
                 // The dashboard has carried the count all along and nothing showed it, so an
                 // account with an invitation waiting - often a brand-new one, on the first-run
-                // screen - had no idea (QA 09, MC-05).
+                // screen - had no idea.
                 if (homeUiState.dashboard.inviteCount > 0) {
                     InvitesBanner(
                         count = homeUiState.dashboard.inviteCount,
@@ -303,7 +287,7 @@ private fun MainColumn(
             item(key = "recent-header", span = { GridItemSpan(maxLineSpan) }) {
                 SectionHeader(
                     // Not the library total: the strip shows a handful, and "(22)" over three cards read as a
-                    // count of what was there (QA HM-09). "See all" is the way to the rest.
+                    // count of what was there. "See all" is the way to the rest.
                     title = "Recently updated",
                     trailing = "See all",
                     onTrailingClick = onSeeAllPlaces
@@ -396,25 +380,6 @@ private fun DataRail(
     }
 }
 
-/** A titled block in the rail, on the same white as the stats card beside it. */
-@Composable
-private fun RailCard(content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            content = content
-        )
-    }
-}
-
 /** One column, for phones and foldables: the same blocks, stacked in reading order. */
 @Composable
 private fun StackedDashboard(
@@ -467,7 +432,7 @@ private fun StackedDashboard(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionHeader(
                     // Not the library total: the strip shows a handful, and "(22)" over three cards read as a
-                    // count of what was there (QA HM-09). "See all" is the way to the rest.
+                    // count of what was there. "See all" is the way to the rest.
                     title = "Recently updated",
                     trailing = "See all",
                     onTrailingClick = onSeeAllPlaces
@@ -657,7 +622,7 @@ private fun FeaturedTrip(
         subtitle = trip.description.lineSequence().firstOrNull()?.trim().orEmpty(),
         stubs = stubs,
         badge = {
-            // Adding to the trip from Home: the new place goes into this collection (QA HM-09).
+            // Adding to the trip from Home: the new place goes into this collection.
             // A "+" alone, where the canvas has the status chip: with its words the button took
             // half the row and broke the trip's name over two lines.
             FilledTonalIconButton(onClick = onAddPlace, modifier = Modifier.size(48.dp)) {
@@ -680,107 +645,6 @@ private fun YourMap(dashboard: Dashboard, onSeeWorld: () -> Unit) {
     }
 }
 
-/** "05/09 - 09/09", or nothing when the trip has no dates on it. */
-private fun tripDates(trip: UltraSlimCollection): String? {
-    val from = trip.startDate?.substringBefore('T')?.takeIf { it.isNotBlank() } ?: return null
-    val to = trip.endDate?.substringBefore('T')?.takeIf { it.isNotBlank() }
-    val short = { d: String -> d.split("-").let { if (it.size == 3) "${it[2]}/${it[1]}" else d } }
-    return if (to != null && to != from) "${short(from)} \u2013 ${short(to)}" else short(from)
-}
-@Composable
-private fun EventRow(
-    event: CalendarEvent,
-    today: LocalDate?,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(text = event.icon, style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = event.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                // A collection whose only dated thing carries its own name printed it twice,
-                // one line under the other. The calendar already drops a label that repeats the
-                // title; home was the copy that did not.
-                val detail = listOfNotNull(
-                    event.locationLabel.takeIf { it.isNotBlank() },
-                    event.collectionName?.takeIf { it.isNotBlank() }
-                ).firstOrNull { it != event.title }
-                if (detail != null) {
-                    Text(
-                        text = detail,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            EventWhen(event, today)
-        }
-    }
-}
-
-/**
- * A multi-day event that has already begun is still "coming up" - it has not finished - but
- * printing its start date reads as a date in the past. Say it is running, and when it ends.
- */
-@Composable
-private fun EventWhen(
-    event: CalendarEvent,
-    today: LocalDate?,
-    modifier: Modifier = Modifier
-) {
-    val started = today != null && event.start.isNotBlank() &&
-        event.start.substringBefore('T') <= today.toString()
-    val ends = event.end.substringBefore('T')
-    val running = started && ends >= (today?.toString() ?: "")
-
-    if (running) {
-        Column(modifier = modifier, horizontalAlignment = Alignment.End) {
-            Text(
-                text = "NOW",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            if (ends != today?.toString()) {
-                Text(
-                    text = "to ${ends.toShortDate()}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    } else {
-        Text(
-            text = event.start.toShortDate(),
-            style = MaterialTheme.typography.labelMedium,
-            fontFamily = FontFamily.Monospace,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = modifier
-        )
-    }
-}
-
-/** 153728 -> "153,728". The totals run into six figures, and unbroken digits are hard to read. */
-private fun Int.grouped(): String =
-    toString().reversed().chunked(3).joinToString(",").reversed()
-
 /**
  * The server sends ISO 8601, either a plain date or a full timestamp. Only the day is worth the
  * width here, so this takes the date half rather than pulling in a full datetime parser.
@@ -790,7 +654,6 @@ private fun String.toShortDate(): String {
     val parts = date.split('-')
     return if (parts.size == 3) "${parts[2]}/${parts[1]}" else date
 }
-
 
 /**
  * One dated thing, whether it came from a trip or from the calendar.
@@ -838,7 +701,7 @@ internal fun comingUpEntries(
             event.collectionName?.takeIf { it.isNotBlank() }
         ).firstOrNull { it != event.title }.orEmpty()
         // An event row opens what the calendar opens for it - its place, or the trip it belongs to.
-        // It used to open nothing while the trip rows beside it did (QA HM-09).
+        // It used to open nothing while the trip rows beside it did.
         val target = event.target()
         ComingUp("event-${event.id}", event.start, event.title, detail, target?.let { { onOpenEvent(it) } })
     }

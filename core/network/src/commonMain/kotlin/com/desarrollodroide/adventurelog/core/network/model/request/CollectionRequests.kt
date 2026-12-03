@@ -13,7 +13,7 @@ data class CreateCollectionRequest(
     val startDate: String? = null,
     @SerialName("end_date")
     val endDate: String? = null,
-    // A link typed while creating a collection had nowhere to go and was dropped (QA 04, CO-12).
+    // A link typed while creating a collection had nowhere to go and was dropped.
     @SerialName("link")
     val link: String? = null
 )
