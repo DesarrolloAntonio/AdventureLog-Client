@@ -28,6 +28,8 @@ kotlin {
             implementation(projects.feature.world)
             implementation(projects.feature.map)
             implementation(projects.feature.detail)
+            // Reached this module through core:domain until it stopped depending on core:network.
+            implementation(libs.kotlinx.serialization.json)
             implementation(libs.koin.core.viewmodel)
             implementation(libs.androidx.lifecycle.viewmodel)
             implementation(libs.kotlinx.datetime)

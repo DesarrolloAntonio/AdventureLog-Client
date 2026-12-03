@@ -9,17 +9,14 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.InitializeSessionUs
 import com.desarrollodroide.adventurelog.core.domain.usecase.LogoutUseCase
 import com.desarrollodroide.adventurelog.core.model.Dashboard
 import com.desarrollodroide.adventurelog.core.model.UserDetails
-import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
-import com.desarrollodroide.adventurelog.core.network.model.response.UserDetailsDTO
-import com.desarrollodroide.adventurelog.core.testing.AdventureLogNetworkStub
 import com.desarrollodroide.adventurelog.core.testing.DashboardRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.LocationsRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.UserRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.testUser
 import com.desarrollodroide.adventurelog.feature.home.viewmodel.HomeViewModel
+import com.desarrollodroide.adventurelog.core.testing.FakeServerSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -45,20 +42,12 @@ class HomeViewModelSessionTest {
         override suspend fun clearUserSession() { session.value = null }
     }
 
-    private class Server(var userDetails: () -> UserDetailsDTO = { throw IOException("offline") }) : AdventureLogNetworkStub() {
-        val rejections = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-        override val sessionRejections: Flow<Unit> = rejections
-        override fun initializeFromSession(serverUrl: String, sessionToken: String?) = Unit
-        override fun clearSession() = Unit
-        override fun endServerSession() = Unit
-        override suspend fun getUserDetails(): UserDetailsDTO = userDetails()
-    }
 
     private val noDashboard = object : DashboardRepositoryStub() {
         override suspend fun getDashboard(): Either<ApiResponse, Dashboard> = Either.Left(ApiResponse.IOException)
     }
 
-    private fun viewModel(store: SessionStore, server: Server) = HomeViewModel(
+    private fun viewModel(store: SessionStore, server: FakeServerSession) = HomeViewModel(
         getLocationsUseCase = GetLocationsUseCase(object : LocationsRepositoryStub() {}),
         getDashboardUseCase = GetDashboardUseCase(noDashboard),
         logoutUseCase = LogoutUseCase(store, server),
@@ -72,7 +61,7 @@ class HomeViewModelSessionTest {
 
     @Test
     fun `a signed-in user is not sent to Login`() = runTest(dispatcher) {
-        val vm = viewModel(SessionStore(testUser), Server())
+        val vm = viewModel(SessionStore(testUser), FakeServerSession())
         testScheduler.advanceUntilIdle()
 
         assertFalse(vm.signedOut.value)
@@ -81,7 +70,7 @@ class HomeViewModelSessionTest {
     @Test
     fun `an app restored with no session is sent to Login`() = runTest(dispatcher) {
         // "Remember me" off keeps the session in memory only; after process death there is none.
-        val vm = viewModel(SessionStore(null), Server())
+        val vm = viewModel(SessionStore(null), FakeServerSession())
         testScheduler.advanceUntilIdle()
 
         assertTrue(vm.signedOut.value)
@@ -89,7 +78,7 @@ class HomeViewModelSessionTest {
 
     @Test
     fun `signing out sends the user to Login`() = runTest(dispatcher) {
-        val vm = viewModel(SessionStore(testUser), Server())
+        val vm = viewModel(SessionStore(testUser), FakeServerSession())
         testScheduler.advanceUntilIdle()
 
         vm.logout()
@@ -100,11 +89,11 @@ class HomeViewModelSessionTest {
 
     @Test
     fun `a session the server rejects on any request signs the user out`() = runTest(dispatcher) {
-        val server = Server()
+        val server = FakeServerSession()
         val vm = viewModel(SessionStore(testUser), server)
         testScheduler.advanceUntilIdle()
 
-        server.rejections.emit(Unit)
+        server.rejectionEvents.emit(Unit)
         testScheduler.advanceUntilIdle()
 
         assertTrue(vm.signedOut.value)
@@ -112,7 +101,7 @@ class HomeViewModelSessionTest {
 
     @Test
     fun `coming back to a session the server no longer accepts signs the user out`() = runTest(dispatcher) {
-        val server = Server(userDetails = { throw HttpException(401, "Authentication credentials were not provided.") })
+        val server = FakeServerSession(currentUserAnswer = { Either.Left(ApiResponse.InvalidCredentials) })
         val vm = viewModel(SessionStore(testUser), server)
         testScheduler.advanceUntilIdle()
 
@@ -124,7 +113,7 @@ class HomeViewModelSessionTest {
 
     @Test
     fun `coming back without a network keeps the session`() = runTest(dispatcher) {
-        val vm = viewModel(SessionStore(testUser), Server(userDetails = { throw IOException("offline") }))
+        val vm = viewModel(SessionStore(testUser), FakeServerSession(currentUserAnswer = { Either.Left(ApiResponse.IOException) }))
         testScheduler.advanceUntilIdle()
 
         vm.recheckSession()

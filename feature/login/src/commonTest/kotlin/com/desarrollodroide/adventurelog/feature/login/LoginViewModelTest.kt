@@ -18,7 +18,7 @@ import com.desarrollodroide.adventurelog.core.domain.repository.LoginCodeError
 import com.desarrollodroide.adventurelog.core.model.Account
 import com.desarrollodroide.adventurelog.core.model.LoginResult
 import com.desarrollodroide.adventurelog.core.model.UserDetails
-import com.desarrollodroide.adventurelog.core.testing.AdventureLogNetworkStub
+import com.desarrollodroide.adventurelog.core.testing.FakeServerSession
 import com.desarrollodroide.adventurelog.core.testing.FakeUserRepository
 import com.desarrollodroide.adventurelog.core.testing.LoginRepositoryStub
 import com.desarrollodroide.adventurelog.feature.login.model.LoginUiState
@@ -116,7 +116,7 @@ class LoginViewModelTest {
         redirects = sharedRedirects
         return LoginViewModel(
             loginUseCase = LoginUseCase(logins),
-            initializeSessionUseCase = InitializeSessionUseCase(users, object : AdventureLogNetworkStub() {}),
+            initializeSessionUseCase = InitializeSessionUseCase(users, FakeServerSession()),
             saveSessionUseCase = SaveSessionUseCase(users),
             rememberMeCredentialsUseCase = RememberMeCredentialsUseCase(users),
             verifyLoginCodeUseCase = VerifyLoginCodeUseCase(logins),
