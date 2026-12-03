@@ -236,7 +236,7 @@ internal sealed interface AgendaItem {
 /**
  * The agenda, top to bottom: the type chips when there is a choice, what is known before the
  * window, then each month's heading and days - with today marked where it falls, even on a date
- * with nothing on it. Nothing marked it (QA 07, CA-01): today was only used to pick where to
+ * with nothing on it. Nothing marked it: today was only used to pick where to
  * scroll, so on opening you could not tell what had happened from what was coming.
  */
 internal fun agendaItems(state: CalendarUiState): List<AgendaItem> = buildList {

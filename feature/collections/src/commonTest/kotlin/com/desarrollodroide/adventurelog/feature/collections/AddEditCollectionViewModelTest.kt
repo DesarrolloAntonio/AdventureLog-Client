@@ -23,7 +23,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** The collection form's save (QA 04: CO-08 and CO-12). */
+/** The collection form's save. */
 class AddEditCollectionViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()

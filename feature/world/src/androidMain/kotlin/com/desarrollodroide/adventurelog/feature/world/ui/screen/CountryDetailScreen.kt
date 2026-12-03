@@ -136,7 +136,7 @@ fun CountryDetailScreen(
                 ) {
                     if (showBack) item(span = { GridItemSpan(maxLineSpan) }) {
                         // onNavigateBack reached this screen and nothing drew it: the only way
-                        // back was the system gesture (QA 05, screenshot).
+                        // back was the system gesture.
                         // In a Box: a grid item centres what it holds, and the arrow sat mid-screen.
                         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
                             FilledIconButton(
@@ -262,7 +262,7 @@ private fun CountryHeader(
 @Composable
 private fun RegionCard(row: RegionRow, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit) {
     // A checkbox, not a button with an icon that says "Visited": a screen reader now hears the
-    // region, whether it is ticked, and that a tap changes it (QA 05, WO-03). The pill on the end
+    // region, whether it is ticked, and that a tap changes it. The pill on the end
     // says it to the eye, as the canvas draws it.
     val colors = MaterialTheme.colorScheme
     Card(

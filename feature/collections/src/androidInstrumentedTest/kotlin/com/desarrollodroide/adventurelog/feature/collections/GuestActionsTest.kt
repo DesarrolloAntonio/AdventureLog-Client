@@ -15,7 +15,7 @@ import com.desarrollodroide.adventurelog.feature.ui.di.LocalImageLoader
 import org.junit.Test
 
 /**
- * What someone a collection is shared with is offered (QA 09, MC-02).
+ * What someone a collection is shared with is offered.
  *
  * Measured with two accounts: the guest was given the owner's whole menu, and the server refused
  * every owner-only entry - a 404 on the collection, a 403 deleting the owner's place - with messages

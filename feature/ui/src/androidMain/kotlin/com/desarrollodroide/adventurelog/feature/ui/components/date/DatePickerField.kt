@@ -51,7 +51,7 @@ import kotlinx.datetime.toLocalDateTime
  *
  * The note, checklist and stay forms asked for dates typed as "YYYY-MM-DD" into a text field whose
  * label was its placeholder - so once a date was in, nothing said which date it was ("2026-10-10",
- * "2026-10-13" side by side on the stay form), and a typo went to the server as it was (QA 04).
+ * "2026-10-13" side by side on the stay form), and a typo went to the server as it was.
  *
  * [value] and what [onValueChange] receives are `yyyy-MM-dd`, or "" for no date.
  */

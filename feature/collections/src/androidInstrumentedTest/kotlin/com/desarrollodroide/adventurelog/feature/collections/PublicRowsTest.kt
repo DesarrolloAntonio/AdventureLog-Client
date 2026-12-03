@@ -17,7 +17,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * A tap on the words of a "Public" row toggles it (QA 04, CO-11). Only the switch did, and it cost
+ * A tap on the words of a "Public" row toggles it. Only the switch did, and it cost
  * the campaign two false readings: the label was tapped, nothing changed, and it looked saved.
  */
 class PublicRowsTest {

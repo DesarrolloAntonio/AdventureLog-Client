@@ -23,7 +23,7 @@ import com.desarrollodroide.adventurelog.feature.ui.platform.PlatformBackHandler
 /**
  * What a form's Cancel and Back call. With nothing typed it leaves at once; with changes it first
  * asks the question the place form asks, so a filled-in form is never thrown away without a word.
- * The collection editors used to leave straight away (QA RL-09).
+ * The collection editors used to leave straight away.
  *
  * [thing] names what is being made, for the new-item title: "Discard this [thing]?".
  */

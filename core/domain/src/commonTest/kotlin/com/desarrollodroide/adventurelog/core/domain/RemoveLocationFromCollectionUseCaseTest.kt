@@ -10,7 +10,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** "Remove from collection" on a place card (QA 04, CO-10). */
+/** "Remove from collection" on a place card. */
 class RemoveLocationFromCollectionUseCaseTest {
 
     private class Server(private val onServer: List<String>) : LocationsRepositoryStub() {

@@ -7,7 +7,7 @@ private val SHORT_MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul
 /**
  * The line under a transport's name on its card: when it leaves and where it goes,
  * "2 Nov 2026 · Madrid → Barcelona". The card showed only the name and the type, so two legs of a
- * trip looked the same until each was opened (QA CO-19). Null when there is nothing to say.
+ * trip looked the same until each was opened. Null when there is nothing to say.
  */
 internal fun Transportation.summary(): String? {
     val day = dayOf(date)?.let { "${it.day} ${SHORT_MONTHS[it.month.ordinal]} ${it.year}" }

@@ -123,8 +123,7 @@ fun CollectionsFilterSheet(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         StatusOptions.forEach { (status, label) ->
                             val on = statusFilter == status
-                            // A chip says on or off to a screen reader too, not by colour alone
-                            // (QA 07, CA-03).
+                            // A chip says on or off to a screen reader too, not by colour alone.
                             FilterChip(
                                 selected = on,
                                 onClick = { onStatusFilterChanged(status) },
@@ -178,7 +177,7 @@ internal val StatusOptions: List<Pair<TripStatus?, String>> = listOf(
     TripStatus.FOLDER to "📁 Folder",
     TripStatus.UPCOMING to "🚀 Upcoming",
     TripStatus.IN_PROGRESS to "🎯 In progress",
-    // Not "✓": a chosen chip carries a tick of its own, and it read "✓ ✓ Completed" (QA 07).
+    // Not "✓": a chosen chip carries a tick of its own, and it read "✓ ✓ Completed".
     TripStatus.COMPLETED to "🏁 Completed"
 )
 

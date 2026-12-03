@@ -36,7 +36,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Sharing a collection and being invited to one, measured with three real accounts (QA 09).
+ * Sharing a collection and being invited to one, measured with three real accounts.
  *
  * Two things went wrong there that no one could see from a single account: every message the
  * share sheet raised was drawn behind the sheet, and an invitation that arrived while the app

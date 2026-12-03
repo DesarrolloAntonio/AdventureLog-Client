@@ -28,7 +28,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** The world list (QA 05: WO-01, WO-02, WO-04). */
+/** The world list. */
 class WorldViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()

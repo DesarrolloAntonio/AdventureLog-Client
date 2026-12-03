@@ -18,7 +18,7 @@ data class AddEditCollectionUiState(
     /**
      * Sending it. Kept apart from [isLoading] because the screen swapped the form for a spinner on
      * either, and the form came back rebuilt - so a save that failed offline threw away everything
-     * typed (QA 04, CO-08).
+     * typed.
      */
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,

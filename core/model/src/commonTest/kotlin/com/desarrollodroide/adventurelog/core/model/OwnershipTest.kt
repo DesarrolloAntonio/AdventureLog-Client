@@ -4,7 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Who may be offered an owner's actions (QA 09, MC-02). */
+/** Who may be offered an owner's actions. */
 class OwnershipTest {
 
     @Test

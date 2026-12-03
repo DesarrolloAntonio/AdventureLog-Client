@@ -69,7 +69,7 @@ class AddEditTransportationViewModel(
     }
 
     /**
-     * "Constrain to collection dates" was a switch that nothing read (QA 04). The web limits the
+     * "Constrain to collection dates" was a switch that nothing read. The web limits the
      * pickers to the collection's dates, so the form needs them.
      */
     private fun loadCollectionDates(id: String) {
@@ -110,7 +110,7 @@ class AddEditTransportationViewModel(
     }
     
     fun saveTransportation(formData: TransportationFormData) {
-        // The form let an arrival before the departure through, and the server kept it (QA 04).
+        // The form let an arrival before the departure through, and the server kept it.
         if (TransportDates.arrivesBeforeDeparting(formData.departureDate, formData.arrivalDate)) {
             _uiState.value = _uiState.value.copy(errorMessage = "The arrival can't be before the departure.")
             return
@@ -231,7 +231,7 @@ class AddEditTransportationViewModel(
     /**
      * The search field calls this on every keystroke. Each call used to start its own request and
      * whichever answered last won, so "Valencia" showed the results for "Valen" and "Madrid Atocha"
-     * said "No results found" because "Madrid A" took five seconds (QA RL-05). Only the latest
+     * said "No results found" because "Madrid A" took five seconds. Only the latest
      * query is kept: the previous one is cancelled, and nothing is sent until typing pauses.
      */
     private var searchJob: Job? = null

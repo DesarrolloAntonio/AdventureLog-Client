@@ -112,7 +112,7 @@ fun DateTransportationSection(
             )
 
             // One above the other. Side by side, each field took the whole width and the arrival
-            // was squeezed out of the card with its buttons piled on top of each other (QA 04).
+            // was squeezed out of the card with its buttons piled on top of each other.
             val departure = TransportDates.toLocal(formData.departureDate, formData.departureTimezone, formData.isAllDay)
             val arrival = TransportDates.toLocal(formData.arrivalDate, formData.arrivalTimezone, formData.isAllDay)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

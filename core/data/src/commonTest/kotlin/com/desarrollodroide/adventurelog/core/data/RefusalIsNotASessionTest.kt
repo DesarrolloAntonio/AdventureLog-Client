@@ -10,7 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * A 403 is the server refusing one record, not the session (QA 09, MC-03).
+ * A 403 is the server refusing one record, not the session.
  *
  * Measured with a collection shared from one account to another: the guest deleting the owner's
  * place got "Session expired. Please log in again." on a perfectly good session, because every

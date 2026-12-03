@@ -56,7 +56,7 @@ class AddEditLodgingViewModel(
     /** The stay as it was read; null for a new one. */
     private var asLoaded: LodgingFormState? = null
 
-    /** Whether leaving now would lose something typed - see AddEditChecklistViewModel.hasChanges (QA RL-09). */
+    /** Whether leaving now would lose something typed - see AddEditChecklistViewModel.hasChanges. */
     fun hasChanges(form: LodgingFormState = _state.value): Boolean = form.typed() != (asLoaded ?: LodgingFormState()).typed()
 
     /** Only what the person typed: the flags that say what the screen is doing are not part of it. */

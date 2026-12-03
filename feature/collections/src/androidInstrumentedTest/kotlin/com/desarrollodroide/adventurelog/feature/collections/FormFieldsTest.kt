@@ -18,7 +18,7 @@ import com.desarrollodroide.adventurelog.feature.ui.components.date.DatePickerFi
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** What the collection editors looked like on a phone, checked from screenshots (QA 04). */
+/** What the collection editors looked like on a phone, checked from screenshots. */
 class FormFieldsTest {
 
     @OptIn(ExperimentalTestApi::class)

@@ -71,7 +71,7 @@ fun MapFilterSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         // No drag handle of its own: ModalBottomSheet draws one, and the sheet showed two
-        // stacked bars (QA 06, screenshot).
+        // stacked bars.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
