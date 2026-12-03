@@ -40,11 +40,6 @@ interface UserApi {
     ): Boolean
     
     /**
-     * Upload user avatar
-     */
-    suspend fun uploadAvatar(imageData: ByteArray): String
-    
-    /**
      * Media storage this account is using on the server.
      */
     suspend fun getMediaUsage(): MediaUsageDTO

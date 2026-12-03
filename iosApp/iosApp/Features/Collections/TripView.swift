@@ -1,10 +1,10 @@
 import SwiftUI
 import ComposeApp
 
-/// One collection as a trip, as Android draws it: where it stands, how many days and from when to
-/// when on a ticket, its description and who sees it, then the views (Items, Itinerary, Map, Stats,
-/// Nearby). Items lists what the trip holds by kind, each place with its photo; Itinerary is the
-/// days, each a frosted card of what happens on it.
+/// One collection as a trip, as Android draws it: its dates under the title, where it stands and
+/// who sees it, its description, then the views (Items, Itinerary, Map, Stats, Nearby). Items lists
+/// what the trip holds by kind, each place with its photo; Itinerary is the days, each a frosted
+/// card of what happens on it.
 struct TripView: View {
     let collectionId: String
     let name: String
@@ -336,7 +336,6 @@ struct TripView: View {
         }
     }
 
-    /// "Saturday 5 Sep · Day 1", or the day's own name where it has one.
     /// "Madrid → Lisbon", or the kind of journey when it has no places.
     private func route(_ journey: Transportation) -> String {
         let ends = [journey.fromLocation, journey.toLocation].compactMap { $0 }.filter { !$0.isEmpty }
@@ -365,6 +364,7 @@ struct TripView: View {
         }
     }
 
+    /// "Saturday 5 Sep · Day 1", or the day's own name where it has one.
     private func dayLabel(_ day: ItineraryDay) -> String {
         var c = DateComponents()
         c.year = Int(day.date.year); c.month = Int(day.date.month.ordinal + 1); c.day = Int(day.date.day)
@@ -652,7 +652,6 @@ private struct ChecklistCard: View {
     }
 }
 
-/// A row of a day: a dot coloured by kind, its title and detail.
 /// Something on the trip that the itinerary has no day for.
 private enum Unplanned: Identifiable {
     case place(Location), transport(Transportation), stay(Lodging)
@@ -681,6 +680,7 @@ private enum Unplanned: Identifiable {
     }
 }
 
+/// A row of a day: a dot coloured by kind, its title and detail.
 private struct TripRow: View {
     let kind: ItineraryItemKind
     let title: String
@@ -744,8 +744,7 @@ private struct TripRow: View {
     }
 }
 
-/// The top of a trip, as Android's: where it stands, then a ticket with how many days and from
-/// when to when and how many places, its description, and who sees it.
+/// The top of a trip, as Android's: where it stands and who sees it, then its description.
 private struct TripHeader: View {
     let collection: ComposeApp.Collection
 

@@ -49,8 +49,4 @@ enum DayRange {
         f.dateFormat = "yyyy-MM-dd"
         return f.date(from: String(iso.prefix(10)))
     }
-
-    static func monthYear(_ iso: String) -> String? {
-        day(iso).map { $0.formatted(.dateTime.month(.abbreviated).year()) }
-    }
 }

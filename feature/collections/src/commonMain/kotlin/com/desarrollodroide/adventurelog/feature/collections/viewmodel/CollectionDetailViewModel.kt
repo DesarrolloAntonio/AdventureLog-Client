@@ -65,9 +65,9 @@ sealed class UpdateCollectionsState {
 
 class CollectionDetailViewModel(
     private val getCollectionDetailUseCase: GetCollectionDetailUseCase,
-    private val deleteLocationUseCase: DeleteLocationUseCase,  // cambiar aquí
+    private val deleteLocationUseCase: DeleteLocationUseCase,
     private val deleteTransportationUseCase: DeleteTransportationUseCase,
-    private val updateLocationCollectionsUseCase: UpdateLocationCollectionsUseCase,  // cambiar aquí
+    private val updateLocationCollectionsUseCase: UpdateLocationCollectionsUseCase,
     private val observeCollectionsUseCase: ObserveCollectionsUseCase,
     private val getAllCollectionsUseCase: GetAllCollectionsUseCase,
     private val deleteNoteUseCase: DeleteNoteUseCase,
