@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.core.network.ktor
 
+import co.touchlab.kermit.Logger as KermitLogger
 import io.ktor.client.plugins.logging.Logger
 
 /**
@@ -69,4 +70,16 @@ internal class RedactingHttpLogger(
     private companion object {
         const val CHUNK_SIZE = 3000
     }
+}
+
+/**
+ * Logs a response the app could not parse: where, why, and how long the body was, never the body.
+ *
+ * The body is the user's own data (places, coordinates, people), and nothing in the app drops
+ * error-level lines from release builds. kotlinx.serialization appends the input around the failure
+ * to its message ("JSON input: ..."), so that part is cut too.
+ */
+internal fun KermitLogger.jsonParseError(context: String, body: String, error: Exception) {
+    val reason = error.message?.substringBefore("\nJSON input:") ?: error::class.simpleName
+    e { "$context (${body.length} characters): $reason" }
 }
