@@ -153,7 +153,8 @@ fun AdventureLogNavGraph(
         ) {
             navigateToHome()
         }
-        override fun navigateToHome() {
+        /** Where the actions this graph has no destination for fall back to. */
+        fun navigateToHome() {
             // The Home screen, not its graph: popping to the graph route left only the graph's own
             // entry, which draws nothing - a blank white screen whose only exit was leaving the app
             // (measured: Edit place in a collection opened from a place's page).
