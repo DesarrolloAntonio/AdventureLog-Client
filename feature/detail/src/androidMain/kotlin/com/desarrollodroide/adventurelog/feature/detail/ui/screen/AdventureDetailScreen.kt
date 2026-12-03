@@ -602,7 +602,7 @@ private fun AdventureDetailScreenNoImagePreview() {
         description = "Una aventura sin imagen para probar el diseño vacío",
         rating = 5.0,
         tags = listOf("test2", "test3"),
-        location = "Antonio Corrales",
+        location = "Albarracín, Spain",
         isPublic = false,
         collections = emptyList(),
         createdAt = "2025-01-20T10:00:00.000Z",

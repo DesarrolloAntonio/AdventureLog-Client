@@ -11,7 +11,7 @@ class HttpLoggingTest {
     fun `redacts password from a login request body`() {
         val body = """
             {
-                "username": "memnoch",
+                "username": "jdoe",
                 "password": "hunter2-super-secret"
             }
         """.trimIndent()
@@ -20,7 +20,7 @@ class HttpLoggingTest {
 
         assertFalse(redacted.contains("hunter2-super-secret"), "password leaked: $redacted")
         assertTrue(redacted.contains("\"password\": \"***\""), redacted)
-        assertTrue(redacted.contains("memnoch"), "username should survive: $redacted")
+        assertTrue(redacted.contains("jdoe"), "username should survive: $redacted")
     }
 
     @Test
@@ -63,7 +63,7 @@ class HttpLoggingTest {
         val emitted = mutableListOf<String>()
         val logger = RedactingHttpLogger(sink = { emitted += it })
 
-        logger.log("""BODY START {"username":"memnoch","password":"hunter2"} BODY END""")
+        logger.log("""BODY START {"username":"jdoe","password":"hunter2"} BODY END""")
 
         assertEquals(1, emitted.size)
         assertFalse(emitted.single().contains("hunter2"), emitted.single())

@@ -1245,15 +1245,15 @@ private fun HomeScreenSuccessPreview() {
     MaterialTheme {
         HomeScreenContent(
             homeUiState = HomeUiState.Success(
-                userName = "Antonio",
+                userName = "John",
                 dashboard = Dashboard(stats = sampleStats)
             ),
             userDetails = UserDetails(
                 pk = 123,
-                username = "antonio",
-                firstName = "Antonio",
-                lastName = "Garcia",
-                email = "antonio@example.com",
+                username = "jdoe",
+                firstName = "John",
+                lastName = "Doe",
+                email = "john@example.com",
                 profilePic = null,
                 isStaff = false,
                 dateJoined = "2024-01-01",
