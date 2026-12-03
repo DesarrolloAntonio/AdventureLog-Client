@@ -52,7 +52,6 @@ interface CollectionsNavigator {
     fun navigateToEditChecklist(collectionId: String, checklistId: String, checklistJson: String)
     fun navigateToAddLodging(collectionId: String)
     fun navigateToEditLodging(collectionId: String, lodgingId: String, lodgingJson: String)
-    fun navigateToHome()
     fun navigateBack()
 }
 
@@ -124,9 +123,6 @@ fun NavGraphBuilder.collectionsScreen(
             modifier = if (standalone) Modifier.statusBarsPadding() else Modifier,
             onBackClick = { 
                 navigator.navigateBack()
-            },
-            onHomeClick = {
-                navigator.navigateToHome()
             },
             onAdventureClick = { adventure ->
                 navigator.navigateToAdventure(adventure)

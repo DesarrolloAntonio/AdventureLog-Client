@@ -9,7 +9,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -19,15 +18,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
@@ -47,7 +43,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -94,7 +89,6 @@ import com.desarrollodroide.adventurelog.feature.collections.viewmodel.DeleteSta
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.RecommendationsUiState
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.RecommendationsViewModel
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.UpdateCollectionsState
-import com.desarrollodroide.adventurelog.feature.ui.components.AdventureItem
 import com.desarrollodroide.adventurelog.feature.ui.components.ChipTone
 import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
 import com.desarrollodroide.adventurelog.feature.ui.components.LoadingDialog
@@ -117,11 +111,10 @@ import org.koin.compose.viewmodel.koinViewModel
 fun CollectionDetailScreen(
     collectionId: String,
     onBackClick: () -> Unit,
-    onHomeClick: () -> Unit,
     onAdventureClick: (Location) -> Unit,
     onEditAdventure: (Location) -> Unit,
     onAddPhoto: (Location) -> Unit = onEditAdventure,
-    /** A new place, created inside this collection (QA CO-19). */
+    /** A new place, created inside this collection. */
     onAddPlace: () -> Unit = {},
     onAddTransportation: () -> Unit,
     onEditTransportation: (Transportation) -> Unit,
@@ -151,7 +144,7 @@ fun CollectionDetailScreen(
     // "+", as the canvas draws it; the shell's bars and breadcrumb step aside.
     val onPhoneInShell = LocalShellActionHost.current != null
     if (onPhoneInShell) HideShellChrome()
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
     val selectedView by viewModel.selectedView.collectAsStateWithLifecycle()
     val itineraryWorking by viewModel.itineraryWorking.collectAsStateWithLifecycle()
@@ -248,7 +241,6 @@ fun CollectionDetailScreen(
                         showTitle = showTitle || onPhoneInShell,
                         showBack = showBack,
                         onBackClick = onBackClick,
-                        onHomeClick = onHomeClick,
                         onEditCollection = onEditCollection,
                         selectedTab = selectedTab,
                         onTabSelected = viewModel::onTabSelected,
@@ -363,7 +355,6 @@ fun CollectionDetailContent(
     showTitle: Boolean = false,
     showBack: Boolean = true,
     onBackClick: () -> Unit = {},
-    onHomeClick: () -> Unit = {},
     onEditCollection: (() -> Unit)? = null,
     selectedTab: CollectionTab,
     onTabSelected: (CollectionTab) -> Unit,
@@ -401,7 +392,7 @@ fun CollectionDetailContent(
     onAddLodging: () -> Unit = {},
     onEditLodging: (Lodging) -> Unit = {},
     onDeleteLodging: (Lodging) -> Unit = {},
-    /** Tells your places from the owner's in a collection shared with you (QA 09, MC-02). */
+    /** Tells your places from the owner's in a collection shared with you. */
     currentUserId: String? = null,
     modifier: Modifier = Modifier
 ) {
@@ -422,7 +413,6 @@ fun CollectionDetailContent(
                 showTitle = showTitle,
                 showBack = showBack,
                 onBackClick = onBackClick,
-                onHomeClick = onHomeClick,
                 onEditCollection = onEditCollection
             )
         }
@@ -509,8 +499,8 @@ fun CollectionDetailContent(
         }
 
         if (selectedView == CollectionView.ITEMS) when (selectedTab) {
-            CollectionTab.ALL -> {
-                // Show Locations section
+            CollectionTab.ALL, CollectionTab.LOCATIONS -> {
+                // Places: the whole of the Places tab, and the top of All.
                 item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -524,7 +514,7 @@ fun CollectionDetailContent(
                         )
                         
                         // A way to add a place here, like every other section. It showed a count bubble
-                        // instead - the chip above already says how many (QA CO-19).
+                        // instead - the chip above already says how many.
                         IconButton(onClick = onAddPlace) {
                             Icon(
                                 imageVector = Icons.Default.Add,
@@ -593,142 +583,45 @@ fun CollectionDetailContent(
                     }
                 }
                 
-                // Show Transportations section
-                val transportations = collection.transportations.map { transportation ->
-                    TransportationItem(
-                        id = transportation.id,
-                        name = transportation.name,
-                        type = transportation.type,
-                        imageUrl = transportation.images?.find { it.isPrimary }?.image 
-                            ?: transportation.images?.firstOrNull()?.image,
-                        isNotInItineraryDateRange = isTransportationOutOfRange(
-                            transportation = transportation,
-                            collectionStartDate = collection.startDate,
-                            collectionEndDate = collection.endDate
-                        ),
-                        summary = transportation.summary()
-                    )
-                }
+                if (selectedTab == CollectionTab.ALL) {
+                    val transportations = collection.transportationItems()
                 
-                // In All, a kind shows only when the trip has some: an empty "Transport" heading
-                // sat at the end of every trip without journeys, while Lodging, Notes and
-                // Checklists were left out of All altogether.
-                if (transportations.isNotEmpty()) {
-                    item { TabHeading("Transport", onAdd = onAddTransportation) }
+                    // In All, a kind shows only when the trip has some: an empty "Transport" heading
+                    // sat at the end of every trip without journeys, while Lodging, Notes and
+                    // Checklists were left out of All altogether.
+                    if (transportations.isNotEmpty()) {
+                        item { TabHeading("Transport", onAdd = onAddTransportation) }
                     
-                    items(transportations) { transportation ->
-                        TransportationItemCard(
-                            transportation = transportation,
-                            onEdit = { 
-                                val originalTransportation = collection.transportations.find { it.id == transportation.id }
-                                originalTransportation?.let { onEditTransportation(it) }
-                            },
-                            onDelete = { 
-                                val originalTransportation = collection.transportations.find { it.id == transportation.id }
-                                originalTransportation?.let { onDeleteTransportation(it) }
-                            }
-                        )
+                        items(transportations) { transportation ->
+                            TransportationItemCard(
+                                transportation = transportation,
+                                onEdit = { 
+                                    val originalTransportation = collection.transportations.find { it.id == transportation.id }
+                                    originalTransportation?.let { onEditTransportation(it) }
+                                },
+                                onDelete = { 
+                                    val originalTransportation = collection.transportations.find { it.id == transportation.id }
+                                    originalTransportation?.let { onDeleteTransportation(it) }
+                                }
+                            )
+                        }
                     }
-                }
 
-                if (collection.lodging.isNotEmpty()) {
-                    item { TabHeading("Lodging", onAdd = onAddLodging) }
-                    lodgingItems(collection.lodging, onEditLodging, onDeleteLodging)
-                }
-                if (collection.notes.isNotEmpty()) {
-                    item { TabHeading("Notes", onAdd = onAddNote) }
-                    noteItems(collection.notes, onEditNote, onDeleteNote)
-                }
-                if (collection.checklists.isNotEmpty()) {
-                    item { TabHeading("Checklists", onAdd = onAddChecklist) }
-                    checklistItems(collection.checklists, onEditChecklist, onDeleteChecklist)
-                }
-            }
-            
-            CollectionTab.LOCATIONS -> {
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Places",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        
-                        // A way to add a place here, like every other section. It showed a count bubble
-                        // instead - the chip above already says how many (QA CO-19).
-                        IconButton(onClick = onAddPlace) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = "Add place"
-                            )
-                        }
+                    if (collection.lodging.isNotEmpty()) {
+                        item { TabHeading("Lodging", onAdd = onAddLodging) }
+                        lodgingItems(collection.lodging, onEditLodging, onDeleteLodging)
                     }
-                }
-                
-                if (collection.locations.isEmpty()) {
-                    item {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant
-                            )
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(32.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Explore,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(48.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = "No places in this collection yet",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = "Tap + to add a new one, or add a place you already have from its menu in Places.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
+                    if (collection.notes.isNotEmpty()) {
+                        item { TabHeading("Notes", onAdd = onAddNote) }
+                        noteItems(collection.notes, onEditNote, onDeleteNote)
                     }
-                } else {
-                    item {
-                        // Rows, as in Places and as the canvas draws a collection's places: one group,
-                        // split by the thin gap rather than the list's 24dp.
-                        Column(verticalArrangement = Arrangement.spacedBy(SegmentedListDefaults.Gap)) {
-                            collection.locations.forEachIndexed { index, adventure ->
-                            PlaceRow(
-                                location = adventure,
-                                shape = SegmentedListDefaults.shapeFor(index, collection.locations.size),
-                                onClick = { onAdventureClick(adventure) },
-                                onEdit = { onEditAdventure(adventure) },
-                                onAddPhoto = { onAddPhoto(adventure) },
-                                onDelete = { onDeleteAdventure(adventure) },
-                                onManageCollections = { onManageCollections(adventure) },
-                                onDuplicate = { onDuplicateAdventure(adventure) },
-                                onShare = { onShareAdventure(adventure) },
-                                onRemoveFromCollection = { onRemoveFromCollection(adventure) },
-                                isOwner = ownedBy(adventure.user.uuid, currentUserId)
-                                )
-                            }
-                        }
+                    if (collection.checklists.isNotEmpty()) {
+                        item { TabHeading("Checklists", onAdd = onAddChecklist) }
+                        checklistItems(collection.checklists, onEditChecklist, onDeleteChecklist)
                     }
                 }
             }
-            
+
             CollectionTab.TRANSPORTATIONS -> {
                 item {
                     Row(
@@ -750,21 +643,7 @@ fun CollectionDetailContent(
                     }
                 }
                 
-                val transportations = collection.transportations.map { transportation ->
-                    TransportationItem(
-                        id = transportation.id,
-                        name = transportation.name,
-                        type = transportation.type,
-                        imageUrl = transportation.images?.find { it.isPrimary }?.image 
-                            ?: transportation.images?.firstOrNull()?.image,
-                        isNotInItineraryDateRange = isTransportationOutOfRange(
-                            transportation = transportation,
-                            collectionStartDate = collection.startDate,
-                            collectionEndDate = collection.endDate
-                        ),
-                        summary = transportation.summary()
-                    )
-                }
+                val transportations = collection.transportationItems()
                 
                 if (transportations.isEmpty()) {
                     item {
@@ -893,7 +772,6 @@ fun CollectionHeader(
     showTitle: Boolean = false,
     showBack: Boolean = true,
     onBackClick: () -> Unit = {},
-    onHomeClick: () -> Unit = {},
     /** Opens the collection's editor; null where there is nowhere to edit it from. */
     onEditCollection: (() -> Unit)? = null,
     today: LocalDate = remember {
@@ -1348,6 +1226,23 @@ private fun getTransportationIcon(type: String): String {
     }
 }
 
+/** The trip's journeys as cards draw them: photo, a line of detail, and whether the dates fit. */
+private fun Collection.transportationItems(): List<TransportationItem> = transportations.map { transportation ->
+    TransportationItem(
+        id = transportation.id,
+        name = transportation.name,
+        type = transportation.type,
+        imageUrl = transportation.images?.find { it.isPrimary }?.image
+            ?: transportation.images?.firstOrNull()?.image,
+        isNotInItineraryDateRange = isTransportationOutOfRange(
+            transportation = transportation,
+            collectionStartDate = startDate,
+            collectionEndDate = endDate
+        ),
+        summary = transportation.summary()
+    )
+}
+
 private fun isTransportationOutOfRange(
     transportation: Transportation,
     collectionStartDate: String?,
@@ -1506,7 +1401,7 @@ private fun SimpleEntryCard(
     /** What the card is, for the confirmation: "note", "checklist", "stay". */
     kind: String = "item"
 ) {
-    // One tap on the bin used to delete it outright (QA 04, CO-07). Places, collections and
+    // One tap on the bin used to delete it outright. Places, collections and
     // transports all ask first; these now do too.
     var confirmDelete by remember { mutableStateOf(false) }
     if (confirmDelete && onDelete != null) {

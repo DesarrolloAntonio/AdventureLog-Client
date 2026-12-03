@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.feature.settings.ui.screen
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.adventurelog.feature.ui.components.MaxContentWidth
 import com.desarrollodroide.adventurelog.feature.ui.components.MaxDashboardWidth
 import androidx.compose.foundation.verticalScroll
@@ -91,16 +92,16 @@ fun SettingsScreen(
     onLogout: () -> Unit,
 ) {
     val viewModel = koinViewModel<SettingsViewModel>()
-    val profile by viewModel.profile.collectAsState()
-    val emails by viewModel.emails.collectAsState()
-    val storage by viewModel.storage.collectAsState()
-    val user by viewModel.user.collectAsState()
-    val themeMode by viewModel.themeMode.collectAsState()
-    val dynamicColors by viewModel.useDynamicColors.collectAsState()
-    val regionsRefreshing by viewModel.regionsRefreshing.collectAsState()
-    val regionsMessage by viewModel.regionsMessage.collectAsState()
-    val backupInProgress by viewModel.backupInProgress.collectAsState()
-    val isChangingPassword by viewModel.isChangingPassword.collectAsState()
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val emails by viewModel.emails.collectAsStateWithLifecycle()
+    val storage by viewModel.storage.collectAsStateWithLifecycle()
+    val user by viewModel.user.collectAsStateWithLifecycle()
+    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val dynamicColors by viewModel.useDynamicColors.collectAsStateWithLifecycle()
+    val regionsRefreshing by viewModel.regionsRefreshing.collectAsStateWithLifecycle()
+    val regionsMessage by viewModel.regionsMessage.collectAsStateWithLifecycle()
+    val backupInProgress by viewModel.backupInProgress.collectAsStateWithLifecycle()
+    val isChangingPassword by viewModel.isChangingPassword.collectAsStateWithLifecycle()
 
     SettingsContent(
         themeMode = themeMode,

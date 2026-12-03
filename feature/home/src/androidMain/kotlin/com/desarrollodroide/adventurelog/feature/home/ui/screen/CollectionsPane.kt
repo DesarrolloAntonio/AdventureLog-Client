@@ -79,7 +79,6 @@ fun CollectionsPane(
     onEditChecklist: (String, Checklist) -> Unit,
     onAddLodging: (String) -> Unit,
     onEditLodging: (String, Lodging) -> Unit,
-    onHomeClick: () -> Unit,
     openInvites: Boolean = false,
     onInvitesOpened: () -> Unit = { },
     modifier: Modifier = Modifier
@@ -151,7 +150,6 @@ fun CollectionsPane(
                         CollectionDetailScreen(
                             collectionId = key.collectionId,
                             onBackClick = { backStack.removeLastOrNull() },
-                            onHomeClick = onHomeClick,
                             onAdventureClick = onAdventureClick,
                             onEditAdventure = onEditAdventure,
                             onAddPhoto = onAddPhoto,
