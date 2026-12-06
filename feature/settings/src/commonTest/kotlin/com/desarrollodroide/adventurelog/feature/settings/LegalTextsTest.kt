@@ -61,4 +61,11 @@ class LegalTextsTest {
         assertTrue("Camera - only when you choose to take a photo" in iosPrivacy)
         assertFalse("asks for no permissions" in iosPrivacy)
     }
+
+    @Test
+    fun `the Android policy names the permission a server on the local network needs`() {
+        // Android 17 asks for it under "Nearby devices"; the iPhone app declares no such thing.
+        assertTrue("Nearby devices" in privacy)
+        assertFalse("Nearby devices" in iosPrivacy)
+    }
 }

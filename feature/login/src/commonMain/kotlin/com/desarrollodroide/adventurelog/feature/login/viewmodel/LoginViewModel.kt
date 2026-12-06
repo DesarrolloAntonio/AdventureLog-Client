@@ -209,6 +209,13 @@ class LoginViewModel(
         }
     }
 
+    /**
+     * Asks again for the providers of the address already typed. A phone can be kept from a server
+     * until the user allows it (Android's local network permission), and by then the first
+     * question has gone unanswered.
+     */
+    fun retryProviders() = refreshProviders(_loginFormState.value.serverUrl, debounce = false)
+
     /** Opens the browser on [provider]'s sign-in; the answer comes back through [ProviderSignInRedirects]. */
     fun signInWithProvider(provider: SignInProvider) {
         val form = _loginFormState.value

@@ -3,6 +3,10 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Android 17 keeps an app that targets it off the local network - a server at 192.168.x.x,
+         where a self-hosted one usually is - until the user allows this. Asked for when the server
+         address leads there (LocalNetworkAccess.kt); a server on the internet never needs it. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK"/>
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
 
