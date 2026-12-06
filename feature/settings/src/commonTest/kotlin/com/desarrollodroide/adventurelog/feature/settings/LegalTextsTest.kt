@@ -47,7 +47,7 @@ class LegalTextsTest {
     }
 
     @Test
-    fun `the iOS texts describe the iPhone app, not the Android one`() {
+    fun `the iOS texts describe the iPhone app and not the Android one`() {
         assertTrue("AdventureLog for iOS" in iosTerms)
         listOf("Android", "Google Maps", "storage").forEach { assertFalse(it in iosPrivacy, it) }
         assertTrue("Apple Maps" in iosPrivacy)
