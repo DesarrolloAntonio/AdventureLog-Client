@@ -1,7 +1,7 @@
 package com.desarrollodroide.adventurelog.core.domain.usecase
 
-import com.desarrollodroide.adventurelog.core.network.datasource.AdventureLogNetwork
 import co.touchlab.kermit.Logger
+import com.desarrollodroide.adventurelog.core.domain.repository.ServerSession
 
 private val logger = Logger.withTag("EndRejectedSessionsUseCase")
 
@@ -14,13 +14,13 @@ private val logger = Logger.withTag("EndRejectedSessionsUseCase")
  * Clearing the session here is enough - the shell watches it and takes the user to Login.
  */
 class EndRejectedSessionsUseCase(
-    private val networkDataSource: AdventureLogNetwork,
+    private val serverSession: ServerSession,
     private val logoutUseCase: LogoutUseCase
 ) {
 
     /** Suspends for as long as the caller wants the session watched. */
     suspend operator fun invoke() {
-        networkDataSource.sessionRejections.collect {
+        serverSession.rejections.collect {
             logger.w { "The server rejected the session; signing out" }
             logoutUseCase()
         }

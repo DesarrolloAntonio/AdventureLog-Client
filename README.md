@@ -224,6 +224,7 @@ graph LR
   :composeApp --> :core:model
   :composeApp --> :core:domain
   :composeApp --> :core:data
+  :composeApp --> :feature:map-google
   :core:network --> :core:model
   :feature:home --> :core:testing
   :feature:home --> :core:resources
@@ -253,7 +254,6 @@ graph LR
   :feature:world --> :feature:ui
   :feature:world --> :core:testing
   :core:domain --> :core:common
-  :core:domain --> :core:network
   :core:domain --> :core:model
   :core:domain --> :core:testing
   :feature:ui --> :core:common
@@ -264,6 +264,8 @@ graph LR
   :feature:detail --> :core:common
   :feature:detail --> :core:domain
   :feature:detail --> :feature:ui
+  :feature:map-google --> :feature:ui
+  :feature:map-google --> :core:model
   :feature:map --> :core:testing
   :feature:map --> :core:model
   :feature:map --> :core:common
