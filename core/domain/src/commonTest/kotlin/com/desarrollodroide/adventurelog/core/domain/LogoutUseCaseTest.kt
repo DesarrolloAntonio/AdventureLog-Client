@@ -7,37 +7,14 @@ import com.desarrollodroide.adventurelog.core.domain.repository.LocalAccountCopi
 import com.desarrollodroide.adventurelog.core.domain.repository.UserRepository
 import com.desarrollodroide.adventurelog.core.domain.usecase.LogoutUseCase
 import com.desarrollodroide.adventurelog.core.model.Account
-import com.desarrollodroide.adventurelog.core.model.Category
 import com.desarrollodroide.adventurelog.core.model.UserDetails
 import com.desarrollodroide.adventurelog.core.model.UserStats
-import com.desarrollodroide.adventurelog.core.model.TrailFormData
-import com.desarrollodroide.adventurelog.core.model.VisitFormData
-import com.desarrollodroide.adventurelog.core.testing.AdventureLogNetworkStub
-import com.desarrollodroide.adventurelog.core.network.datasource.AdventureLogNetwork
-import com.desarrollodroide.adventurelog.core.network.model.response.DashboardDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.TrailDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.VisitDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.LocationDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.CategoryDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.CollectionDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.CollectionInviteDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.CountryDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.GeocodeSearchResultDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.RegionDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.ReverseGeocodeResultDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.EmailAddressDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.MediaUsageDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.UserDetailsDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.UserStatsDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.VisitedCityDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.VisitedRegionDTO
+import com.desarrollodroide.adventurelog.core.testing.FakeServerSession
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import com.desarrollodroide.adventurelog.core.network.model.response.CalendarEventsDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.SearchResultsDTO
 
 class LogoutUseCaseTest {
 
@@ -96,35 +73,22 @@ class LogoutUseCaseTest {
         }
     }
 
-    private open class FakeNetworkDataSource : AdventureLogNetworkStub() {
-        var clearSessionCalled = false
-        var endServerSessionCalledWithSessionStillSet = false
-
-        override fun clearSession() {
-            clearSessionCalled = true
-        }
-
-        override fun endServerSession() {
-            endServerSessionCalledWithSessionStillSet = !clearSessionCalled
-        }
-    }
-
     private val fakeUserRepository = FakeUserRepository()
-    private val fakeNetworkDataSource = FakeNetworkDataSource()
-    private val useCase = LogoutUseCase(fakeUserRepository, fakeNetworkDataSource)
+    private val server = FakeServerSession()
+    private val useCase = LogoutUseCase(fakeUserRepository, server)
 
     @Test
     fun `signing out ends the session on the server before forgetting it`() = runTest {
         useCase()
 
-        // Before clearSession: after it, the network no longer holds the token to send.
-        assertTrue(fakeNetworkDataSource.endServerSessionCalledWithSessionStillSet)
+        // Before forget: after it, this side no longer holds the token to send.
+        assertTrue(server.endedOnServerBeforeForgetting)
     }
 
     @Test
     fun `signing out deletes the account files on the device`() = runTest {
         var deleted = false
-        val useCase = LogoutUseCase(fakeUserRepository, fakeNetworkDataSource, LocalAccountCopies { deleted = true })
+        val useCase = LogoutUseCase(fakeUserRepository, server, LocalAccountCopies { deleted = true })
 
         useCase()
 
@@ -140,7 +104,7 @@ class LogoutUseCaseTest {
             }
         }
 
-        LogoutUseCase(fakeUserRepository, fakeNetworkDataSource, LocalAccountCopies.None, caches)()
+        LogoutUseCase(fakeUserRepository, server, LocalAccountCopies.None, caches)()
 
         assertEquals(listOf("countries", "collections"), emptied)
     }
@@ -153,7 +117,7 @@ class LogoutUseCaseTest {
             object : AccountDataCache { override fun clearAccountData() { secondEmptied = true } }
         )
 
-        runCatching { LogoutUseCase(fakeUserRepository, fakeNetworkDataSource, LocalAccountCopies.None, caches)() }
+        runCatching { LogoutUseCase(fakeUserRepository, server, LocalAccountCopies.None, caches)() }
 
         assertTrue(secondEmptied)
         assertTrue(fakeUserRepository.clearUserSessionCalled)
@@ -161,23 +125,23 @@ class LogoutUseCaseTest {
 
     @Test
     fun `a server that cannot be asked and files that cannot be deleted still sign out`() = runTest {
-        val unreachable = object : FakeNetworkDataSource() {
-            override fun endServerSession() = throw RuntimeException("no route to host")
+        val unreachable = object : FakeServerSession() {
+            override fun endOnServer() = throw RuntimeException("no route to host")
         }
         val useCase = LogoutUseCase(fakeUserRepository, unreachable, LocalAccountCopies { throw RuntimeException("disk") })
 
         runCatching { useCase() }
 
         assertTrue(fakeUserRepository.clearUserSessionCalled)
-        assertTrue(unreachable.clearSessionCalled)
+        assertTrue(unreachable.forgotten)
     }
 
     @Test
-    fun `invoke clears user session and network session`() = runTest {
+    fun `invoke clears the user session and the server session`() = runTest {
         useCase()
 
         assertTrue(fakeUserRepository.clearUserSessionCalled)
-        assertTrue(fakeNetworkDataSource.clearSessionCalled)
+        assertTrue(server.forgotten)
     }
 
     @Test
@@ -187,22 +151,22 @@ class LogoutUseCaseTest {
                 throw RuntimeException("Repository error")
             }
         }
-        val freshNetworkDataSource = FakeNetworkDataSource()
-        val useCase = LogoutUseCase(exceptionRepository, freshNetworkDataSource)
+        val freshServer = FakeServerSession()
+        val useCase = LogoutUseCase(exceptionRepository, freshServer)
 
         useCase()
 
-        assertTrue(freshNetworkDataSource.clearSessionCalled)
+        assertTrue(freshServer.forgotten)
     }
 
     @Test
-    fun `invoke continues even if network data source throws exception`() = runTest {
-        val exceptionNetworkDataSource = object : FakeNetworkDataSource() {
-            override fun clearSession() {
+    fun `invoke continues even if the server session throws`() = runTest {
+        val failingServer = object : FakeServerSession() {
+            override fun forget() {
                 throw RuntimeException("Network error")
             }
         }
-        val useCase = LogoutUseCase(fakeUserRepository, exceptionNetworkDataSource)
+        val useCase = LogoutUseCase(fakeUserRepository, failingServer)
 
         useCase()
 
@@ -216,12 +180,12 @@ class LogoutUseCaseTest {
                 throw RuntimeException("Repository error")
             }
         }
-        val exceptionNetworkDataSource = object : FakeNetworkDataSource() {
-            override fun clearSession() {
+        val failingServer = object : FakeServerSession() {
+            override fun forget() {
                 throw RuntimeException("Network error")
             }
         }
-        val useCase = LogoutUseCase(exceptionRepository, exceptionNetworkDataSource)
+        val useCase = LogoutUseCase(exceptionRepository, failingServer)
 
         useCase()
 

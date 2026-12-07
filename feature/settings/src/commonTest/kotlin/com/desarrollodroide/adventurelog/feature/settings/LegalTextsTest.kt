@@ -38,7 +38,14 @@ class LegalTextsTest {
     @Test
     fun `the policy names every service the app talks to`() {
         listOf("AdventureLog server", "Google Maps", "Wikipedia").forEach { assertTrue(it in privacy, it) }
-        assertTrue("Effective 25 November 2026." in privacy)
+        assertTrue("Effective 7 December 2026." in privacy)
+    }
+
+    @Test
+    fun `the Android policy names the map services MapLibre draws with`() {
+        // The F-Droid build has no Google Maps, and the Play build falls back to MapLibre without Play services.
+        listOf("OpenFreeMap", "OpenStreetMap", "OpenTopoMap", "Esri", "USGS").forEach { assertTrue(it in privacy, it) }
+        assertFalse("OpenFreeMap" in iosPrivacy)
     }
 
     @Test
@@ -47,7 +54,7 @@ class LegalTextsTest {
     }
 
     @Test
-    fun `the iOS texts describe the iPhone app, not the Android one`() {
+    fun `the iOS texts describe the iPhone app and not the Android one`() {
         assertTrue("AdventureLog for iOS" in iosTerms)
         listOf("Android", "Google Maps", "storage").forEach { assertFalse(it in iosPrivacy, it) }
         assertTrue("Apple Maps" in iosPrivacy)
@@ -60,5 +67,12 @@ class LegalTextsTest {
         assertTrue("Wikipedia" in iosPrivacy)
         assertTrue("Camera - only when you choose to take a photo" in iosPrivacy)
         assertFalse("asks for no permissions" in iosPrivacy)
+    }
+
+    @Test
+    fun `the Android policy names the permission a server on the local network needs`() {
+        // Android 17 asks for it under "Nearby devices"; the iPhone app declares no such thing.
+        assertTrue("Nearby devices" in privacy)
+        assertFalse("Nearby devices" in iosPrivacy)
     }
 }

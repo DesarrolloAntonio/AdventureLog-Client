@@ -5,38 +5,17 @@ import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.repository.UserRepository
 import com.desarrollodroide.adventurelog.core.domain.usecase.InitializeSessionUseCase
 import com.desarrollodroide.adventurelog.core.model.Account
-import com.desarrollodroide.adventurelog.core.model.Category
 import com.desarrollodroide.adventurelog.core.model.UserDetails
 import com.desarrollodroide.adventurelog.core.model.UserStats
-import com.desarrollodroide.adventurelog.core.model.TrailFormData
-import com.desarrollodroide.adventurelog.core.model.VisitFormData
-import com.desarrollodroide.adventurelog.core.testing.AdventureLogNetworkStub
-import com.desarrollodroide.adventurelog.core.network.datasource.AdventureLogNetwork
-import com.desarrollodroide.adventurelog.core.network.model.response.DashboardDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.TrailDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.VisitDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.LocationDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.CategoryDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.CollectionDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.CollectionInviteDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.CountryDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.GeocodeSearchResultDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.RegionDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.ReverseGeocodeResultDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.EmailAddressDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.MediaUsageDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.UserDetailsDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.UserStatsDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.VisitedCityDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.VisitedRegionDTO
+import com.desarrollodroide.adventurelog.core.testing.FakeServerSession
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import com.desarrollodroide.adventurelog.core.network.model.response.CalendarEventsDTO
-import com.desarrollodroide.adventurelog.core.network.model.response.SearchResultsDTO
+import kotlin.test.assertTrue
 
 class InitializeSessionUseCaseTest {
 
@@ -76,8 +55,10 @@ class InitializeSessionUseCaseTest {
             return getUserSessionOnceResult
         }
 
+        var sessionCleared = false
+
         override suspend fun clearUserSession() {
-            throw NotImplementedError()
+            sessionCleared = true
         }
 
         override fun isLoggedIn(): Flow<Boolean> {
@@ -97,53 +78,28 @@ class InitializeSessionUseCaseTest {
         }
     }
 
-    private open class FakeNetworkDataSource : AdventureLogNetworkStub() {
-        var lastServerUrl: String? = null
-        var lastSessionToken: String? = null
-        var initializeFromSessionCalled = false
-
-        override fun initializeFromSession(serverUrl: String, sessionToken: String?) {
-            initializeFromSessionCalled = true
-            lastServerUrl = serverUrl
-            lastSessionToken = sessionToken
-        }
-
-        override fun clearSession() = Unit
-
-        /** The profile the server answers with, which these tests check is preferred to the
-         *  stored copy. */
-        override suspend fun getUserDetails(): UserDetailsDTO = UserDetailsDTO(
-            id = 1,
-            username = "testuser",
-            firstName = "Test",
-            lastName = "User",
-            email = "test@example.com",
-            profilePic = null,
-            isStaff = false,
-            dateJoined = "2024-01-01T00:00:00Z",
-            uuid = "user123",
-            publicProfile = true,
-            measurementSystem = "metric",
-            disablePassword = false,
-            hasPassword = true
-        )
-    }
+    /** The profile the server answers with, which these tests check is preferred to the stored copy. */
+    private fun serverProfile(serverUrl: String) = createFakeUserDetails().copy(
+        email = "test@example.com",
+        serverUrl = serverUrl,
+        sessionToken = null
+    )
 
     private val fakeRepository = FakeUserRepository()
-    private val fakeNetworkDataSource = FakeNetworkDataSource()
-    private val useCase = InitializeSessionUseCase(fakeRepository, fakeNetworkDataSource)
+    private val server = FakeServerSession(currentUserAnswer = { url -> Either.Right(serverProfile(url)) })
+    private val useCase = InitializeSessionUseCase(fakeRepository, server)
 
     @Test
-    fun `invoke initializes the network from the stored session`() = runTest {
+    fun `invoke resumes the stored session with the server`() = runTest {
         val userDetails = createFakeUserDetails()
         fakeRepository.getUserSessionOnceResult = userDetails
 
         val result = useCase()
 
         assertNotNull(result)
-        assertEquals(true, fakeNetworkDataSource.initializeFromSessionCalled)
-        assertEquals(userDetails.serverUrl, fakeNetworkDataSource.lastServerUrl)
-        assertEquals(userDetails.sessionToken, fakeNetworkDataSource.lastSessionToken)
+        assertEquals(true, server.resumed)
+        assertEquals(userDetails.serverUrl, server.resumedServerUrl)
+        assertEquals(userDetails.sessionToken, server.resumedSessionToken)
     }
 
     @Test
@@ -184,7 +140,7 @@ class InitializeSessionUseCaseTest {
         val result = useCase()
 
         assertNull(result)
-        assertEquals(false, fakeNetworkDataSource.initializeFromSessionCalled)
+        assertEquals(false, server.resumed)
     }
 
     @Test
@@ -194,29 +150,56 @@ class InitializeSessionUseCaseTest {
                 throw RuntimeException("Repository error")
             }
         }
-        val useCase = InitializeSessionUseCase(exceptionRepository, fakeNetworkDataSource)
+        val useCase = InitializeSessionUseCase(exceptionRepository, server)
 
         val result = useCase()
 
         assertNull(result)
-        assertEquals(false, fakeNetworkDataSource.initializeFromSessionCalled)
+        assertEquals(false, server.resumed)
     }
 
     @Test
-    fun `invoke returns null when network initialization throws exception`() = runTest {
+    fun `invoke returns null when resuming the session throws`() = runTest {
         val userDetails = createFakeUserDetails()
         fakeRepository.getUserSessionOnceResult = userDetails
-        
-        val exceptionNetworkDataSource = object : FakeNetworkDataSource() {
-            override fun initializeFromSession(serverUrl: String, sessionToken: String?) {
+
+        val failingServer = object : FakeServerSession() {
+            override fun resume(serverUrl: String, sessionToken: String?) {
                 throw RuntimeException("Network initialization error")
             }
         }
-        val useCase = InitializeSessionUseCase(fakeRepository, exceptionNetworkDataSource)
+        val useCase = InitializeSessionUseCase(fakeRepository, failingServer)
 
         val result = useCase()
 
         assertNull(result)
+    }
+
+    @Test
+    fun `a session the server turns away is cleared`() = runTest {
+        for (refusal in listOf(ApiResponse.InvalidCredentials, ApiResponse.Forbidden)) {
+            val repository = FakeUserRepository().apply { getUserSessionOnceResult = createFakeUserDetails() }
+            val useCase = InitializeSessionUseCase(repository, FakeServerSession(currentUserAnswer = { Either.Left(refusal) }))
+
+            val result = useCase()
+
+            assertNull(result, "$refusal")
+            assertTrue(repository.sessionCleared, "$refusal")
+        }
+    }
+
+    @Test
+    fun `a server that cannot be asked keeps the stored session`() = runTest {
+        for (failure in listOf(ApiResponse.IOException, ApiResponse.HttpError)) {
+            val stored = createFakeUserDetails()
+            val repository = FakeUserRepository().apply { getUserSessionOnceResult = stored }
+            val useCase = InitializeSessionUseCase(repository, FakeServerSession(currentUserAnswer = { Either.Left(failure) }))
+
+            val result = useCase()
+
+            assertEquals(stored, result, "$failure")
+            assertFalse(repository.sessionCleared, "$failure")
+        }
     }
 
     private fun createFakeUserDetails() = UserDetails(

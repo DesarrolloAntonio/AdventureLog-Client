@@ -9,12 +9,12 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.InitializeSessionUs
 import com.desarrollodroide.adventurelog.core.domain.usecase.LogoutUseCase
 import com.desarrollodroide.adventurelog.core.model.Dashboard
 import com.desarrollodroide.adventurelog.core.model.UserStats
-import com.desarrollodroide.adventurelog.core.testing.AdventureLogNetworkStub
 import com.desarrollodroide.adventurelog.core.testing.DashboardRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.FakeUserRepository
 import com.desarrollodroide.adventurelog.core.testing.LocationsRepositoryStub
 import com.desarrollodroide.adventurelog.feature.home.model.HomeUiState
 import com.desarrollodroide.adventurelog.feature.home.viewmodel.HomeViewModel
+import com.desarrollodroide.adventurelog.core.testing.FakeServerSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -41,10 +41,10 @@ class HomeDashboardRefreshTest {
     private fun viewModel(server: Server) = HomeViewModel(
         getLocationsUseCase = GetLocationsUseCase(object : LocationsRepositoryStub() {}),
         getDashboardUseCase = GetDashboardUseCase(server),
-        logoutUseCase = LogoutUseCase(FakeUserRepository(), object : AdventureLogNetworkStub() {}),
+        logoutUseCase = LogoutUseCase(FakeUserRepository(), FakeServerSession()),
         userRepository = FakeUserRepository(),
-        initializeSessionUseCase = InitializeSessionUseCase(FakeUserRepository(), object : AdventureLogNetworkStub() {}),
-        endRejectedSessionsUseCase = EndRejectedSessionsUseCase(object : AdventureLogNetworkStub() {}, LogoutUseCase(FakeUserRepository(), object : AdventureLogNetworkStub() {}))
+        initializeSessionUseCase = InitializeSessionUseCase(FakeUserRepository(), FakeServerSession()),
+        endRejectedSessionsUseCase = EndRejectedSessionsUseCase(FakeServerSession(), LogoutUseCase(FakeUserRepository(), FakeServerSession()))
     )
 
     private fun HomeViewModel.shownPlaces() = (uiState.value as HomeUiState.Success).dashboard.stats.locationCount

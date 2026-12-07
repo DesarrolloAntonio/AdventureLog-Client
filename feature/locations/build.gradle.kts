@@ -58,6 +58,9 @@ kotlin {
             implementation(libs.androidx.lifecycle.viewmodel)
             implementation(libs.multiplatform.paging.common)
             implementation(libs.kotlinx.datetime)
+            // Both used to reach this module through core:domain, which no longer depends on core:network.
+            implementation(libs.kotlinx.serialization.json)
+            implementation(libs.kotlinx.io.core)
         }
         androidMain.dependencies {
             implementation(libs.koin.composeVM)

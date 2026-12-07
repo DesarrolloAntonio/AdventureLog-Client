@@ -18,7 +18,7 @@ import com.desarrollodroide.adventurelog.core.domain.repository.LoginCodeError
 import com.desarrollodroide.adventurelog.core.model.Account
 import com.desarrollodroide.adventurelog.core.model.LoginResult
 import com.desarrollodroide.adventurelog.core.model.UserDetails
-import com.desarrollodroide.adventurelog.core.testing.AdventureLogNetworkStub
+import com.desarrollodroide.adventurelog.core.testing.FakeServerSession
 import com.desarrollodroide.adventurelog.core.testing.FakeUserRepository
 import com.desarrollodroide.adventurelog.core.testing.LoginRepositoryStub
 import com.desarrollodroide.adventurelog.feature.login.model.LoginUiState
@@ -116,7 +116,7 @@ class LoginViewModelTest {
         redirects = sharedRedirects
         return LoginViewModel(
             loginUseCase = LoginUseCase(logins),
-            initializeSessionUseCase = InitializeSessionUseCase(users, object : AdventureLogNetworkStub() {}),
+            initializeSessionUseCase = InitializeSessionUseCase(users, FakeServerSession()),
             saveSessionUseCase = SaveSessionUseCase(users),
             rememberMeCredentialsUseCase = RememberMeCredentialsUseCase(users),
             verifyLoginCodeUseCase = VerifyLoginCodeUseCase(logins),
@@ -352,6 +352,28 @@ class LoginViewModelTest {
         assertTrue(vm.loginFormState.value.providers.isEmpty())
         // The address changed again before the pause was over: nobody asked the one in between.
         assertEquals(listOf("https://qa.test"), logins.asked)
+    }
+
+    @Test
+    fun `the providers are asked for again once the server can be reached`() = runTest(dispatcher) {
+        // What a phone does until the user lets the app onto the local network: nothing answers.
+        val logins = object : PasswordOnly() {
+            var reachable = false
+            val asked = mutableListOf<String>()
+            override suspend fun getSignInProviders(url: String): ProviderSignInOptions? {
+                asked += url
+                return if (reachable) ProviderSignInOptions("https://public.test", listOf(GITHUB)) else null
+            }
+        }
+        val vm = typedServer(logins, url = "https://192.168.1.68:8016")
+        assertTrue(vm.loginFormState.value.providers.isEmpty())
+
+        logins.reachable = true
+        vm.retryProviders()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(GITHUB), vm.loginFormState.value.providers)
+        assertEquals(List(2) { "https://192.168.1.68:8016" }, logins.asked)
     }
 
     @Test

@@ -45,6 +45,8 @@ import com.desarrollodroide.adventurelog.core.data.SearchRepositoryImpl
 import com.desarrollodroide.adventurelog.core.domain.repository.SearchRepository
 import com.desarrollodroide.adventurelog.core.data.SharingRepositoryImpl
 import com.desarrollodroide.adventurelog.core.domain.repository.SharingRepository
+import com.desarrollodroide.adventurelog.core.domain.repository.ServerSession
+import com.desarrollodroide.adventurelog.core.data.NetworkServerSession
 
 val dataModule = module {
     includes(commonModule, networkModule)
@@ -54,6 +56,7 @@ val dataModule = module {
     single<SettingsRepository> {
         SettingsRepositoryImpl(get())
     }
+    single<ServerSession> { NetworkServerSession(get()) }
     single<LoginRepository>{
         LoginRepositoryImpl(
             adventureLogNetworkDataSource = get(),

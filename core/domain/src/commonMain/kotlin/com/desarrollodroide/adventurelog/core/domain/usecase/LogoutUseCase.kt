@@ -2,8 +2,8 @@ package com.desarrollodroide.adventurelog.core.domain.usecase
 
 import com.desarrollodroide.adventurelog.core.domain.repository.AccountDataCache
 import com.desarrollodroide.adventurelog.core.domain.repository.LocalAccountCopies
+import com.desarrollodroide.adventurelog.core.domain.repository.ServerSession
 import com.desarrollodroide.adventurelog.core.domain.repository.UserRepository
-import com.desarrollodroide.adventurelog.core.network.datasource.AdventureLogNetwork
 import co.touchlab.kermit.Logger
 
 private val logger = Logger.withTag("LogoutUseCase")
@@ -14,7 +14,7 @@ private val logger = Logger.withTag("LogoutUseCase")
  */
 class LogoutUseCase(
     private val userRepository: UserRepository,
-    private val networkDataSource: AdventureLogNetwork,
+    private val serverSession: ServerSession,
     private val localAccountCopies: LocalAccountCopies = LocalAccountCopies.None,
     private val accountCaches: List<AccountDataCache> = emptyList()
 ) {
@@ -24,16 +24,16 @@ class LogoutUseCase(
      * - Ends the session on the server (in the background)
      * - Deletes the account's files kept on the device
      * - Clears user session from local storage (preserves remember me credentials)
-     * - Resets network configuration
+     * - Forgets the server and the session on this side
      */
     suspend operator fun invoke() {
         var userRepositoryError: Exception? = null
-        var networkDataSourceError: Exception? = null
+        var serverSessionError: Exception? = null
 
         // First, while the token is still in hand. It returns at once - the request goes out in the
         // background - so an unreachable server never holds up signing out.
         try {
-            networkDataSource.endServerSession()
+            serverSession.endOnServer()
         } catch (e: Exception) {
             logger.e { "Could not ask the server to end the session: ${e.message}" }
         }
@@ -59,18 +59,18 @@ class LogoutUseCase(
             userRepositoryError = e
         }
 
-        // Try to clear network session regardless of user repository result
+        // Forget the server's session regardless of the user repository's result
         try {
-            networkDataSource.clearSession()
+            serverSession.forget()
         } catch (e: Exception) {
-            networkDataSourceError = e
+            serverSessionError = e
         }
 
         // Log warnings if any errors occurred
         userRepositoryError?.let {
             logger.e { "Warning: Error during logout, but local data was cleared: ${it.message}" }
         }
-        networkDataSourceError?.let {
+        serverSessionError?.let {
             logger.e { "Warning: Error during logout, but local data was cleared: ${it.message}" }
         }
     }
