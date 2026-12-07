@@ -38,7 +38,14 @@ class LegalTextsTest {
     @Test
     fun `the policy names every service the app talks to`() {
         listOf("AdventureLog server", "Google Maps", "Wikipedia").forEach { assertTrue(it in privacy, it) }
-        assertTrue("Effective 25 November 2026." in privacy)
+        assertTrue("Effective 7 December 2026." in privacy)
+    }
+
+    @Test
+    fun `the Android policy names the map services MapLibre draws with`() {
+        // The F-Droid build has no Google Maps, and the Play build falls back to MapLibre without Play services.
+        listOf("OpenFreeMap", "OpenStreetMap", "OpenTopoMap", "Esri", "USGS").forEach { assertTrue(it in privacy, it) }
+        assertFalse("OpenFreeMap" in iosPrivacy)
     }
 
     @Test

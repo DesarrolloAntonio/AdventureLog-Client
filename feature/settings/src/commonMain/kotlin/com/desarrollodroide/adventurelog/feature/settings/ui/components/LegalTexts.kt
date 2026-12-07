@@ -13,7 +13,7 @@ data class LegalSection(val heading: String, val body: String)
 
 data class LegalText(val title: String, val effective: String, val sections: List<LegalSection>)
 
-const val LEGAL_EFFECTIVE = "Effective 25 November 2026."
+const val LEGAL_EFFECTIVE = "Effective 7 December 2026."
 const val LEGAL_CONTACT = "desarrollodroide@gmail.com"
 
 /** What the texts say differently on each platform; the rest is the same on both. */
@@ -34,9 +34,13 @@ private val AndroidLegal = LegalPlatform(
         "• A cache of images, so places and photos don't download again each time.\n\n" +
         "These are excluded from Android backups and device-to-device transfers, so they never " +
         "leave the phone that way.",
-    maps = "• Google Maps (Google LLC) - to draw maps. Google receives what any map request carries " +
-        "(the area shown, your device's network address) under Google's Privacy Policy " +
-        "(policies.google.com/privacy).",
+    maps = "• Google Maps (Google LLC) - to draw maps when the map engine is Google Maps, which needs " +
+        "Google Play services and is not in the F-Droid version. Google receives what any map request " +
+        "carries (the area shown, your device's network address) under Google's Privacy Policy " +
+        "(policies.google.com/privacy).\n" +
+        "• Map tile services - when the map engine is MapLibre, the map style your account picked comes " +
+        "from OpenFreeMap (the default), OpenStreetMap, OpenTopoMap, Esri or USGS. The one in use receives " +
+        "what any map request carries (the area shown, your device's network address).",
     wikipedia = "• Wikipedia (Wikimedia Foundation) - only when you tap Generate description or look for a " +
         "Wikipedia image: the place name you typed is sent to Wikipedia's API.",
     handedToApps = "• Other apps you choose - Open in Maps, Share, opening a link or an attachment hand that " +
