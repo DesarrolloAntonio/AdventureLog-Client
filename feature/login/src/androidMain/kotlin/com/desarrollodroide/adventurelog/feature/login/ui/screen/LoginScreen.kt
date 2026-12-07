@@ -47,7 +47,20 @@ import com.desarrollodroide.adventurelog.feature.login.model.LoginFormState
 import com.desarrollodroide.adventurelog.feature.login.model.LoginUiState
 import com.desarrollodroide.adventurelog.feature.login.ui.navigation.LoginNavigator
 import com.desarrollodroide.adventurelog.feature.ui.components.LoadingDialog
+import com.desarrollodroide.adventurelog.feature.ui.network.pointsAtLocalNetwork
+import com.desarrollodroide.adventurelog.feature.ui.network.rememberLocalNetworkAccess
+import com.desarrollodroide.adventurelog.core.domain.usecase.LoginUseCase
+import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
+
+/** How long the server address stays unchanged before the app takes it as typed. */
+private const val ADDRESS_SETTLED_MS = 1_200L
+
+private const val LOCAL_NETWORK_HINT =
+    "Can't reach the server. Check the address and your connection. A server on your local " +
+        "network also needs the Nearby devices permission, in this app's settings on the phone."
 
 @Composable
 fun LoginScreenRoute(
@@ -70,15 +83,78 @@ fun LoginScreenRoute(
         }
     }
 
+    // Android 17 keeps the app off the local network until the user allows it, and a self-hosted
+    // server is usually there. The question is asked when the address leads to it; the answer never
+    // decides whether to try - a refusal still tries, and says what to change if nothing answers.
+    val localNetwork = rememberLocalNetworkAccess()
+    val scope = rememberCoroutineScope()
+    var askedUnprompted by rememberSaveable { mutableStateOf(false) }
+    var askedForThisAttempt by remember { mutableStateOf(false) }
+    var askedAfterFailure by rememberSaveable { mutableStateOf(false) }
+    var checkingAddress by remember { mutableStateOf(false) }
+
+    // The first thing sent to a typed address is the question about its providers, long before
+    // Sign in: someone who signs in with one has no other button to press. Once per visit.
+    LaunchedEffect(loginFormState.serverUrl) {
+        if (askedUnprompted || localNetwork.granted) return@LaunchedEffect
+        delay(ADDRESS_SETTLED_MS)
+        val formShown = viewModel.uiState.value.let { it is LoginUiState.Empty || it is LoginUiState.Error }
+        if (formShown && pointsAtLocalNetwork(loginFormState.serverUrl)) {
+            askedUnprompted = true
+            localNetwork.request { granted -> if (granted) viewModel.retryProviders() }
+        }
+    }
+
+    val signIn: () -> Unit = {
+        if (!checkingAddress && viewModel.validateForm()) {
+            checkingAddress = true
+            scope.launch {
+                val ask = !localNetwork.granted && pointsAtLocalNetwork(viewModel.loginFormState.value.serverUrl)
+                checkingAddress = false
+                askedForThisAttempt = ask
+                if (ask) {
+                    localNetwork.request { granted ->
+                        if (granted) viewModel.retryProviders()
+                        viewModel.login()
+                    }
+                } else {
+                    viewModel.login()
+                }
+            }
+        }
+    }
+
+    // The address did not look local and still nothing answered (a name the lookup missed, a range
+    // Android counts and this app does not): ask now, and try again if the answer is yes.
+    LaunchedEffect(loginUiState) {
+        val unreachable = (loginUiState as? LoginUiState.Error)?.message == LoginUseCase.CANNOT_REACH_SERVER
+        if (unreachable && !localNetwork.granted && !askedForThisAttempt && !askedAfterFailure) {
+            askedAfterFailure = true
+            localNetwork.request { granted ->
+                if (granted) {
+                    viewModel.retryProviders()
+                    viewModel.login()
+                }
+            }
+        }
+    }
+
+    // Without the permission "can't reach the server" may be Android's doing, and only the user
+    // can change that: after two refusals Android no longer asks.
+    val shownUiState = remember(loginUiState) {
+        val unreachable = (loginUiState as? LoginUiState.Error)?.message == LoginUseCase.CANNOT_REACH_SERVER
+        if (unreachable && !localNetwork.granted) LoginUiState.Error(LOCAL_NETWORK_HINT) else loginUiState
+    }
+
     LoginScreen(
-        loginUiState = loginUiState,
+        loginUiState = shownUiState,
         loginFormState = loginFormState,
         onNavigateToHome = { navigator.goToHome() },
         onUserNameChange = viewModel::updateUserName,
         onPasswordChange = viewModel::updatePassword,
         onServerUrlChange = viewModel::updateServerUrl,
         onCheckedRememberSessionChange = viewModel::updateRememberSession,
-        onClickLoginButton = viewModel::login,
+        onClickLoginButton = signIn,
         clearErrors = viewModel::clearErrors,
         onLoginCodeChange = viewModel::updateLoginCode,
         onVerifyLoginCode = viewModel::verifyLoginCode,

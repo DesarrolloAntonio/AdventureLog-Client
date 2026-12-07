@@ -16,6 +16,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.view.WindowCompat
 import com.desarrollodroide.adventurelog.core.constants.ThemeMode
 import com.desarrollodroide.adventurelog.core.domain.repository.SettingsRepository
+import com.desarrollodroide.adventurelog.core.domain.repository.UserRepository
+import com.desarrollodroide.adventurelog.feature.ui.network.LocalNetworkGate
 import com.desarrollodroide.adventurelog.theme.AppTheme
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -23,6 +25,7 @@ import org.koin.core.component.inject
 class MainActivity : ComponentActivity(), KoinComponent {
     
     private val settingsRepository: SettingsRepository by inject()
+    private val userRepository: UserRepository by inject()
     
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,7 +68,11 @@ class MainActivity : ComponentActivity(), KoinComponent {
             }
             
             AppTheme {
-                App()
+                // Before anything asks the server who is signed in: on Android 17 a server on the
+                // local network does not answer until the user has allowed the app onto it.
+                LocalNetworkGate(storedServerUrl = { userRepository.getUserSessionOnce()?.serverUrl }) {
+                    App()
+                }
             }
         }
     }

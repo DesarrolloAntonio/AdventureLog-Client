@@ -44,7 +44,10 @@ private val AndroidLegal = LegalPlatform(
     permissions = "• Camera - only when you choose to take a photo for a place.\n" +
         "• Photos - only to pick an image you choose to add (Android 12 and older ask for this as " +
         "\"storage\").\n" +
-        "• Internet and network state - to reach your server and tell you when it can't.",
+        "• Internet and network state - to reach your server and tell you when it can't.\n" +
+        "• Nearby devices (Android 17 and newer) - asked only when your server is on your local " +
+        "network, which Android does not let the app reach without it. The app connects to that " +
+        "server and looks for no other device.",
 )
 
 private val IosLegal = LegalPlatform(
