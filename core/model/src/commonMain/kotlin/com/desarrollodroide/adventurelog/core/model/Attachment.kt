@@ -9,5 +9,4 @@ data class Attachment(
     val extension: String,
     val name: String? = null,
     val user: String,  // UUID String
-    val geojson: String? = null
 )
