@@ -1,0 +1,5 @@
+- First release on F-Droid: no Google Play services, maps are drawn with MapLibre
+- Collections that hold a GPX file open again
+- The map shows every place, not only the first 1000
+- Android 17: a server on your local network works again, once you allow the Nearby devices permission
+- Visits with a time are saved as the web saves them: 10:00 in Madrid no longer shows as 11:00
