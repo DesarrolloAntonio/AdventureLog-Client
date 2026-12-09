@@ -46,9 +46,11 @@ import com.desarrollodroide.adventurelog.feature.locations.ui.components.filters
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.filters.FilterSection
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.filters.ManageCategoriesButton
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.filters.SortChoice
+import com.desarrollodroide.adventurelog.feature.locations.ui.components.filters.TagFilterChips
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.filters.VisitChoice
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.filters.naturalDirection
 import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LocationsViewModel.CategoriesState
+import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LocationsViewModel.TagsState
 import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
@@ -59,6 +61,8 @@ fun LocationsFilterBottomSheet(
     categoriesState: CategoriesState,
     onFiltersChanged: (LocationFilters) -> Unit,
     onDismiss: () -> Unit,
+    tagsState: TagsState? = null,
+    onRetryLoadTags: () -> Unit = {},
     onManageCategoriesClick: () -> Unit = {},
     onRetryLoadCategories: () -> Unit = {},
     onAddCategory: ((String, String) -> Unit)? = null,
@@ -77,6 +81,8 @@ fun LocationsFilterBottomSheet(
         LocationsFilterContent(
             filters = localFilters,
             categoriesState = categoriesState,
+            tagsState = tagsState,
+            onRetryLoadTags = onRetryLoadTags,
             onFiltersChanged = { localFilters = it },
             onApply = {
                 onFiltersChanged(localFilters)
@@ -111,8 +117,8 @@ fun LocationsFilterBottomSheet(
 }
 
 /**
- * The place list's filters: a display title with how many are on and a reset, the categories and
- * whether places in collections show, with Apply pinned under them. Visited/Planned and the order
+ * The place list's filters: a display title with how many are on and a reset, the categories, the
+ * tags and whether places in collections show, with Apply pinned under them. Visited/Planned and the order
  * are not here: the screen has its own button group and Sort sheet for those, and asking twice
  * read as two different settings.
  */
@@ -123,6 +129,8 @@ internal fun LocationsFilterContent(
     categoriesState: CategoriesState,
     onFiltersChanged: (LocationFilters) -> Unit,
     onApply: () -> Unit,
+    tagsState: TagsState? = null,
+    onRetryLoadTags: () -> Unit = {},
     onCancel: () -> Unit,
     onManageCategoriesClick: () -> Unit = {},
     onRetryLoadCategories: () -> Unit = {}
@@ -151,7 +159,7 @@ internal fun LocationsFilterContent(
                 // Only what this sheet holds: the visited group and the sort keep their settings.
                 onClick = {
                     val defaults = LocationFilters()
-                    onFiltersChanged(filters.copy(categoryNames = defaults.categoryNames, includeCollections = defaults.includeCollections))
+                    onFiltersChanged(filters.copy(categoryNames = defaults.categoryNames, tags = defaults.tags, includeCollections = defaults.includeCollections))
                 },
                 enabled = active > 0,
                 shapes = IconButtonDefaults.shapes(),
@@ -179,6 +187,16 @@ internal fun LocationsFilterContent(
                     categoriesState = categoriesState,
                     onChange = { onFiltersChanged(filters.copy(categoryNames = it)) },
                     onRetry = onRetryLoadCategories,
+                )
+            }
+            FilterSection(
+                title = if (filters.tags.isEmpty()) "Tags" else "Tags · ${filters.tags.size} chosen",
+            ) {
+                TagFilterChips(
+                    selected = filters.tags,
+                    tagsState = tagsState,
+                    onChange = { onFiltersChanged(filters.copy(tags = it)) },
+                    onRetry = onRetryLoadTags,
                 )
             }
             CollectionsSwitchRow(filters.includeCollections) { onFiltersChanged(filters.copy(includeCollections = it)) }
@@ -221,6 +239,7 @@ private fun activeFiltersLabel(count: Int): String = when (count) {
 private fun getActiveFiltersCount(filters: LocationFilters): Int {
     var count = 0
     if (filters.categoryNames.isNotEmpty()) count++
+    if (filters.tags.isNotEmpty()) count++
     // Counting this when it is *on* was right while off was the default. It is on by default
     // now, so an untouched sheet announced one active filter, and the reset button could not
     // clear it.

@@ -17,7 +17,8 @@ class GetLocationsPagingUseCase(
         sortOrder: String? = null,
         isVisited: Boolean? = null,
         searchQuery: String? = null,
-        includeCollections: Boolean = true
+        includeCollections: Boolean = true,
+        tags: List<String>? = null
     ): Flow<PagingData<Location>> {
         // The plain endpoint returns everything the account has, collection places included -
         // the same set as the filtered one with include_collections=true. So true is the
@@ -29,7 +30,8 @@ class GetLocationsPagingUseCase(
                         (sortOrder != null && sortOrder != "desc") ||
                         isVisited != null ||
                         !searchQuery.isNullOrBlank() ||
-                        !includeCollections
+                        !includeCollections ||
+                        !tags.isNullOrEmpty()
         
         return if (hasFilters) {
             locationsRepository.getLocationsPagingDataFiltered(
@@ -38,7 +40,8 @@ class GetLocationsPagingUseCase(
                 sortOrder = sortOrder,
                 isVisited = isVisited,
                 searchQuery = searchQuery,
-                includeCollections = includeCollections
+                includeCollections = includeCollections,
+                tags = tags
             )
         } else {
             locationsRepository.getLocationsPagingData()

@@ -178,7 +178,7 @@ struct PlacesView: View {
         guard let f = filters else { return }
         vm.onFiltersChanged(filters: f.doCopy(
             categoryNames: f.categoryNames, sortField: f.sortField, sortDirection: f.sortDirection,
-            visitedFilter: v, includeCollections: f.includeCollections
+            visitedFilter: v, includeCollections: f.includeCollections, tags: f.tags
         ))
     }
 
@@ -187,7 +187,7 @@ struct PlacesView: View {
     private var pills: some View {
         let f = filters
         let picked = f?.categoryNames ?? []
-        let filterCount = picked.count + ((f?.includeCollections ?? true) ? 0 : 1)
+        let filterCount = picked.count + (f?.tags.count ?? 0) + ((f?.includeCollections ?? true) ? 0 : 1)
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 SheetPill(title: filterCount > 0 ? "Filters · \(filterCount)" : "Filters", systemImage: "slider.horizontal.3",
@@ -211,7 +211,7 @@ struct PlacesView: View {
 
     private var isFiltered: Bool {
         guard let f = filters else { return false }
-        return f.visitedFilter != .all || !f.categoryNames.isEmpty || !f.includeCollections || !query.isEmpty
+        return f.visitedFilter != .all || !f.categoryNames.isEmpty || !f.tags.isEmpty || !f.includeCollections || !query.isEmpty
     }
 
     // MARK: List

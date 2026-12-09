@@ -29,7 +29,8 @@ abstract class LocationsRepositoryStub : LocationsRepository {
         sortOrder: String?,
         isVisited: Boolean?,
         searchQuery: String?,
-        includeCollections: Boolean
+        includeCollections: Boolean,
+        tags: List<String>?
     ): Flow<PagingData<Location>> = unused()
     override suspend fun getLocations(page: Int, pageSize: Int): Either<ApiResponse, List<Location>> = unused()
     override suspend fun getAllLocations(): Either<ApiResponse, List<Location>> = unused()

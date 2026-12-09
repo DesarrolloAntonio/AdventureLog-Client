@@ -27,6 +27,7 @@ import com.desarrollodroide.adventurelog.core.model.SortDirection
 import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
 import com.desarrollodroide.adventurelog.core.model.UserStats
 import com.desarrollodroide.adventurelog.feature.locations.model.LocationFilters
+import com.desarrollodroide.adventurelog.feature.locations.model.TagCount
 import com.desarrollodroide.adventurelog.feature.locations.model.LocationSortField
 import com.desarrollodroide.adventurelog.feature.locations.model.VisitedFilter
 import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LocationsViewModel
@@ -86,6 +87,7 @@ class LocationsViewModelTest {
         var lastSortBy: String? = null
         var lastIsVisited: Boolean? = null
         var lastSearch: String? = null
+        var lastTags: List<String>? = null
 
         override fun getLocationsPagingData(): Flow<PagingData<Location>> {
             plainCalls++
@@ -98,9 +100,11 @@ class LocationsViewModelTest {
             sortOrder: String?,
             isVisited: Boolean?,
             searchQuery: String?,
-            includeCollections: Boolean
+            includeCollections: Boolean,
+            tags: List<String>?
         ): Flow<PagingData<Location>> {
             filteredCalls++
+            lastTags = tags
             lastIncludeCollections = includeCollections
             lastSortBy = sortBy
             lastIsVisited = isVisited
@@ -507,7 +511,8 @@ class LocationsViewModelTest {
             override fun getLocationsPagingData(): Flow<PagingData<Location>> = flowOf(PagingData.empty())
             override fun getLocationsPagingDataFiltered(
                 categoryNames: List<String>?, sortBy: String?, sortOrder: String?,
-                isVisited: Boolean?, searchQuery: String?, includeCollections: Boolean
+                isVisited: Boolean?, searchQuery: String?, includeCollections: Boolean,
+                tags: List<String>?
             ): Flow<PagingData<Location>> = flowOf(PagingData.empty())
             override suspend fun getAllLocations(): Either<ApiResponse, List<Location>> {
                 allCalls++
@@ -533,4 +538,72 @@ class LocationsViewModelTest {
         assertEquals(1, allCalls)
         job.cancel()
     }
+
+    // --- tags -------------------------------------------------------------------------------
+
+    @Test
+    fun tagsAloneAreAFilterAndReachTheRepository() = runTest(dispatcher) {
+        val locations = RecordingLocations()
+        val vm = viewModel(locations)
+        testScheduler.advanceUntilIdle()
+
+        vm.onFiltersChanged(LocationFilters(tags = listOf("waterfalls")))
+        val job = launch { vm.adventuresPagingData.collect { } }
+        testScheduler.advanceUntilIdle()
+        job.cancel()
+
+        assertEquals(0, locations.plainCalls)
+        assertEquals(1, locations.filteredCalls)
+        assertEquals(listOf("waterfalls"), locations.lastTags)
+    }
+
+    @Test
+    fun eachChosenTagCountsAsAFilter() = runTest(dispatcher) {
+        val vm = viewModel()
+        testScheduler.advanceUntilIdle()
+
+        vm.onFiltersChanged(LocationFilters(tags = listOf("waterfalls", "coast")))
+
+        assertEquals(2, vm.activeFilterCount())
+    }
+
+    @Test
+    fun theTagsOnOfferAreTheLibrarysOwnWithHowManyPlacesCarryThem() = runTest(dispatcher) {
+        var allCalls = 0
+        val locations = object : LocationsRepositoryStub() {
+            override suspend fun getAllLocations(): Either<ApiResponse, List<Location>> {
+                allCalls++
+                return Either.Right(
+                    listOf(
+                        com.desarrollodroide.adventurelog.core.testing.testLocation("Plitvice", tags = listOf("waterfalls")),
+                        // An importer's id is not something anyone would filter by.
+                        com.desarrollodroide.adventurelog.core.testing.testLocation(
+                            "Seljalandsfoss", tags = listOf("Waterfalls", "road trip", "gpx-3f2a1b4c-1d2e-4f5a-8b9c-0d1e2f3a4b5c")
+                        ),
+                        com.desarrollodroide.adventurelog.core.testing.testLocation("Petra"),
+                    )
+                )
+            }
+        }
+        val vm = viewModel(locations)
+        val job = launch { vm.tags.collect { } }
+        testScheduler.advanceUntilIdle()
+        assertNull(vm.tags.value)
+        assertEquals(0, allCalls)
+
+        vm.loadTags()
+        testScheduler.advanceUntilIdle()
+        vm.loadTags()
+        testScheduler.advanceUntilIdle()
+
+        val ready = vm.tags.value as LocationsViewModel.TagsState.Ready
+        assertEquals(
+            listOf(TagCount("road trip", 1), TagCount("waterfalls", 1), TagCount("Waterfalls", 1)),
+            ready.tags
+        )
+        // Opening the sheet again reads what was loaded.
+        assertEquals(1, allCalls)
+        job.cancel()
+    }
 }
+
