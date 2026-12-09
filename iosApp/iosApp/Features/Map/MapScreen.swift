@@ -36,7 +36,7 @@ struct MapScreen: View {
 
     var body: some View {
         GeometryReader { geo in
-            PlacesMap(pins: pins, satellite: satellite, camera: $camera, regions: regions, cities: cities, locate: locate) { place in
+            PlacesMap(pins: pins, satellite: satellite, camera: $camera, regions: regions, cities: cities, locate: locate, focused: focused?.id) { place in
                 withAnimation(.snappy) { focused = place }
             }
                 .ignoresSafeArea()

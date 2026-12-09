@@ -51,6 +51,8 @@ struct PlacesMap: View {
     var cities: [MapDot] = []
     /// Bumped by the screen's locate button: each change centres the map on the user.
     var locate = 0
+    /// The place whose card is open: its pin stands out and is never folded into a group.
+    var focused: String? = nil
     let onSelect: (Location) -> Void
 
     /// A group too close together to come apart, listed for choosing one of its places.
@@ -58,7 +60,7 @@ struct PlacesMap: View {
 
     var body: some View {
         NativeMap(pins: pins, regions: regions, cities: cities, satellite: satellite, camera: camera,
-                  locate: locate, onSelect: onSelect, onList: { listed = $0 })
+                  locate: locate, focused: focused, onSelect: onSelect, onList: { listed = $0 })
             // Too close together to come apart (a hotel and its spa, an address saved twice):
             // zooming framed the same street again and again, so the pin seemed stuck. It lists them.
             .confirmationDialog("\(listed?.count ?? 0) places here", isPresented: Binding(
@@ -106,6 +108,7 @@ private struct NativeMap: UIViewRepresentable {
     let satellite: Bool
     let camera: MapCameraPosition
     let locate: Int
+    let focused: String?
     let onSelect: (Location) -> Void
     let onList: ([MapPin]) -> Void
 
@@ -149,6 +152,7 @@ private struct NativeMap: UIViewRepresentable {
             }
         }
         coordinator.sync(pins, on: map)
+        coordinator.focus(focused, on: map)
         coordinator.sync(dots: regions.map { DotAnnotation($0, key: "r\($0.id)", size: 16, tone: .teal) }
                          + cities.map { DotAnnotation($0, key: "c\($0.id)", size: 10, tone: .amber) }, on: map)
         // A camera the screen asked for, once: the user's panning since isn't undone on a redraw.
@@ -210,6 +214,18 @@ private struct NativeMap: UIViewRepresentable {
         }
         private var pins: [String: PinAnnotation] = [:]
         private var dots: [String: DotAnnotation] = [:]
+        private var focused: String?
+
+        /// Marks the open card's pin. Its annotation goes back to MapKit afresh, since grouping is
+        /// only settled when a view is handed over.
+        func focus(_ id: String?, on map: MKMapView) {
+            guard id != focused else { return }
+            let changed = [focused, id].compactMap { $0 }.compactMap { pins[$0] }
+            focused = id
+            for pin in changed { pin.focused = pin.pin.id == id }
+            map.removeAnnotations(changed)
+            map.addAnnotations(changed)
+        }
 
         /// Adds and removes only the pins that changed, so a refresh doesn't redraw the map.
         func sync(_ list: [MapPin], on map: MKMapView) {
@@ -217,6 +233,7 @@ private struct NativeMap: UIViewRepresentable {
             var added: [PinAnnotation] = []
             for (order, pin) in list.enumerated() where next[pin.id] == nil {
                 let made = PinAnnotation(pin, order: order)
+                made.focused = pin.id == focused
                 if let old = pins[pin.id], old.look == made.look {
                     old.update(pin, order: order)
                     next[pin.id] = old
@@ -251,10 +268,11 @@ private struct NativeMap: UIViewRepresentable {
             // clustering identifier and a priority below `.required` (the default, which MapKit
             // never groups), or every pin stays on the map.
             switch annotation {
-            case is PinAnnotation:
+            case let pin as PinAnnotation:
                 let view = map.dequeueReusableAnnotationView(withIdentifier: PinView.reuse, for: annotation)
-                view.clusteringIdentifier = PinView.cluster
-                view.displayPriority = .defaultHigh
+                view.clusteringIdentifier = pin.focused ? nil : PinView.cluster
+                view.displayPriority = pin.focused ? .required : .defaultHigh
+                view.zPriority = pin.focused ? .max : .defaultUnselected
                 return view
             case is MKClusterAnnotation:
                 let view = map.dequeueReusableAnnotationView(withIdentifier: MKMapViewDefaultClusterAnnotationViewReuseIdentifier, for: annotation)
@@ -301,6 +319,8 @@ private final class PinAnnotation: NSObject, MKAnnotation {
     private(set) var pin: MapPin
     private(set) var order: Int
     let look: PinLook
+    /// Whether this is the place whose card is open.
+    var focused = false
 
     init(_ pin: MapPin, order: Int) {
         self.pin = pin
@@ -434,6 +454,7 @@ private final class PinView: MKAnnotationView {
         isAccessibilityElement = true
         accessibilityTraits = .button
 
+        highlight(count == 1 && place?.focused == true)
         icon.text = place?.look.icon
         badge.isHidden = count < 2
         if count > 1 {
@@ -442,6 +463,19 @@ private final class PinView: MKAnnotationView {
             badge.frame = CGRect(x: Self.size + 8 - width, y: -6, width: width, height: 20)
         }
         show(place?.look.photo)
+    }
+
+    /// The open card's pin: a quarter bigger, ringed and pointed in the accent colour, its point
+    /// still on the place.
+    private func highlight(_ on: Bool) {
+        let scale: CGFloat = on ? 1.25 : 1
+        transform = CGAffineTransform(scaleX: scale, y: scale)
+        centerOffset = CGPoint(x: 0, y: -bounds.height * scale / 2)
+        let ring = on ? UIColor(Theme.accent).resolvedColor(with: traitCollection) : .white
+        disc.layer.borderColor = ring.cgColor
+        disc.layer.borderWidth = on ? 4 : 3
+        tip.fillColor = ring.cgColor
+        accessibilityValue = on ? "Selected" : nil
     }
 
     private func show(_ url: String?) {
