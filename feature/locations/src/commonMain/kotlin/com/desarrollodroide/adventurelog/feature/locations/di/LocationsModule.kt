@@ -26,7 +26,8 @@ val locationsModule = module {
             platformFiles = get(),
             getUserStatsUseCase = get(),
             userRepository = get(),
-            getAllLocationsUseCase = get()
+            getAllLocationsUseCase = get(),
+            canGroupPlacesByCountryUseCase = get()
         ) 
     }
     

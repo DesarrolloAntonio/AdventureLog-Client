@@ -3,6 +3,7 @@ package com.desarrollodroide.adventurelog.feature.locations.viewmodel
 import com.desarrollodroide.adventurelog.feature.locations.model.countryGroups
 import com.desarrollodroide.adventurelog.feature.locations.model.CountryGroup
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetAllLocationsUseCase
+import com.desarrollodroide.adventurelog.core.domain.usecase.CanGroupPlacesByCountryUseCase
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.cash.paging.PagingData
@@ -67,8 +68,17 @@ class LocationsViewModel(
     private val getUserStatsUseCase: GetUserStatsUseCase,
     private val userRepository: UserRepository,
     /** The whole library in one call, for the one order the server cannot give: by country. */
-    private val getAllLocationsUseCase: GetAllLocationsUseCase
+    private val getAllLocationsUseCase: GetAllLocationsUseCase,
+    private val canGroupPlacesByCountryUseCase: CanGroupPlacesByCountryUseCase
 ) : ViewModel() {
+
+    /**
+     * Whether "Sort by country" is offered. 0.14's place list says nothing about countries, so
+     * grouped by them every place sat under "No country": the order is left out there. False
+     * until the server has answered, so it never shows and then goes.
+     */
+    private val _countrySortAvailable = MutableStateFlow(false)
+    val countrySortAvailable: StateFlow<Boolean> = _countrySortAvailable.asStateFlow()
 
     private val _actionMessage = MutableStateFlow<String?>(null)
     val actionMessage: StateFlow<String?> = _actionMessage.asStateFlow()
@@ -228,6 +238,7 @@ class LocationsViewModel(
         init {
             loadCategories()
             loadLibraryCounts()
+            viewModelScope.launch { _countrySortAvailable.value = canGroupPlacesByCountryUseCase() }
             viewModelScope.launch {
                 if (observeCollectionsUseCase().value.isEmpty()) {
                     _collectionsLoading.value = true

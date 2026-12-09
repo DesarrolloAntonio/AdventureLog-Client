@@ -32,6 +32,13 @@ import kotlinx.coroutines.flow.emptyFlow
 interface AdventureLogNetwork {
 
     /**
+     * Whether the signed-in server's place list says which country each place is in: 0.13 does,
+     * 0.14 dropped it (its list has no country, region or city). False when the server cannot be
+     * asked.
+     */
+    suspend fun placeListCarriesCountries(): Boolean
+
+    /**
      * Get paginated list of adventures
      */
     suspend fun getAdventures(

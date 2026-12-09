@@ -41,6 +41,7 @@ import com.desarrollodroide.adventurelog.core.network.datasource.*
  * fakes break every time the interface grew.
  */
 abstract class AdventureLogNetworkStub : AdventureLogNetwork {
+    override suspend fun placeListCarriesCountries(): Boolean = unused()
     override suspend fun getAdventures(page: Int, pageSize: Int): List<LocationDTO> = unused()
     override suspend fun getAdventuresFiltered(
         page: Int,

@@ -12,6 +12,8 @@ import ComposeApp
 struct PlacesSortMenu: View {
     let vm: LocationsViewModel
     let filters: LocationFilters?
+    /// Country is left out where the server's list carries no countries (0.14).
+    @State private var countryAvailable = false
 
     var body: some View {
         let field = filters?.sortField ?? .updatedAt
@@ -19,7 +21,7 @@ struct PlacesSortMenu: View {
         let active = field != .updatedAt || direction != .descending
         Menu {
             Picker("Sort by", selection: Binding(get: { field }, set: { apply($0, PlaceSort.natural($0)) })) {
-                ForEach(PlaceSort.fields, id: \.self) { f in
+                ForEach(PlaceSort.fields.filter { countryAvailable || $0 != .country }, id: \.self) { f in
                     Label(PlaceSort.name(f), systemImage: PlaceSort.icon(f)).tag(f)
                 }
             }
@@ -34,6 +36,7 @@ struct PlacesSortMenu: View {
         }
         .pillBackground(active)
         .disabled(filters == nil)
+        .task { for await a in vm.countrySortAvailable { countryAvailable = a.boolValue } }
         .accessibilityLabel("Sort, \(PlaceSort.name(field)), \(PlaceSort.directionWord(field, direction))")
     }
 

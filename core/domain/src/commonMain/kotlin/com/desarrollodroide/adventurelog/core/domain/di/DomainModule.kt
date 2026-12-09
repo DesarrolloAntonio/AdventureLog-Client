@@ -10,6 +10,7 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.GetLocationsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetLocationUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetLocationsPagingUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetAllLocationsUseCase
+import com.desarrollodroide.adventurelog.core.domain.usecase.CanGroupPlacesByCountryUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetAllCollectionsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetCollectionsPagingUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.ObserveCollectionsUseCase
@@ -83,6 +84,7 @@ val domainModule = module {
     factoryOf(::GetLocationUseCase)
     factoryOf(::GetLocationsPagingUseCase)
     factoryOf(::GetAllLocationsUseCase)
+    factoryOf(::CanGroupPlacesByCountryUseCase)
     factoryOf(::GetAllCollectionsUseCase)
     factoryOf(::GetCollectionsPagingUseCase)
     factoryOf(::ObserveCollectionsUseCase)
