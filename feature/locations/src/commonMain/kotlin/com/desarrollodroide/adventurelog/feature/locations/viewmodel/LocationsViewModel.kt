@@ -131,21 +131,19 @@ class LocationsViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** For the Filters sheet: reads the library once, or again if the last try failed. */
+    /**
+     * For the Filters sheet, each time it opens: a place saved since may carry a new tag. The tags
+     * read last time stay on show while the library is read again.
+     */
     fun loadTags() {
         _tagsWanted.value = true
-        if (_allLocations.value !is Either.Right) loadAllLocations()
+        loadAllLocations()
     }
 
     private var allLocationsJob: Job? = null
 
-    private fun loadAllLocations() {
-        if (allLocationsJob?.isActive == true) return
-        allLocationsJob = viewModelScope.launch { _allLocations.value = getAllLocationsUseCase() }
-    }
-
     /** Reads the library again, in place: what was shown stays until the new answer arrives. */
-    private fun reloadAllLocations() {
+    private fun loadAllLocations() {
         allLocationsJob?.cancel()
         allLocationsJob = viewModelScope.launch { _allLocations.value = getAllLocationsUseCase() }
     }
@@ -297,7 +295,7 @@ class LocationsViewModel(
         // Fresh each time it is chosen: what was added since the last time shows.
         if (toCountry) {
             _allLocations.value = null
-            reloadAllLocations()
+            loadAllLocations()
         }
     }
 
@@ -311,7 +309,7 @@ class LocationsViewModel(
 
     fun refresh() {
         _isRefreshing.value = true
-        if (_filters.value.sortField == LocationSortField.COUNTRY || _tagsWanted.value) reloadAllLocations()
+        if (_filters.value.sortField == LocationSortField.COUNTRY || _tagsWanted.value) loadAllLocations()
         // The header reads a separate stats call, so a list that has just gained or lost a place
         // would otherwise keep reporting the old number.
         loadLibraryCounts()

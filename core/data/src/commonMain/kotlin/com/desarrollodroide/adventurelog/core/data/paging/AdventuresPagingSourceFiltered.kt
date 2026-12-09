@@ -30,12 +30,12 @@ class AdventuresPagingSourceFiltered(
     
     private val logger = Logger.withTag("AdventuresPagingSourceFiltered")
     
-    override fun getRefreshKey(state: PagingState<Int, Location>): Int? {
-        return state.anchorPosition?.let { anchorPosition ->
-            state.closestPageToPosition(anchorPosition)?.prevKey?.plus(1)
-                ?: state.closestPageToPosition(anchorPosition)?.nextKey?.minus(1)
-        }
-    }
+    /**
+     * A refresh starts over from the first page. A sifted page does not know which server page its
+     * places came from (it may have read past several empty ones), so going back one page from
+     * there read the same places again and showed them twice.
+     */
+    override fun getRefreshKey(state: PagingState<Int, Location>): Int? = null
     
     private val searching = !searchQuery.isNullOrBlank()
 
@@ -105,7 +105,8 @@ class AdventuresPagingSourceFiltered(
             if (kept.isNotEmpty() || last) {
                 return LoadResult.Page(
                     data = kept,
-                    prevKey = if (firstPage == 1) null else firstPage - 1,
+                    // The list only grows downwards; see getRefreshKey.
+                    prevKey = null,
                     nextKey = if (last) null else page + 1
                 )
             }

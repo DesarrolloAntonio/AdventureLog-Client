@@ -1,6 +1,8 @@
 package com.desarrollodroide.adventurelog.core.data
 
+import app.cash.paging.PagingConfig
 import app.cash.paging.PagingSourceLoadParamsRefresh
+import app.cash.paging.PagingState
 import app.cash.paging.PagingSourceLoadResultPage
 import com.desarrollodroide.adventurelog.core.data.paging.AdventuresPagingSourceFiltered
 import com.desarrollodroide.adventurelog.core.model.Location
@@ -143,4 +145,20 @@ class FilteredPagesTest {
         assertEquals(listOf("p1", "p2"), first.data.map { it.id })
         assertEquals(listOf(30), server.sizesAsked)
     }
+
+    @Test
+    fun aRefreshStartsOverAndNeverRepeatsAPlace() = runTest {
+        // The first match is on server page 2. Refreshing at "page 2 minus one" used to read page 1,
+        // find nothing, carry on into page 2 and show the same places twice.
+        val server = Server(total = 2500, tagged = mapOf(1800 to listOf("waterfalls")))
+        val source = source(server, tags = listOf("waterfalls"))
+
+        val first = source.page()
+        val state = PagingState(listOf(first), anchorPosition = 0, config = PagingConfig(pageSize = 30), leadingPlaceholderCount = 0)
+
+        assertNull(first.prevKey)
+        assertNull(source.getRefreshKey(state))
+        assertNull(source.page(key = first.nextKey).prevKey)
+    }
 }
+

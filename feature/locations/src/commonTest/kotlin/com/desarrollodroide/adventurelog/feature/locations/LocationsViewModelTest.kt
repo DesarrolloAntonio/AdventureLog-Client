@@ -581,7 +581,7 @@ class LocationsViewModelTest {
                             "Seljalandsfoss", tags = listOf("Waterfalls", "road trip", "gpx-3f2a1b4c-1d2e-4f5a-8b9c-0d1e2f3a4b5c")
                         ),
                         com.desarrollodroide.adventurelog.core.testing.testLocation("Petra"),
-                    )
+                    ) + (if (allCalls > 1) listOf(com.desarrollodroide.adventurelog.core.testing.testLocation("Vernazza", tags = listOf("coast"))) else emptyList())
                 )
             }
         }
@@ -593,16 +593,22 @@ class LocationsViewModelTest {
 
         vm.loadTags()
         testScheduler.advanceUntilIdle()
-        vm.loadTags()
-        testScheduler.advanceUntilIdle()
 
         val ready = vm.tags.value as LocationsViewModel.TagsState.Ready
         assertEquals(
             listOf(TagCount("road trip", 1), TagCount("waterfalls", 1), TagCount("Waterfalls", 1)),
             ready.tags
         )
-        // Opening the sheet again reads what was loaded.
-        assertEquals(1, allCalls)
+
+        // Opened again after a place got a new tag: the sheet reads the library again, and the
+        // tags it had stay on show meanwhile.
+        vm.loadTags()
+        assertTrue(vm.tags.value is LocationsViewModel.TagsState.Ready)
+        testScheduler.advanceUntilIdle()
+
+        val again = vm.tags.value as LocationsViewModel.TagsState.Ready
+        assertEquals(listOf("coast", "road trip", "waterfalls", "Waterfalls"), again.tags.map { it.name })
+        assertEquals(2, allCalls)
         job.cancel()
     }
 }
