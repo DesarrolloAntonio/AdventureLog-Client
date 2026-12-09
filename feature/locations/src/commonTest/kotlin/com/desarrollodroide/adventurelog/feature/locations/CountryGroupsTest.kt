@@ -58,4 +58,37 @@ class CountryGroupsTest {
 
         assertEquals(listOf("Japan"), groups.map { it.country })
     }
+
+    @Test
+    fun chosenTagsKeepThePlacesCarryingAnyOfThem() {
+        val tagged = listOf(
+            testLocation("Plitvice", country = "Croatia", tags = listOf("waterfalls")),
+            testLocation("Seljalandsfoss", country = "Iceland", tags = listOf("waterfalls", "road trip")),
+            testLocation("Vernazza", country = "Italy", tags = listOf("coast")),
+            testLocation("Hallstatt", country = "Austria"),
+        )
+
+        val groups = countryGroups(tagged, byCountry.copy(tags = listOf("waterfalls", "road trip")), query = "")
+
+        assertEquals(listOf("Croatia", "Iceland"), groups.map { it.country })
+    }
+
+    @Test
+    fun leavingCollectionsOutKeepsThePlacesInNone() {
+        val filed = listOf(
+            testLocation("Hallstatt", country = "Austria", collections = listOf("alpine")),
+            testLocation("Petra", country = "Jordan"),
+        )
+
+        val groups = countryGroups(filed, byCountry.copy(includeCollections = false), query = "")
+
+        assertEquals(listOf("Jordan"), groups.map { it.country })
+    }
+
+    @Test
+    fun aSearchFindsAPlaceByItsTag() {
+        val tagged = listOf(testLocation("Vernazza", country = "Italy", tags = listOf("coast")), testLocation("Petra", country = "Jordan"))
+
+        assertEquals(listOf("Italy"), countryGroups(tagged, byCountry, query = "coa").map { it.country })
+    }
 }

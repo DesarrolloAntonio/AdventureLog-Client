@@ -41,7 +41,7 @@ struct PlacesSortMenu: View {
         guard let filters else { return }
         vm.onFiltersChanged(filters: filters.doCopy(
             categoryNames: filters.categoryNames, sortField: field, sortDirection: direction,
-            visitedFilter: filters.visitedFilter, includeCollections: filters.includeCollections
+            visitedFilter: filters.visitedFilter, includeCollections: filters.includeCollections, tags: filters.tags
         ))
     }
 }
@@ -244,22 +244,23 @@ struct PlacesCategorySheet: View {
     private func apply(_ names: Set<String>) {
         vm.onFiltersChanged(filters: filters.doCopy(
             categoryNames: names.sorted(), sortField: filters.sortField, sortDirection: filters.sortDirection,
-            visitedFilter: filters.visitedFilter, includeCollections: filters.includeCollections
+            visitedFilter: filters.visitedFilter, includeCollections: filters.includeCollections, tags: filters.tags
         ))
     }
 }
 
 // MARK: - Filters
 
-/// The Filters pill's sheet, as Android's: the categories and whether places filed in collections
-/// count, applied together. The categories are a row that opens the same searchable list, so this
-/// sheet stays short however many there are.
+/// The Filters pill's sheet, as Android's: the categories, the tags and whether places filed in
+/// collections count, applied together. Categories and tags are rows that open a searchable list,
+/// so this sheet stays short however many there are.
 struct PlacesFiltersSheet: View {
     let vm: LocationsViewModel
     let filters: LocationFilters
     /// For their names: the filters hold the categories' keys ("nature"), not what they are called.
     var categories: [ComposeApp.Category] = []
     @State private var selected: Set<String>
+    @State private var tags: Set<String>
     @State private var includeCollections: Bool
     @Environment(\.dismiss) private var dismiss
 
@@ -268,6 +269,7 @@ struct PlacesFiltersSheet: View {
         self.filters = filters
         self.categories = categories
         _selected = State(initialValue: Set(filters.categoryNames))
+        _tags = State(initialValue: Set(filters.tags))
         _includeCollections = State(initialValue: filters.includeCollections)
     }
 
@@ -287,6 +289,13 @@ struct PlacesFiltersSheet: View {
                     } label: {
                         LabeledContent("Categories", value: selected.isEmpty ? "All" : pickedNames)
                     }
+                    NavigationLink {
+                        TagList(vm: vm, selected: $tags)
+                            .navigationTitle("Tags")
+                            .navigationBarTitleDisplayMode(.inline)
+                    } label: {
+                        LabeledContent("Tags", value: tags.isEmpty ? "All" : tags.sorted { $0.lowercased() < $1.lowercased() }.joined(separator: ", "))
+                    }
                 }
                 Section {
                     Toggle(isOn: $includeCollections) {
@@ -296,8 +305,8 @@ struct PlacesFiltersSheet: View {
                     .tint(Theme.accent)
                 }
                 Section {
-                    Button("Reset Filters") { selected = []; includeCollections = true }
-                        .disabled(selected.isEmpty && includeCollections)
+                    Button("Reset Filters") { selected = []; tags = []; includeCollections = true }
+                        .disabled(selected.isEmpty && tags.isEmpty && includeCollections)
                 }
             }
             .navigationTitle("Filters")
@@ -311,17 +320,83 @@ struct PlacesFiltersSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        // The tags come from the whole library: read it now, while the sheet opens.
+        .onAppear { vm.loadTags() }
     }
 
     private var summary: String {
-        let n = selected.count + (includeCollections ? 0 : 1)
+        let n = selected.count + tags.count + (includeCollections ? 0 : 1)
         return n == 0 ? "No filters applied" : (n == 1 ? "1 filter" : "\(n) filters")
     }
 
     private func apply() {
         vm.onFiltersChanged(filters: filters.doCopy(
             categoryNames: selected.sorted(), sortField: filters.sortField, sortDirection: filters.sortDirection,
-            visitedFilter: filters.visitedFilter, includeCollections: includeCollections
+            visitedFilter: filters.visitedFilter, includeCollections: includeCollections,
+            tags: tags.sorted()
         ))
+    }
+}
+
+// MARK: - Tags
+
+/// Every tag the library uses, as a searchable list with how many places carry each; a tap ticks
+/// it, and a place with any ticked tag stays in the list. The list comes from the whole library,
+/// so it loads in place the first time.
+struct TagList: View {
+    let vm: LocationsViewModel
+    @Binding var selected: Set<String>
+
+    @State private var state: (any LocationsViewModelTagsState)?
+    @State private var query = ""
+
+    var body: some View {
+        List {
+            switch state.map({ onEnum(of: $0) }) {
+            case .ready(let r)?:
+                // A tag chosen earlier that no place carries any more still shows, so it can be undone.
+                let gone = selected.filter { name in !r.tags.contains { $0.name == name } }.sorted()
+                let all = r.tags.map { ($0.name, Int($0.count)) } + gone.map { ($0, 0) }
+                let shown = all.filter { query.isEmpty || $0.0.localizedCaseInsensitiveContains(query) }
+                Section {
+                    if shown.isEmpty {
+                        Text(all.isEmpty ? "No tags yet. Tags you add to places show up here." : "No tag called “\(query)”")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(shown, id: \.0) { row($0.0, places: $0.1) }
+                }
+            case .error(let e)?:
+                Section {
+                    Text(e.message).foregroundStyle(.secondary)
+                    Button("Try again") { vm.loadTags() }
+                }
+            default:
+                ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
+            }
+        }
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search tags")
+        .task { for await t in vm.tags { state = t } }
+        .onAppear { vm.loadTags() }
+    }
+
+    private func row(_ name: String, places: Int) -> some View {
+        let on = selected.contains(name)
+        return Button {
+            if on { selected.remove(name) } else { selected.insert(name) }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "tag").foregroundStyle(Theme.accent)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(name).foregroundStyle(Theme.ink)
+                    if places > 0 {
+                        Text(places == 1 ? "1 place" : "\(places) places").font(.footnote).foregroundStyle(Theme.muted)
+                    }
+                }
+                Spacer(minLength: 8)
+                if on { Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Theme.accent) }
+            }
+            .contentShape(.rect)
+        }
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }

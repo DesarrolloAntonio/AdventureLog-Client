@@ -24,8 +24,11 @@ fun countryGroups(locations: List<Location>, filters: LocationFilters, query: St
             VisitedFilter.NOT_VISITED -> !location.isVisited
         } &&
             (filters.categoryNames.isEmpty() || location.category?.name in filters.categoryNames) &&
+            (filters.includeCollections || location.collections.isEmpty()) &&
+            (filters.tags.isEmpty() || location.tags.any { it in filters.tags }) &&
             (needle.isEmpty() || location.name.contains(needle, ignoreCase = true) ||
-                location.location?.contains(needle, ignoreCase = true) == true)
+                location.location?.contains(needle, ignoreCase = true) == true ||
+                location.tags.any { it.contains(needle, ignoreCase = true) })
     }
     val (placed, unplaced) = kept.partition { it.country != null }
     val countries = placed

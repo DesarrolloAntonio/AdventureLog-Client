@@ -23,7 +23,9 @@ interface LocationsRepository {
         sortOrder: String? = null,
         isVisited: Boolean? = null,
         searchQuery: String? = null,
-        includeCollections: Boolean = false
+        includeCollections: Boolean = false,
+        /** Places carrying any of these. The server cannot filter by tag, so the pages are sifted. */
+        tags: List<String>? = null
     ): Flow<PagingData<Location>>
 
     suspend fun getLocations(

@@ -58,6 +58,17 @@ redesign's own `minmax(0,1fr) 348px`, and it is what the empty third of a tablet
 - **Text over a photograph disappears** whenever the photograph is a bright sky. Names go under
   the image, on `surfaceContainerLowest`.
 
+## Places filters (both platforms)
+
+- **The Filters sheet holds categories, tags and "Places in collections".** Visited/Planned and
+  the order have controls of their own on the screen, so the sheet does not ask for them again.
+- **Tags are any-of,** as on the Map: a place with one of the chosen tags stays. Android shows
+  them as chips with counts; iOS as a row that opens a searchable list, like Categories.
+- **The server cannot filter by tag.** The list reads its filtered pages at their largest
+  (1000) and keeps the tagged places; the tags offered come from the whole library, read the
+  first time the sheet opens. A search keeps every filter the same way, since the search
+  endpoint ignores them.
+
 ## A place with no photo
 
 The photo's slot never goes away. Layouts must not depend on whether a place has photos, so an
