@@ -2,62 +2,105 @@ import SwiftUI
 import MapKit
 import ComposeApp
 
+/// A place with coordinates, worked out once when the places arrive rather than on every redraw:
+/// reading a shared Kotlin place and parsing its latitude and longitude text, for a thousand pins
+/// each time the map settled, held up the main thread.
+struct MapPin: Identifiable {
+    let id: String
+    let place: Location
+    let coordinate: CLLocationCoordinate2D
+
+    static func of(_ places: [Location]) -> [MapPin] {
+        places.compactMap { place in
+            guard let lat = place.latitude.flatMap(Double.init), let lon = place.longitude.flatMap(Double.init) else { return nil }
+            return MapPin(id: place.id, place: place, coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon))
+        }
+    }
+}
+
+/// A visited region or city's dot, with its coordinates read once.
+struct MapDot: Identifiable {
+    let id: Int
+    let name: String
+    let coordinate: CLLocationCoordinate2D
+
+    static func of(_ regions: [VisitedRegion]) -> [MapDot] {
+        regions.compactMap { r in
+            guard let lat = r.latitude?.doubleValue, let lon = r.longitude?.doubleValue else { return nil }
+            return MapDot(id: Int(r.id), name: r.name, coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon))
+        }
+    }
+
+    static func of(_ cities: [VisitedCity]) -> [MapDot] {
+        cities.compactMap { c in
+            guard let lat = c.latitude?.doubleValue, let lon = c.longitude?.doubleValue else { return nil }
+            return MapDot(id: Int(c.id), name: c.name, coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon))
+        }
+    }
+}
+
 /// The places on a map: one photo pin per place that has coordinates, and, when asked for, a dot
-/// for each visited region and city under them.
+/// for each visited region and city under them. Only what is on screen, or a screen's width
+/// beyond it, is drawn: zoomed in on a city, every place elsewhere in the world was a pin of its
+/// own, and a thousand SwiftUI annotations ground panning to a halt.
 struct PlacesMap: View {
-    let places: [Location]
+    let pins: [MapPin]
     let satellite: Bool
     @Binding var camera: MapCameraPosition
-    var regions: [VisitedRegion] = []
-    var cities: [VisitedCity] = []
+    var regions: [MapDot] = []
+    var cities: [MapDot] = []
     let onSelect: (Location) -> Void
 
     /// What the map shows now, for grouping the pins; nil until it first settles.
     @State private var region: MKCoordinateRegion?
 
+    /// Until the map first settles, the pins are grouped as if it showed the whole world.
+    private var shown: MKCoordinateRegion {
+        region ?? MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 0, longitude: 0),
+                                     span: MKCoordinateSpan(latitudeDelta: 180, longitudeDelta: 360))
+    }
+
     var body: some View {
+        let shown = shown
         Map(position: $camera) {
-            ForEach(cities, id: \.id) { city in
-                if let lat = city.latitude?.doubleValue, let lon = city.longitude?.doubleValue {
-                    Annotation(city.name, coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon)) {
-                        LayerDot(tone: .amber, size: 10)
-                    }
+            ForEach(cities.filter { Self.isNear($0.coordinate, shown) }) { city in
+                Annotation(city.name, coordinate: city.coordinate) {
+                    LayerDot(tone: .amber, size: 10)
                 }
             }
-            ForEach(regions, id: \.id) { region in
-                if let lat = region.latitude?.doubleValue, let lon = region.longitude?.doubleValue {
-                    Annotation(region.name, coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon)) {
-                        LayerDot(tone: .teal, size: 16)
-                    }
+            ForEach(regions.filter { Self.isNear($0.coordinate, shown) }) { region in
+                Annotation(region.name, coordinate: region.coordinate) {
+                    LayerDot(tone: .teal, size: 16)
                 }
             }
-            ForEach(clusters, id: \.id) { cluster in
-                Annotation(cluster.places[0].name, coordinate: cluster.center, anchor: .bottom) {
-                    if cluster.places.count == 1 {
-                        Button { onSelect(cluster.places[0]) } label: { PhotoPin(place: cluster.places[0]) }
+            ForEach(clusters(in: shown)) { cluster in
+                let first = cluster.pins[0].place
+                Annotation(first.name, coordinate: cluster.center, anchor: .bottom) {
+                    if cluster.pins.count == 1 {
+                        Button { onSelect(first) } label: { PhotoPin(place: first) }
                             .buttonStyle(.plain)
                     } else if comesApart(cluster) {
-                        Button { zoom(into: cluster) } label: { PhotoPin(place: cluster.places[0], count: cluster.places.count) }
+                        Button { zoom(into: cluster) } label: { PhotoPin(place: first, count: cluster.pins.count) }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("\(cluster.places.count) places")
+                            .accessibilityLabel("\(cluster.pins.count) places")
                             .accessibilityHint("Zooms in")
                     } else {
                         // Too close together to come apart (a hotel and its spa, an address saved
                         // twice): zooming framed the same street again and again, so the pin seemed
                         // stuck. It lists them instead.
                         Menu {
-                            ForEach(cluster.places, id: \.id) { place in
-                                Button { onSelect(place) } label: {
-                                    Text(place.name)
-                                    let line = placeLine(place)
+                            ForEach(cluster.pins) { pin in
+                                Button { onSelect(pin.place) } label: {
+                                    Text(pin.place.name)
+                                    let line = placeLine(pin.place)
                                     if !line.isEmpty { Text(line) }
                                 }
                             }
                         } label: {
-                            PhotoPin(place: cluster.places[0], count: cluster.places.count)
+                            PhotoPin(place: first, count: cluster.pins.count)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("\(cluster.places.count) places here")
+                        .accessibilityLabel("\(cluster.pins.count) places here")
                     }
                 }
                 .annotationTitles(.hidden)
@@ -73,14 +116,14 @@ struct PlacesMap: View {
     /// Places on several continents (Peru to Japan) span more than a phone's map can show, and
     /// MapKit drops a camera it can't honour. Then the camera frames the biggest group instead,
     /// the places within about a continent of each other, and the rest are a pan away.
-    static func fit(_ places: [Location], in viewport: MapViewport) -> MapCameraPosition {
-        let all = coordinates(places).map(\.1)
+    static func fit(_ all: [CLLocationCoordinate2D], in viewport: MapViewport) -> MapCameraPosition {
         guard !all.isEmpty else { return .automatic }
         if let rect = bounds(all), rect.width <= MKMapRect.world.width * 0.3 { return .rect(viewport.frame(padded(rect))) }
         let near: (CLLocationCoordinate2D, CLLocationCoordinate2D) -> Bool = {
             abs($0.latitude - $1.latitude) < 30 && abs($0.longitude - $1.longitude) < 40
         }
-        let busiest = all.max { a, b in all.filter { near(a, $0) }.count < all.filter { near(b, $0) }.count }!
+        let neighbours = { (a: CLLocationCoordinate2D) in all.reduce(0) { near(a, $1) ? $0 + 1 : $0 } }
+        let busiest = all.max { neighbours($0) < neighbours($1) }!
         return bounds(all.filter { near(busiest, $0) }).map { .rect(viewport.frame(padded($0))) } ?? .automatic
     }
 
@@ -96,31 +139,38 @@ struct PlacesMap: View {
         return rect.insetBy(dx: -pad, dy: -pad)
     }
 
-    private struct Cluster { let id: String; let center: CLLocationCoordinate2D; let places: [Location] }
+    /// Whether a point is on screen or within half a screen of it, so a short pan finds its pins
+    /// already there; across the date line too.
+    private static func isNear(_ point: CLLocationCoordinate2D, _ region: MKCoordinateRegion) -> Bool {
+        guard region.span.longitudeDelta < 180 else { return true }
+        var lon = abs(point.longitude - region.center.longitude).truncatingRemainder(dividingBy: 360)
+        if lon > 180 { lon = 360 - lon }
+        return lon <= region.span.longitudeDelta && abs(point.latitude - region.center.latitude) <= region.span.latitudeDelta
+    }
+
+    private struct Cluster: Identifiable { let id: String; let center: CLLocationCoordinate2D; let pins: [MapPin] }
+    private struct Cell: Hashable { let x: Int; let y: Int }
 
     /// Places close together on screen as one pin with their number on it, as Android and the web
     /// cluster: two hundred photos over one country were a blob. The screen is cut into a grid
     /// about a pin and a half wide; zooming in splits the groups.
-    private var clusters: [Cluster] {
-        let pinned = Self.coordinates(places)
-        guard let region, region.span.longitudeDelta > 0 else {
-            return pinned.map { Cluster(id: $0.0.id, center: $0.1, places: [$0.0]) }
-        }
+    private func clusters(in region: MKCoordinateRegion) -> [Cluster] {
+        guard region.span.longitudeDelta > 0, region.span.latitudeDelta > 0 else { return [] }
         let cellLon = region.span.longitudeDelta / 6, cellLat = region.span.latitudeDelta / 11
-        var cells: [String: [(Location, CLLocationCoordinate2D)]] = [:]
-        var order: [String] = []
-        for item in pinned {
-            let key = "\(Int(floor(item.1.longitude / cellLon))):\(Int(floor(item.1.latitude / cellLat)))"
-            if cells[key] == nil { order.append(key) }
-            cells[key, default: []].append(item)
+        var cells: [Cell: [MapPin]] = [:]
+        var order: [Cell] = []
+        for pin in pins where Self.isNear(pin.coordinate, region) {
+            let cell = Cell(x: Int(floor(pin.coordinate.longitude / cellLon)), y: Int(floor(pin.coordinate.latitude / cellLat)))
+            if cells[cell] == nil { order.append(cell) }
+            cells[cell, default: []].append(pin)
         }
-        return order.map { key in
-            let items = cells[key]!
-            let lat = items.map(\.1.latitude).reduce(0, +) / Double(items.count)
-            let lon = items.map(\.1.longitude).reduce(0, +) / Double(items.count)
+        return order.map { cell in
+            let items = cells[cell]!
+            let lat = items.reduce(0) { $0 + $1.coordinate.latitude } / Double(items.count)
+            let lon = items.reduce(0) { $0 + $1.coordinate.longitude } / Double(items.count)
             // Keyed by its first place, so a pin keeps its identity while the map moves.
-            return Cluster(id: items.count == 1 ? items[0].0.id : "c-" + items[0].0.id,
-                           center: CLLocationCoordinate2D(latitude: lat, longitude: lon), places: items.map(\.0))
+            return Cluster(id: items.count == 1 ? items[0].id : "c-" + items[0].id,
+                           center: CLLocationCoordinate2D(latitude: lat, longitude: lon), pins: items)
         }
     }
 
@@ -128,7 +178,7 @@ struct PlacesMap: View {
     /// zoom in, and the places have to end up more than a grid cell apart. Framing never comes
     /// closer than a few streets, so places a few doors apart stay one pin however often it's tapped.
     private func comesApart(_ cluster: Cluster) -> Bool {
-        guard let region, let rect = Self.bounds(Self.coordinates(cluster.places).map(\.1)) else { return true }
+        guard let region, let rect = Self.bounds(cluster.pins.map(\.coordinate)) else { return true }
         let target = Self.padded(rect)
         // MapKit fits the rect inside a portrait map, so the view is at least as tall as the phone.
         let width = max(target.width, target.height * 0.46), height = width / 0.46
@@ -138,15 +188,8 @@ struct PlacesMap: View {
 
     /// Frames a group's places, close enough that they come apart.
     private func zoom(into cluster: Cluster) {
-        guard let rect = Self.bounds(Self.coordinates(cluster.places).map(\.1)) else { return }
+        guard let rect = Self.bounds(cluster.pins.map(\.coordinate)) else { return }
         withAnimation { camera = .rect(Self.padded(rect)) }
-    }
-
-    private static func coordinates(_ places: [Location]) -> [(Location, CLLocationCoordinate2D)] {
-        places.compactMap { place in
-            guard let lat = place.latitude.flatMap(Double.init), let lon = place.longitude.flatMap(Double.init) else { return nil }
-            return (place, CLLocationCoordinate2D(latitude: lat, longitude: lon))
-        }
     }
 }
 
@@ -171,7 +214,7 @@ struct PhotoPin: View {
 
     var body: some View {
         VStack(spacing: -3) {
-            RemoteImage(url: primaryPhoto(place)) {
+            RemoteImage(url: primaryPhoto(place), thumbnail: 44) {
                 Circle().fill(Theme.accent).overlay(Text(place.category?.icon ?? "📍").font(.callout))
             }
             .frame(width: 44, height: 44)

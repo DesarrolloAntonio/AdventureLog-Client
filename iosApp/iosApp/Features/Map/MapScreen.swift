@@ -16,10 +16,15 @@ struct MapScreen: View {
     @State private var satellite = false
     @State private var camera: MapCameraPosition = .automatic
     @State private var viewport = MapViewport()
-
     /// Every place with coordinates, not a page of them, with the shared filters' choice of pins.
+    /// Worked out when the shared state changes, not on every redraw.
+    @State private var pins: [MapPin] = []
+    /// Every place, filtered or not, for framing the map.
+    @State private var everywhere: [MapPin] = []
+    @State private var regions: [MapDot] = []
+    @State private var cities: [MapDot] = []
+
     private var vm: MapViewModel { host.owner.mapViewModel() }
-    private var places: [Location] { state.map { MapUiStateKt.mapMarkers($0.locations, filters: $0.filters) } ?? [] }
 
     /// Filters away from "everything", for the button's look: layers only add, so they don't count.
     private var narrowed: Bool {
@@ -29,9 +34,7 @@ struct MapScreen: View {
 
     var body: some View {
         GeometryReader { geo in
-            PlacesMap(places: places, satellite: satellite, camera: $camera,
-                      regions: state?.filters.showRegions == true ? state?.visitedRegions ?? [] : [],
-                      cities: state?.filters.showCities == true ? state?.visitedCities ?? [] : []) { place in
+            PlacesMap(pins: pins, satellite: satellite, camera: $camera, regions: regions, cities: cities) { place in
                 withAnimation(.snappy) { focused = place }
             }
                 .ignoresSafeArea()
@@ -83,19 +86,27 @@ struct MapScreen: View {
         .toolbarVisibility(.hidden, for: .navigationBar)
         .navigationDestination(item: $selected) { PlaceView(placeId: $0.id, name: $0.name, subtitle: whereabouts($0)) }
         .sheet(isPresented: $showFilters) { if let state { MapFiltersSheet(vm: vm, state: state) } }
-        .task { for await s in vm.uiState { state = s } }
-        // A card for a place the filters took off the map, or that was deleted, goes with it.
-        .onChange(of: places.map(\.id)) { _, ids in
-            if let focused, !ids.contains(focused.id) { withAnimation(.snappy) { self.focused = nil } }
+        .task {
+            for await s in vm.uiState {
+                state = s
+                pins = MapPin.of(MapUiStateKt.mapMarkers(s.locations, filters: s.filters))
+                everywhere = MapPin.of(s.locations)
+                regions = s.filters.showRegions ? MapDot.of(s.visitedRegions) : []
+                cities = s.filters.showCities ? MapDot.of(s.visitedCities) : []
+                // A card for a place the filters took off the map, or that was deleted, goes with it.
+                if let focused, !pins.contains(where: { $0.id == focused.id }) {
+                    withAnimation(.snappy) { self.focused = nil }
+                }
+            }
         }
         // A place saved or deleted anywhere moves, adds or takes away a pin.
         .onReceive(NotificationCenter.default.publisher(for: .placeSaved)) { _ in vm.refresh() }
         // Framed on every place, not the filtered ones: a filter shouldn't swing the map around.
-        .task(id: state?.locations.map(\.id) ?? []) {
-            guard let all = state?.locations, !all.isEmpty else { return }
+        .task(id: everywhere.map(\.id)) {
+            guard !everywhere.isEmpty else { return }
             // Set once the map is on screen: a camera given before it has laid out is dropped.
             try? await Task.sleep(for: .milliseconds(400))
-            withAnimation { camera = PlacesMap.fit(all, in: viewport) }
+            withAnimation { camera = PlacesMap.fit(everywhere.map(\.coordinate), in: viewport) }
         }
     }
 }
@@ -110,7 +121,7 @@ private struct PinCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                RemoteImage(url: primaryPhoto(place)) {
+                RemoteImage(url: primaryPhoto(place), thumbnail: 56) {
                     Theme.Tone.mint.fill.overlay(Text(place.category?.icon ?? "📍"))
                 }
                 .frame(width: 56, height: 56)
