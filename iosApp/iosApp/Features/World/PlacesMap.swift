@@ -53,6 +53,8 @@ struct PlacesMap: View {
 
     /// What the map shows now, for grouping the pins; nil until it first settles.
     @State private var region: MKCoordinateRegion?
+    /// A group too close together to come apart, listed for choosing one of its places.
+    @State private var listed: Cluster?
 
     /// Until the map first settles, the pins are grouped as if it showed the whole world.
     private var shown: MKCoordinateRegion {
@@ -62,53 +64,66 @@ struct PlacesMap: View {
 
     var body: some View {
         let shown = shown
-        Map(position: $camera) {
-            ForEach(cities.filter { Self.isNear($0.coordinate, shown) }) { city in
-                Annotation(city.name, coordinate: city.coordinate) {
-                    LayerDot(tone: .amber, size: 10)
-                }
-            }
-            ForEach(regions.filter { Self.isNear($0.coordinate, shown) }) { region in
-                Annotation(region.name, coordinate: region.coordinate) {
-                    LayerDot(tone: .teal, size: 16)
-                }
-            }
-            ForEach(clusters(in: shown)) { cluster in
-                let first = cluster.pins[0].place
-                Annotation(first.name, coordinate: cluster.center, anchor: .bottom) {
-                    if cluster.pins.count == 1 {
-                        Button { onSelect(first) } label: { PhotoPin(place: first) }
-                            .buttonStyle(.plain)
-                    } else if comesApart(cluster) {
-                        Button { zoom(into: cluster) } label: { PhotoPin(place: first, count: cluster.pins.count) }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("\(cluster.pins.count) places")
-                            .accessibilityHint("Zooms in")
-                    } else {
-                        // Too close together to come apart (a hotel and its spa, an address saved
-                        // twice): zooming framed the same street again and again, so the pin seemed
-                        // stuck. It lists them instead.
-                        Menu {
-                            ForEach(cluster.pins) { pin in
-                                Button { onSelect(pin.place) } label: {
-                                    Text(pin.place.name)
-                                    let line = placeLine(pin.place)
-                                    if !line.isEmpty { Text(line) }
-                                }
-                            }
-                        } label: {
-                            PhotoPin(place: first, count: cluster.pins.count)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("\(cluster.pins.count) places here")
+        let groups = clusters(in: shown)
+        MapReader { proxy in
+            Map(position: $camera) {
+                ForEach(cities.filter { Self.isNear($0.coordinate, shown) }) { city in
+                    Annotation(city.name, coordinate: city.coordinate) {
+                        LayerDot(tone: .amber, size: 10).allowsHitTesting(false)
                     }
                 }
-                .annotationTitles(.hidden)
+                ForEach(regions.filter { Self.isNear($0.coordinate, shown) }) { region in
+                    Annotation(region.name, coordinate: region.coordinate) {
+                        LayerDot(tone: .teal, size: 16).allowsHitTesting(false)
+                    }
+                }
+                ForEach(groups) { cluster in
+                    let first = cluster.pins[0].place
+                    Annotation(first.name, coordinate: cluster.center, anchor: .bottom) {
+                        // Pins take no touches: a pinch or pan that began on a pin was the pin's,
+                        // and the map wouldn't zoom. Taps reach the pin through the map's own tap.
+                        PhotoPin(place: first, count: cluster.pins.count)
+                            .allowsHitTesting(false)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(cluster.pins.count == 1 ? first.name : "\(cluster.pins.count) places")
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityAction { activate(cluster) }
+                    }
+                    .annotationTitles(.hidden)
+                }
+            }
+            .onTapGesture { point in
+                if let cluster = hit(point, in: groups, proxy: proxy) { activate(cluster) }
             }
         }
         .onMapCameraChange(frequency: .onEnd) { region = $0.region }
         .mapStyle(satellite ? .hybrid(pointsOfInterest: .excludingAll) : .standard(pointsOfInterest: .excludingAll))
         .mapControls { MapCompass() }
+        // Too close together to come apart (a hotel and its spa, an address saved twice):
+        // zooming framed the same street again and again, so the pin seemed stuck. It lists them.
+        .confirmationDialog("\(listed?.pins.count ?? 0) places here", isPresented: Binding(
+            get: { listed != nil }, set: { if !$0 { listed = nil } }
+        ), titleVisibility: .visible, presenting: listed) { cluster in
+            ForEach(cluster.pins) { pin in
+                Button(pin.place.name) { onSelect(pin.place) }
+            }
+        }
+    }
+
+    /// A pin's place opens; a group zooms in until it comes apart, or lists its places.
+    private func activate(_ cluster: Cluster) {
+        if cluster.pins.count == 1 { onSelect(cluster.pins[0].place) }
+        else if comesApart(cluster) { zoom(into: cluster) }
+        else { listed = cluster }
+    }
+
+    /// The pin under a tap: a pin stands above its point, 44 points of photo and a small tip, so
+    /// the tap is matched against that box, with a little slack, topmost (drawn last) first.
+    private func hit(_ point: CGPoint, in groups: [Cluster], proxy: MapProxy) -> Cluster? {
+        groups.last { cluster in
+            guard let anchor = proxy.convert(cluster.center, to: .local) else { return false }
+            return abs(point.x - anchor.x) <= 28 && point.y <= anchor.y + 6 && point.y >= anchor.y - 58
+        }
     }
 
     /// A camera over the pins. `.automatic` is worked out once, from the first page.
@@ -148,7 +163,7 @@ struct PlacesMap: View {
         return lon <= region.span.longitudeDelta && abs(point.latitude - region.center.latitude) <= region.span.latitudeDelta
     }
 
-    private struct Cluster: Identifiable { let id: String; let center: CLLocationCoordinate2D; let pins: [MapPin] }
+    fileprivate struct Cluster: Identifiable { let id: String; let center: CLLocationCoordinate2D; let pins: [MapPin] }
     private struct Cell: Hashable { let x: Int; let y: Int }
 
     /// Places close together on screen as one pin with their number on it, as Android and the web
