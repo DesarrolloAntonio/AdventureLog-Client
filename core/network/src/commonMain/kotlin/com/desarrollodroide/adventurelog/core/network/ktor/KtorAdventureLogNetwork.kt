@@ -31,6 +31,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -144,6 +145,16 @@ class KtorAdventureLogNetwork(
     /** Which API the signed-in server speaks, for the calls whose bodies differ between them. */
     private suspend fun serverApi(): ServerApi =
         profileOf(Url(baseUrl ?: error("No server to ask")).origin()).api
+
+    override suspend fun placeListCarriesCountries(): Boolean =
+        try {
+            serverApi() == ServerApi.Legacy
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.w { "Could not tell the server's API apart: ${e.message}" }
+            false
+        }
 
     init {
         // One place sees every answer, so no screen has to recognise an ended session on its own.

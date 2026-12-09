@@ -34,6 +34,12 @@ interface LocationsRepository {
     
     suspend fun getAllLocations(): Either<ApiResponse, List<Location>>
 
+    /**
+     * Whether the server's place list says which country each place is in. 0.14 dropped it, so a
+     * list grouped by country would put every place under "No country".
+     */
+    suspend fun placeListCarriesCountries(): Boolean
+
     suspend fun getLocation(
         objectId: String
     ): Either<ApiResponse, Location>

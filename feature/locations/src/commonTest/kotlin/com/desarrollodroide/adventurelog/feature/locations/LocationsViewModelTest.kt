@@ -14,6 +14,7 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteLocationUseCa
 import com.desarrollodroide.adventurelog.core.domain.usecase.DuplicateLocationUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetAllCollectionsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetAllLocationsUseCase
+import com.desarrollodroide.adventurelog.core.domain.usecase.CanGroupPlacesByCountryUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetCategoriesUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetLocationsPagingUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetShareImageUseCase
@@ -190,7 +191,8 @@ class LocationsViewModelTest {
             platformFiles = files,
             getUserStatsUseCase = GetUserStatsUseCase(FakeUserRepository(stats = stats)),
             userRepository = FakeUserRepository(stats = stats),
-            getAllLocationsUseCase = GetAllLocationsUseCase(locations)
+            getAllLocationsUseCase = GetAllLocationsUseCase(locations),
+            canGroupPlacesByCountryUseCase = CanGroupPlacesByCountryUseCase(locations)
         )
     }
 
@@ -611,5 +613,31 @@ class LocationsViewModelTest {
         assertEquals(2, allCalls)
         job.cancel()
     }
-}
 
+    // --- Country on 0.14 ------------------------------------------------------------------
+
+    private class Countries(private val carried: Boolean) : LocationsRepositoryStub() {
+        override suspend fun placeListCarriesCountries() = carried
+    }
+
+    @Test
+    fun countryIsNotOfferedWhenTheServersListSaysNoCountry() = runTest(dispatcher) {
+        // 0.14's list dropped the country: grouped by it, every place sat under "No country".
+        val vm = viewModel(Countries(carried = false))
+        val job = launch { vm.countrySortAvailable.collect { } }
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(false, vm.countrySortAvailable.value)
+        job.cancel()
+    }
+
+    @Test
+    fun countryIsOfferedWhenTheListCarriesCountries() = runTest(dispatcher) {
+        val vm = viewModel(Countries(carried = true))
+        val job = launch { vm.countrySortAvailable.collect { } }
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(true, vm.countrySortAvailable.value)
+        job.cancel()
+    }
+}

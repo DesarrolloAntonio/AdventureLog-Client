@@ -131,6 +131,8 @@ class AdventuresRepositoryImpl(
         }
     }
 
+    override suspend fun placeListCarriesCountries(): Boolean = networkDataSource.placeListCarriesCountries()
+
     override suspend fun getLocation(objectId: String): Either<ApiResponse, Location> {
         val cached = selectedLocation
         logger.d { "🔍 [Repository] getLocation called for: $objectId" }

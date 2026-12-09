@@ -68,6 +68,9 @@ redesign's own `minmax(0,1fr) 348px`, and it is what the empty third of a tablet
   (1000) and keeps the tagged places; the tags offered come from the whole library, read the
   first time the sheet opens. A search keeps every filter the same way, since the search
   endpoint ignores them.
+- **"Sort by country" only where the list carries countries.** 0.14's place list says nothing
+  about countries, so on a 0.14 server the order is not offered (grouped, every place sat under
+  "No country").
 
 ## A place with no photo
 

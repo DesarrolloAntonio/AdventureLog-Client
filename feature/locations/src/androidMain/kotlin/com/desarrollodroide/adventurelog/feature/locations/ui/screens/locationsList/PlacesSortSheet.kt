@@ -64,6 +64,8 @@ internal fun PlacesSortSheet(
     sortDirection: SortDirection,
     onChange: (LocationSortField, SortDirection) -> Unit,
     onDismiss: () -> Unit,
+    /** The orders to offer: Country is left out where the server's list carries no countries. */
+    fields: List<LocationSortField> = LocationSortField.entries,
 ) {
     ModalBottomSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -85,7 +87,6 @@ internal fun PlacesSortSheet(
             }
 
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(SegmentedListDefaults.Gap)) {
-                val fields = LocationSortField.entries
                 fields.forEachIndexed { index, field ->
                     SortRow(
                         field = field,

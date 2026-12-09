@@ -105,6 +105,7 @@ fun LocationListScreen(
     val showFilters by viewModel.showFilters.collectAsStateWithLifecycle()
     val categoriesState by viewModel.categoriesState.collectAsStateWithLifecycle()
     val tagsState by viewModel.tags.collectAsStateWithLifecycle()
+    val countrySortAvailable by viewModel.countrySortAvailable.collectAsStateWithLifecycle()
     val collections by viewModel.collections.collectAsStateWithLifecycle()
     val collectionsLoading by viewModel.collectionsLoading.collectAsStateWithLifecycle()
     val pagingItems = viewModel.adventuresPagingData.collectAsLazyPagingItems()
@@ -186,6 +187,7 @@ fun LocationListScreen(
                     viewModel.onFiltersChanged(filters.copy(sortField = field, sortDirection = direction))
                 },
                 onDismiss = { showSort = false },
+                fields = if (countrySortAvailable) LocationSortField.entries else LocationSortField.entries - LocationSortField.COUNTRY,
             )
         }
 
