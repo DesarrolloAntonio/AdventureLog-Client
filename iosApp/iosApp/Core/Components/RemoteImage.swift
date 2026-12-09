@@ -15,9 +15,6 @@ struct RemoteImage<Placeholder: View>: View {
     @State private var image: UIImage?
     @Environment(\.displayScale) private var displayScale
 
-    private var cache: NSCache<NSString, UIImage> { thumbnail == nil ? ImageCache.shared : ImageCache.thumbnails }
-    private var key: String? { url.map { url in thumbnail.map { "\(url)#\(Int($0 * displayScale))" } ?? url } }
-
     var body: some View {
         // The size comes from the frame the caller gives (Color.clear takes any), never from the
         // photo: a filled image in a ZStack reports its own overflowing width and widened Home.
@@ -30,18 +27,37 @@ struct RemoteImage<Placeholder: View>: View {
             }
             .clipped()
             .task(id: url) {
-                guard let url, !url.isEmpty, let key else { image = nil; return }
-                if let cached = cache.object(forKey: key as NSString) { image = cached; return }
-                guard let data = try? await IosImages.shared.data(url: url) else { return }
+                guard let url, !url.isEmpty else { image = nil; return }
                 let pixels = thumbnail.map { Int($0 * displayScale) }
-                let loaded = await Task.detached(priority: .userInitiated) {
-                    pixels.map { downsample(data, pixels: $0) } ?? UIImage(data: data)
-                }.value
-                if let loaded {
-                    cache.setObject(loaded, forKey: key as NSString)
-                    image = loaded
-                }
+                if let cached = PhotoLoader.cached(url, pixels: pixels) { image = cached; return }
+                if let loaded = await PhotoLoader.load(url, pixels: pixels) { image = loaded }
             }
+    }
+}
+
+/// Server photos, loaded through the app's authenticated client and cached in memory: full size,
+/// or, given [pixels], as a thumbnail whose shorter side is that many pixels.
+enum PhotoLoader {
+    static func cached(_ url: String, pixels: Int?) -> UIImage? {
+        cache(pixels).object(forKey: key(url, pixels) as NSString)
+    }
+
+    static func load(_ url: String, pixels: Int?) async -> UIImage? {
+        if let cached = cached(url, pixels: pixels) { return cached }
+        guard let data = try? await IosImages.shared.data(url: url) else { return nil }
+        let loaded = await Task.detached(priority: .userInitiated) {
+            pixels.map { downsample(data, pixels: $0) } ?? UIImage(data: data)
+        }.value
+        if let loaded { cache(pixels).setObject(loaded, forKey: key(url, pixels) as NSString) }
+        return loaded
+    }
+
+    private static func cache(_ pixels: Int?) -> NSCache<NSString, UIImage> {
+        pixels == nil ? ImageCache.shared : ImageCache.thumbnails
+    }
+
+    private static func key(_ url: String, _ pixels: Int?) -> String {
+        pixels.map { "\(url)#\($0)" } ?? url
     }
 }
 

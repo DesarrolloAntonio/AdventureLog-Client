@@ -40,9 +40,9 @@ struct MapDot: Identifiable {
 }
 
 /// The places on a map: one photo pin per place that has coordinates, and, when asked for, a dot
-/// for each visited region and city under them. Only what is on screen, or a screen's width
-/// beyond it, is drawn: zoomed in on a city, every place elsewhere in the world was a pin of its
-/// own, and a thousand SwiftUI annotations ground panning to a halt.
+/// for each visited region and city under them. It is UIKit's `MKMapView`, not SwiftUI's `Map`:
+/// MapKit groups colliding pins itself (`clusteringIdentifier`) and reuses the views of pins off
+/// screen, so a thousand places pan smoothly, and a pinch that starts on a pin zooms the map.
 struct PlacesMap: View {
     let pins: [MapPin]
     let satellite: Bool
@@ -51,79 +51,21 @@ struct PlacesMap: View {
     var cities: [MapDot] = []
     let onSelect: (Location) -> Void
 
-    /// What the map shows now, for grouping the pins; nil until it first settles.
-    @State private var region: MKCoordinateRegion?
     /// A group too close together to come apart, listed for choosing one of its places.
-    @State private var listed: Cluster?
-
-    /// Until the map first settles, the pins are grouped as if it showed the whole world.
-    private var shown: MKCoordinateRegion {
-        region ?? MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 0, longitude: 0),
-                                     span: MKCoordinateSpan(latitudeDelta: 180, longitudeDelta: 360))
-    }
+    @State private var listed: [MapPin]?
 
     var body: some View {
-        let shown = shown
-        let groups = clusters(in: shown)
-        MapReader { proxy in
-            Map(position: $camera) {
-                ForEach(cities.filter { Self.isNear($0.coordinate, shown) }) { city in
-                    Annotation(city.name, coordinate: city.coordinate) {
-                        LayerDot(tone: .amber, size: 10).allowsHitTesting(false)
-                    }
-                }
-                ForEach(regions.filter { Self.isNear($0.coordinate, shown) }) { region in
-                    Annotation(region.name, coordinate: region.coordinate) {
-                        LayerDot(tone: .teal, size: 16).allowsHitTesting(false)
-                    }
-                }
-                ForEach(groups) { cluster in
-                    let first = cluster.pins[0].place
-                    Annotation(first.name, coordinate: cluster.center, anchor: .bottom) {
-                        // Pins take no touches: a pinch or pan that began on a pin was the pin's,
-                        // and the map wouldn't zoom. Taps reach the pin through the map's own tap.
-                        PhotoPin(place: first, count: cluster.pins.count)
-                            .allowsHitTesting(false)
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(cluster.pins.count == 1 ? first.name : "\(cluster.pins.count) places")
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityAction { activate(cluster) }
-                    }
-                    .annotationTitles(.hidden)
+        NativeMap(pins: pins, regions: regions, cities: cities, satellite: satellite, camera: camera,
+                  onSelect: onSelect, onList: { listed = $0 })
+            // Too close together to come apart (a hotel and its spa, an address saved twice):
+            // zooming framed the same street again and again, so the pin seemed stuck. It lists them.
+            .confirmationDialog("\(listed?.count ?? 0) places here", isPresented: Binding(
+                get: { listed != nil }, set: { if !$0 { listed = nil } }
+            ), titleVisibility: .visible, presenting: listed) { pins in
+                ForEach(pins) { pin in
+                    Button(pin.place.name) { onSelect(pin.place) }
                 }
             }
-            .onTapGesture { point in
-                if let cluster = hit(point, in: groups, proxy: proxy) { activate(cluster) }
-            }
-        }
-        .onMapCameraChange(frequency: .onEnd) { region = $0.region }
-        .mapStyle(satellite ? .hybrid(pointsOfInterest: .excludingAll) : .standard(pointsOfInterest: .excludingAll))
-        .mapControls { MapCompass() }
-        // Too close together to come apart (a hotel and its spa, an address saved twice):
-        // zooming framed the same street again and again, so the pin seemed stuck. It lists them.
-        .confirmationDialog("\(listed?.pins.count ?? 0) places here", isPresented: Binding(
-            get: { listed != nil }, set: { if !$0 { listed = nil } }
-        ), titleVisibility: .visible, presenting: listed) { cluster in
-            ForEach(cluster.pins) { pin in
-                Button(pin.place.name) { onSelect(pin.place) }
-            }
-        }
-    }
-
-    /// A pin's place opens; a group zooms in until it comes apart, or lists its places.
-    private func activate(_ cluster: Cluster) {
-        if cluster.pins.count == 1 { onSelect(cluster.pins[0].place) }
-        else if comesApart(cluster) { zoom(into: cluster) }
-        else { listed = cluster }
-    }
-
-    /// The pin under a tap: a pin stands above its point, 44 points of photo and a small tip, so
-    /// the tap is matched against that box, with a little slack, topmost (drawn last) first.
-    private func hit(_ point: CGPoint, in groups: [Cluster], proxy: MapProxy) -> Cluster? {
-        groups.last { cluster in
-            guard let anchor = proxy.convert(cluster.center, to: .local) else { return false }
-            return abs(point.x - anchor.x) <= 28 && point.y <= anchor.y + 6 && point.y >= anchor.y - 58
-        }
     }
 
     /// A camera over the pins. `.automatic` is worked out once, from the first page.
@@ -142,117 +84,358 @@ struct PlacesMap: View {
         return bounds(all.filter { near(busiest, $0) }).map { .rect(viewport.frame(padded($0))) } ?? .automatic
     }
 
-    private static func bounds(_ coordinates: [CLLocationCoordinate2D]) -> MKMapRect? {
+    static func bounds(_ coordinates: [CLLocationCoordinate2D]) -> MKMapRect? {
         let rects = coordinates.map { MKMapRect(origin: MKMapPoint($0), size: MKMapSize(width: 0, height: 0)) }
         guard let first = rects.first else { return nil }
         return rects.dropFirst().reduce(first) { $0.union($1) }
     }
 
     /// A margin of a fifth each side, and never closer than a few streets for a single place.
-    private static func padded(_ rect: MKMapRect) -> MKMapRect {
+    static func padded(_ rect: MKMapRect) -> MKMapRect {
         let pad = max(max(rect.width, rect.height) * 0.2, 4000)
         return rect.insetBy(dx: -pad, dy: -pad)
     }
-
-    /// Whether a point is on screen or within half a screen of it, so a short pan finds its pins
-    /// already there; across the date line too.
-    private static func isNear(_ point: CLLocationCoordinate2D, _ region: MKCoordinateRegion) -> Bool {
-        guard region.span.longitudeDelta < 180 else { return true }
-        var lon = abs(point.longitude - region.center.longitude).truncatingRemainder(dividingBy: 360)
-        if lon > 180 { lon = 360 - lon }
-        return lon <= region.span.longitudeDelta && abs(point.latitude - region.center.latitude) <= region.span.latitudeDelta
-    }
-
-    fileprivate struct Cluster: Identifiable { let id: String; let center: CLLocationCoordinate2D; let pins: [MapPin] }
-    private struct Cell: Hashable { let x: Int; let y: Int }
-
-    /// Places close together on screen as one pin with their number on it, as Android and the web
-    /// cluster: two hundred photos over one country were a blob. The screen is cut into a grid
-    /// about a pin and a half wide; zooming in splits the groups.
-    private func clusters(in region: MKCoordinateRegion) -> [Cluster] {
-        guard region.span.longitudeDelta > 0, region.span.latitudeDelta > 0 else { return [] }
-        let cellLon = region.span.longitudeDelta / 6, cellLat = region.span.latitudeDelta / 11
-        var cells: [Cell: [MapPin]] = [:]
-        var order: [Cell] = []
-        for pin in pins where Self.isNear(pin.coordinate, region) {
-            let cell = Cell(x: Int(floor(pin.coordinate.longitude / cellLon)), y: Int(floor(pin.coordinate.latitude / cellLat)))
-            if cells[cell] == nil { order.append(cell) }
-            cells[cell, default: []].append(pin)
-        }
-        return order.map { cell in
-            let items = cells[cell]!
-            let lat = items.reduce(0) { $0 + $1.coordinate.latitude } / Double(items.count)
-            let lon = items.reduce(0) { $0 + $1.coordinate.longitude } / Double(items.count)
-            // Keyed by its first place, so a pin keeps its identity while the map moves.
-            return Cluster(id: items.count == 1 ? items[0].id : "c-" + items[0].id,
-                           center: CLLocationCoordinate2D(latitude: lat, longitude: lon), pins: items)
-        }
-    }
-
-    /// Whether framing a group's places (what a tap on it does) would split it: the map has to
-    /// zoom in, and the places have to end up more than a grid cell apart. Framing never comes
-    /// closer than a few streets, so places a few doors apart stay one pin however often it's tapped.
-    private func comesApart(_ cluster: Cluster) -> Bool {
-        guard let region, let rect = Self.bounds(cluster.pins.map(\.coordinate)) else { return true }
-        let target = Self.padded(rect)
-        // MapKit fits the rect inside a portrait map, so the view is at least as tall as the phone.
-        let width = max(target.width, target.height * 0.46), height = width / 0.46
-        let now = region.span.longitudeDelta / 360 * MKMapRect.world.width
-        return width < now * 0.9 && (rect.width > width / 6 || rect.height > height / 11)
-    }
-
-    /// Frames a group's places, close enough that they come apart.
-    private func zoom(into cluster: Cluster) {
-        guard let rect = Self.bounds(cluster.pins.map(\.coordinate)) else { return }
-        withAnimation { camera = .rect(Self.padded(rect)) }
-    }
 }
 
-/// A visited region or city: a coloured dot in a white ring, quieter than a place's photo.
-private struct LayerDot: View {
-    let tone: Theme.Tone
-    let size: CGFloat
+private struct NativeMap: UIViewRepresentable {
+    let pins: [MapPin]
+    let regions: [MapDot]
+    let cities: [MapDot]
+    let satellite: Bool
+    let camera: MapCameraPosition
+    let onSelect: (Location) -> Void
+    let onList: ([MapPin]) -> Void
 
-    var body: some View {
-        Circle().fill(tone.ink)
-            .frame(width: size, height: size)
-            .overlay(Circle().stroke(.white, lineWidth: 2))
-            .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> MKMapView {
+        let map = MKMapView()
+        map.delegate = context.coordinator
+        map.register(PinView.self, forAnnotationViewWithReuseIdentifier: PinView.reuse)
+        map.register(PinView.self, forAnnotationViewWithReuseIdentifier: MKMapViewDefaultClusterAnnotationViewReuseIdentifier)
+        map.register(DotView.self, forAnnotationViewWithReuseIdentifier: DotView.reuse)
+        // The compass under the floating row of buttons, not behind it.
+        map.showsCompass = false
+        let compass = MKCompassButton(mapView: map)
+        compass.compassVisibility = .adaptive
+        compass.translatesAutoresizingMaskIntoConstraints = false
+        map.addSubview(compass)
+        NSLayoutConstraint.activate([
+            compass.topAnchor.constraint(equalTo: map.safeAreaLayoutGuide.topAnchor, constant: 56),
+            compass.trailingAnchor.constraint(equalTo: map.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+        ])
+        return map
     }
-}
 
-/// A round photo with a white ring and a small point under it.
-struct PhotoPin: View {
-    let place: Location
-    /// How many places the pin stands for, when it is a group of them.
-    var count: Int = 1
-
-    var body: some View {
-        VStack(spacing: -3) {
-            RemoteImage(url: primaryPhoto(place), thumbnail: 44) {
-                Circle().fill(Theme.accent).overlay(Text(place.category?.icon ?? "📍").font(.callout))
+    func updateUIView(_ map: MKMapView, context: Context) {
+        let coordinator = context.coordinator
+        coordinator.parent = self
+        if coordinator.satellite != satellite {
+            coordinator.satellite = satellite
+            if satellite {
+                let config = MKHybridMapConfiguration(elevationStyle: .flat)
+                config.pointOfInterestFilter = .excludingAll
+                map.preferredConfiguration = config
+            } else {
+                let config = MKStandardMapConfiguration(elevationStyle: .flat)
+                config.pointOfInterestFilter = .excludingAll
+                map.preferredConfiguration = config
             }
-            .frame(width: 44, height: 44)
-            .clipShape(.circle)
-            .overlay(Circle().stroke(.white, lineWidth: 3))
-            .overlay(alignment: .topTrailing) {
-                if count > 1 {
-                    Text("\(count)")
-                        .font(.caption2.weight(.bold)).monospacedDigit()
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 5)
-                        .frame(minWidth: 20, minHeight: 20)
-                        .background(Capsule().fill(Theme.accent))
-                        .overlay(Capsule().stroke(.white, lineWidth: 2))
-                        .offset(x: 8, y: -6)
+        }
+        coordinator.sync(pins, on: map)
+        coordinator.sync(dots: regions.map { DotAnnotation($0, key: "r\($0.id)", size: 16, tone: .teal) }
+                         + cities.map { DotAnnotation($0, key: "c\($0.id)", size: 10, tone: .amber) }, on: map)
+        // A camera the screen asked for, once: the user's panning since isn't undone on a redraw.
+        if coordinator.camera != camera {
+            coordinator.camera = camera
+            if let rect = camera.rect { map.setVisibleMapRect(rect, animated: true) }
+        }
+    }
+
+    final class Coordinator: NSObject, MKMapViewDelegate {
+        var parent: NativeMap?
+        var satellite: Bool?
+        var camera: MapCameraPosition?
+        private var pins: [String: PinAnnotation] = [:]
+        private var dots: [String: DotAnnotation] = [:]
+
+        /// Adds and removes only the pins that changed, so a refresh doesn't redraw the map.
+        func sync(_ list: [MapPin], on map: MKMapView) {
+            var next: [String: PinAnnotation] = [:]
+            var added: [PinAnnotation] = []
+            for (order, pin) in list.enumerated() where next[pin.id] == nil {
+                let made = PinAnnotation(pin, order: order)
+                if let old = pins[pin.id], old.look == made.look {
+                    old.update(pin, order: order)
+                    next[pin.id] = old
+                } else {
+                    next[pin.id] = made
+                    added.append(made)
                 }
             }
-            Image(systemName: "triangle.fill")
-                .font(.system(size: 9))
-                .foregroundStyle(.white)
-                .rotationEffect(.degrees(180))
+            map.removeAnnotations(pins.filter { next[$0.key] !== $0.value }.map(\.value))
+            map.addAnnotations(added)
+            pins = next
         }
-        .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
+
+        func sync(dots list: [DotAnnotation], on map: MKMapView) {
+            var next: [String: DotAnnotation] = [:]
+            var added: [DotAnnotation] = []
+            for dot in list where next[dot.key] == nil {
+                if let old = dots[dot.key], old.look == dot.look {
+                    next[dot.key] = old
+                } else {
+                    next[dot.key] = dot
+                    added.append(dot)
+                }
+            }
+            map.removeAnnotations(dots.filter { next[$0.key] !== $0.value }.map(\.value))
+            map.addAnnotations(added)
+            dots = next
+        }
+
+        func mapView(_ map: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+            // Grouping is settled from the view handed back here: a pin must already carry its
+            // clustering identifier and a priority below `.required` (the default, which MapKit
+            // never groups), or every pin stays on the map.
+            switch annotation {
+            case is PinAnnotation:
+                let view = map.dequeueReusableAnnotationView(withIdentifier: PinView.reuse, for: annotation)
+                view.clusteringIdentifier = PinView.cluster
+                view.displayPriority = .defaultHigh
+                return view
+            case is MKClusterAnnotation:
+                let view = map.dequeueReusableAnnotationView(withIdentifier: MKMapViewDefaultClusterAnnotationViewReuseIdentifier, for: annotation)
+                view.clusteringIdentifier = nil
+                view.displayPriority = .defaultHigh
+                return view
+            case is DotAnnotation:
+                return map.dequeueReusableAnnotationView(withIdentifier: DotView.reuse, for: annotation)
+            default:
+                return nil
+            }
+        }
+
+        /// A pin opens its place; a group zooms in until it comes apart, or lists its places when
+        /// they are too close together for that.
+        func mapView(_ map: MKMapView, didSelect annotation: MKAnnotation) {
+            map.deselectAnnotation(annotation, animated: false)
+            if let pin = annotation as? PinAnnotation {
+                parent?.onSelect(pin.pin.place)
+            } else if let cluster = annotation as? MKClusterAnnotation {
+                let members = cluster.memberAnnotations.compactMap { $0 as? PinAnnotation }.sorted { $0.order < $1.order }
+                guard let rect = PlacesMap.bounds(members.map(\.coordinate)) else { return }
+                let target = PlacesMap.padded(rect)
+                if map.mapRectThatFits(target).width < map.visibleMapRect.width * 0.9 {
+                    map.setVisibleMapRect(target, animated: true)
+                } else {
+                    parent?.onList(members.map(\.pin))
+                }
+            }
+        }
+    }
+}
+
+/// What a pin draws, to tell a moved or re-photographed place from one that only refreshed.
+private struct PinLook: Equatable {
+    let latitude: Double
+    let longitude: Double
+    let name: String
+    let photo: String?
+    let icon: String
+}
+
+private final class PinAnnotation: NSObject, MKAnnotation {
+    private(set) var pin: MapPin
+    private(set) var order: Int
+    let look: PinLook
+
+    init(_ pin: MapPin, order: Int) {
+        self.pin = pin
+        self.order = order
+        look = PinLook(latitude: pin.coordinate.latitude, longitude: pin.coordinate.longitude, name: pin.place.name,
+                       photo: primaryPhoto(pin.place), icon: pin.place.category?.icon ?? "📍")
+    }
+
+    /// The place's latest details (for its card), where nothing it draws has changed.
+    func update(_ pin: MapPin, order: Int) {
+        self.pin = pin
+        self.order = order
+    }
+
+    var coordinate: CLLocationCoordinate2D { pin.coordinate }
+    var title: String? { look.name }
+}
+
+private final class DotAnnotation: NSObject, MKAnnotation {
+    let key: String
+    let coordinate: CLLocationCoordinate2D
+    let title: String?
+    let size: CGFloat
+    let tone: Theme.Tone
+    var look: [Double] { [coordinate.latitude, coordinate.longitude, size] }
+
+    init(_ dot: MapDot, key: String, size: CGFloat, tone: Theme.Tone) {
+        self.key = key
+        coordinate = dot.coordinate
+        title = dot.name
+        self.size = size
+        self.tone = tone
+    }
+}
+
+/// A round photo with a white ring and a small point under it, standing on its place; a group of
+/// places shows its first place's photo with their number on it.
+private final class PinView: MKAnnotationView {
+    static let reuse = "pin"
+    static let cluster = "place"
+    private static let size: CGFloat = 44
+
+    private let disc = UIView()
+    private let icon = UILabel()
+    private let photo = UIImageView()
+    private let badge = UILabel()
+    private let tip = CAShapeLayer()
+    private var url: String?
+    private var loading: Task<Void, Never>?
+
+    override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        let size = Self.size
+        frame = CGRect(x: 0, y: 0, width: size, height: size + 7)
+        // The point, not the middle, stands on the place.
+        centerOffset = CGPoint(x: 0, y: -frame.height / 2)
+        collisionMode = .circle
+        clusteringIdentifier = Self.cluster
+        displayPriority = .defaultHigh
+
+        let path = UIBezierPath()
+        path.move(to: CGPoint(x: size / 2 - 6, y: size - 4))
+        path.addLine(to: CGPoint(x: size / 2 + 6, y: size - 4))
+        path.addLine(to: CGPoint(x: size / 2, y: size + 7))
+        path.close()
+        tip.path = path.cgPath
+        tip.fillColor = UIColor.white.cgColor
+        layer.addSublayer(tip)
+
+        disc.frame = CGRect(x: 0, y: 0, width: size, height: size)
+        disc.layer.cornerRadius = size / 2
+        disc.layer.borderColor = UIColor.white.cgColor
+        disc.layer.borderWidth = 3
+        disc.clipsToBounds = true
+        disc.backgroundColor = UIColor(Theme.accent)
+        addSubview(disc)
+
+        icon.frame = disc.bounds
+        icon.textAlignment = .center
+        icon.font = .preferredFont(forTextStyle: .callout)
+        disc.addSubview(icon)
+
+        photo.frame = disc.bounds
+        photo.contentMode = .scaleAspectFill
+        // A layer's border is drawn over its sublayers, so the white ring stays over the photo.
+        disc.addSubview(photo)
+
+        badge.font = UIFontMetrics(forTextStyle: .caption2).scaledFont(for: .monospacedDigitSystemFont(ofSize: 11, weight: .bold))
+        badge.textColor = .white
+        badge.textAlignment = .center
+        badge.backgroundColor = UIColor(Theme.accent)
+        badge.layer.borderColor = UIColor.white.cgColor
+        badge.layer.borderWidth = 2
+        badge.layer.cornerRadius = 10
+        badge.clipsToBounds = true
+        addSubview(badge)
+
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.25
+        layer.shadowRadius = 4
+        layer.shadowOffset = CGSize(width: 0, height: 2)
+        layer.shadowPath = UIBezierPath(ovalIn: disc.frame).cgPath
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        loading?.cancel()
+        loading = nil
+        url = nil
+        photo.image = nil
+    }
+
+    override func prepareForDisplay() {
+        super.prepareForDisplay()
+        let place: PinAnnotation?
+        let count: Int
+        if let cluster = annotation as? MKClusterAnnotation {
+            let members = cluster.memberAnnotations.compactMap { $0 as? PinAnnotation }
+            place = members.min { $0.order < $1.order }
+            count = members.count
+            accessibilityLabel = "\(count) places"
+            accessibilityHint = "Zooms in"
+        } else {
+            place = annotation as? PinAnnotation
+            count = 1
+            accessibilityLabel = place?.look.name
+            accessibilityHint = nil
+        }
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+
+        icon.text = place?.look.icon
+        badge.isHidden = count < 2
+        if count > 1 {
+            badge.text = "\(count)"
+            let width = max(20, badge.intrinsicContentSize.width + 10)
+            badge.frame = CGRect(x: Self.size + 8 - width, y: -6, width: width, height: 20)
+        }
+        show(place?.look.photo)
+    }
+
+    private func show(_ url: String?) {
+        guard url != self.url else { return }
+        loading?.cancel()
+        self.url = url
+        photo.image = nil
+        guard let url, !url.isEmpty else { return }
+        let pixels = Int(Self.size * traitCollection.displayScale)
+        if let cached = PhotoLoader.cached(url, pixels: pixels) { photo.image = cached; return }
+        loading = Task { @MainActor [weak self] in
+            let image = await PhotoLoader.load(url, pixels: pixels)
+            guard let self, !Task.isCancelled, self.url == url else { return }
+            self.photo.image = image
+        }
+    }
+}
+
+/// A visited region or city: a coloured dot in a white ring, quieter than a place's photo, under
+/// the pins and never grouped with them.
+private final class DotView: MKAnnotationView {
+    static let reuse = "dot"
+
+    override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        isEnabled = false
+        displayPriority = .required
+        zPriority = .min
+        layer.borderColor = UIColor.white.cgColor
+        layer.borderWidth = 2
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.2
+        layer.shadowRadius = 2
+        layer.shadowOffset = CGSize(width: 0, height: 1)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func prepareForDisplay() {
+        super.prepareForDisplay()
+        guard let dot = annotation as? DotAnnotation else { return }
+        frame = CGRect(x: 0, y: 0, width: dot.size, height: dot.size)
+        layer.cornerRadius = dot.size / 2
+        layer.shadowPath = UIBezierPath(ovalIn: bounds).cgPath
+        backgroundColor = UIColor(dot.tone.ink)
+        accessibilityLabel = dot.title
     }
 }
 
