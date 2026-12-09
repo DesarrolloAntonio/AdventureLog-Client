@@ -102,10 +102,7 @@ struct PlaceView: View {
 
                 if let about = place.description_, !about.isEmpty {
                     SectionLabel(text: "About").padding(.top, 22).padding(.bottom, 8)
-                    Text(about)
-                        .font(.body)
-                        .foregroundStyle(Theme.ink)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    MarkdownText(markdown: about)
                         .padding(16)
                         .mistCard()
                 }
