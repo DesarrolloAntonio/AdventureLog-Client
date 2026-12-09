@@ -49,6 +49,8 @@ struct PlacesMap: View {
     @Binding var camera: MapCameraPosition
     var regions: [MapDot] = []
     var cities: [MapDot] = []
+    /// Bumped by the screen's locate button: each change centres the map on the user.
+    var locate = 0
     let onSelect: (Location) -> Void
 
     /// A group too close together to come apart, listed for choosing one of its places.
@@ -56,7 +58,7 @@ struct PlacesMap: View {
 
     var body: some View {
         NativeMap(pins: pins, regions: regions, cities: cities, satellite: satellite, camera: camera,
-                  onSelect: onSelect, onList: { listed = $0 })
+                  locate: locate, onSelect: onSelect, onList: { listed = $0 })
             // Too close together to come apart (a hotel and its spa, an address saved twice):
             // zooming framed the same street again and again, so the pin seemed stuck. It lists them.
             .confirmationDialog("\(listed?.count ?? 0) places here", isPresented: Binding(
@@ -103,6 +105,7 @@ private struct NativeMap: UIViewRepresentable {
     let cities: [MapDot]
     let satellite: Bool
     let camera: MapCameraPosition
+    let locate: Int
     let onSelect: (Location) -> Void
     let onList: ([MapPin]) -> Void
 
@@ -111,6 +114,9 @@ private struct NativeMap: UIViewRepresentable {
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView()
         map.delegate = context.coordinator
+        context.coordinator.map = map
+        context.coordinator.locate = locate
+        context.coordinator.showUserIfAllowed()
         map.register(PinView.self, forAnnotationViewWithReuseIdentifier: PinView.reuse)
         map.register(PinView.self, forAnnotationViewWithReuseIdentifier: MKMapViewDefaultClusterAnnotationViewReuseIdentifier)
         map.register(DotView.self, forAnnotationViewWithReuseIdentifier: DotView.reuse)
@@ -121,7 +127,7 @@ private struct NativeMap: UIViewRepresentable {
         compass.translatesAutoresizingMaskIntoConstraints = false
         map.addSubview(compass)
         NSLayoutConstraint.activate([
-            compass.topAnchor.constraint(equalTo: map.safeAreaLayoutGuide.topAnchor, constant: 56),
+            compass.topAnchor.constraint(equalTo: map.safeAreaLayoutGuide.topAnchor, constant: 108),
             compass.trailingAnchor.constraint(equalTo: map.safeAreaLayoutGuide.trailingAnchor, constant: -16),
         ])
         return map
@@ -150,12 +156,58 @@ private struct NativeMap: UIViewRepresentable {
             coordinator.camera = camera
             if let rect = camera.rect { map.setVisibleMapRect(rect, animated: true) }
         }
+        if coordinator.locate != locate {
+            coordinator.locate = locate
+            coordinator.centreOnUser()
+        }
     }
 
-    final class Coordinator: NSObject, MKMapViewDelegate {
+    final class Coordinator: NSObject, MKMapViewDelegate, CLLocationManagerDelegate {
         var parent: NativeMap?
+        weak var map: MKMapView?
         var satellite: Bool?
         var camera: MapCameraPosition?
+        var locate = 0
+        private let location = CLLocationManager()
+        /// Whether a locate tap is waiting on the permission prompt, to centre once it's answered.
+        private var centreWhenAllowed = false
+
+        override init() {
+            super.init()
+            location.delegate = self
+        }
+
+        private var allowed: Bool {
+            [.authorizedWhenInUse, .authorizedAlways].contains(location.authorizationStatus)
+        }
+
+        /// The blue dot, once the user has let the app see where they are; never asked for unprompted.
+        func showUserIfAllowed() {
+            map?.showsUserLocation = allowed
+        }
+
+        /// Centres the map on the user: asks first if they haven't been asked, and sends them to
+        /// Settings if they said no, since iOS won't ask again.
+        func centreOnUser() {
+            switch location.authorizationStatus {
+            case .notDetermined:
+                centreWhenAllowed = true
+                location.requestWhenInUseAuthorization()
+            case .denied, .restricted:
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            default:
+                map?.showsUserLocation = true
+                map?.setUserTrackingMode(.follow, animated: true)
+            }
+        }
+
+        func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+            showUserIfAllowed()
+            if centreWhenAllowed, manager.authorizationStatus != .notDetermined {
+                centreWhenAllowed = false
+                if allowed { map?.setUserTrackingMode(.follow, animated: true) }
+            }
+        }
         private var pins: [String: PinAnnotation] = [:]
         private var dots: [String: DotAnnotation] = [:]
 

@@ -14,6 +14,8 @@ struct MapScreen: View {
     @State private var focused: Location?
     @State private var showFilters = false
     @State private var satellite = false
+    /// Bumped by the locate button; the map centres on the user each time it changes.
+    @State private var locate = 0
     @State private var camera: MapCameraPosition = .automatic
     @State private var viewport = MapViewport()
     /// Every place with coordinates, not a page of them, with the shared filters' choice of pins.
@@ -34,7 +36,7 @@ struct MapScreen: View {
 
     var body: some View {
         GeometryReader { geo in
-            PlacesMap(pins: pins, satellite: satellite, camera: $camera, regions: regions, cities: cities) { place in
+            PlacesMap(pins: pins, satellite: satellite, camera: $camera, regions: regions, cities: cities, locate: locate) { place in
                 withAnimation(.snappy) { focused = place }
             }
                 .ignoresSafeArea()
@@ -48,9 +50,10 @@ struct MapScreen: View {
                     }
                 }
                 .overlay(alignment: .top) {
-                    // The bar's row: the filters on the left, the map style on the right.
-                    ZStack {
-                        HStack {
+                    // The bar's row: the filters on the left, the map style on the right, and under
+                    // it the way back to where the user is.
+                    ZStack(alignment: .top) {
+                        HStack(alignment: .top) {
                             Button { showFilters = true } label: {
                                 Image(systemName: narrowed ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
                                     .font(.system(size: 17, weight: .semibold))
@@ -60,17 +63,26 @@ struct MapScreen: View {
                             .tint(narrowed ? Theme.accent : .primary)
                             .accessibilityLabel(narrowed ? "Map filters, on" : "Map filters")
                             Spacer()
-                            Button { satellite.toggle() } label: {
-                                Image(systemName: satellite ? "map" : "globe.europe.africa")
-                                    .font(.system(size: 17, weight: .semibold))
-                                    .frame(width: 44, height: 44)
+                            VStack(spacing: 8) {
+                                Button { satellite.toggle() } label: {
+                                    Image(systemName: satellite ? "map" : "globe.europe.africa")
+                                        .font(.system(size: 17, weight: .semibold))
+                                        .frame(width: 44, height: 44)
+                                }
+                                .glassEffect(.regular.interactive(), in: .circle)
+                                .tint(.primary)
+                                .accessibilityLabel(satellite ? "Standard map" : "Satellite map")
+                                Button { locate += 1 } label: {
+                                    Image(systemName: "location")
+                                        .font(.system(size: 17, weight: .semibold))
+                                        .frame(width: 44, height: 44)
+                                }
+                                .glassEffect(.regular.interactive(), in: .circle)
+                                .tint(.primary)
+                                .accessibilityLabel("My location")
                             }
-                            .glassEffect(.regular.interactive(), in: .circle)
-                            .tint(.primary)
-                            .accessibilityLabel(satellite ? "Standard map" : "Satellite map")
                         }
                     }
-                    .frame(height: 44)
                     .padding(.horizontal, 16)
                 }
                 .onChange(of: geo.size, initial: true) {
