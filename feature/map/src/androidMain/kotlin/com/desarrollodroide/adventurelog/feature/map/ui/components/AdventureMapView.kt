@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.adventurelog.core.model.Location
+import com.desarrollodroide.adventurelog.core.model.TrackLine
 import com.desarrollodroide.adventurelog.core.model.VisitedCity
 import com.desarrollodroide.adventurelog.core.model.VisitedRegion
 import com.desarrollodroide.adventurelog.feature.map.ui.state.markerLabel
@@ -26,6 +27,8 @@ import com.desarrollodroide.adventurelog.feature.ui.map.GeoBounds
 import com.desarrollodroide.adventurelog.feature.ui.map.GeoPoint
 import com.desarrollodroide.adventurelog.feature.ui.map.MapMarker
 import com.desarrollodroide.adventurelog.feature.ui.map.MarkerClusters
+import com.desarrollodroide.adventurelog.feature.ui.map.geoPoints
+import com.desarrollodroide.adventurelog.feature.ui.map.rememberTrackPolylines
 import com.desarrollodroide.adventurelog.feature.ui.map.rememberAppMapCamera
 
 /**
@@ -48,6 +51,8 @@ fun AdventureMapView(
     rounded: Boolean = true,
     /** The area on screen whenever the camera settles, for a list of the places in view. */
     onVisibleBoundsChanged: ((GeoBounds) -> Unit)? = null,
+    /** GPX tracks drawn under the pins, and framed with them: a trip's Map view passes its places'. */
+    tracks: List<TrackLine> = emptyList(),
 ) {
     val camera = rememberAppMapCamera(center = GeoPoint(40.416775, -3.703790), zoom = 5f)
 
@@ -59,9 +64,9 @@ fun AdventureMapView(
         }
     }
 
-    val bounds = remember(placed, visitedRegions, showRegions) {
+    val bounds = remember(placed, visitedRegions, showRegions, tracks) {
         val regionPoints = if (showRegions) visitedRegions.mapNotNull { it.point() } else emptyList()
-        GeoBounds.of(placed.map { it.second } + regionPoints)
+        GeoBounds.of(placed.map { it.second } + regionPoints + tracks.geoPoints())
     }
     LaunchedEffect(bounds) {
         bounds?.let { camera.fit(it, padding = 38.dp) }
@@ -129,6 +134,7 @@ fun AdventureMapView(
             .then(if (rounded) Modifier.clip(RoundedCornerShape(24.dp)) else Modifier),
         markers = regionMarkers + cityMarkers,
         clusters = clusters,
+        polylines = rememberTrackPolylines(tracks),
         contentPadding = contentPadding,
         onVisibleBoundsChanged = onVisibleBoundsChanged,
     )

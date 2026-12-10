@@ -22,49 +22,70 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import com.desarrollodroide.adventurelog.core.model.TrackLine
 import com.desarrollodroide.adventurelog.feature.ui.map.AppMap
+import com.desarrollodroide.adventurelog.feature.ui.map.GeoBounds
 import com.desarrollodroide.adventurelog.feature.ui.map.GeoPoint
 import com.desarrollodroide.adventurelog.feature.ui.map.MapMarker
+import com.desarrollodroide.adventurelog.feature.ui.map.geoPoints
+import com.desarrollodroide.adventurelog.feature.ui.map.rememberTrackPolylines
 import com.desarrollodroide.adventurelog.feature.ui.map.rememberAppMapCamera
 
 /**
  * The place on a small map, with its pin: the Map tab's pin, not Google's red drop - a rounded
  * square on a short point, inked once visited, with the category's emoji.
+ *
+ * A place with a GPX file shows its track too, and the camera frames the track and the pin
+ * together: at the pin's street level a hike starting a few kilometres off was nowhere in view.
  */
 @Composable
 fun MapView(
-    latitude: String,
-    longitude: String,
+    latitude: String?,
+    longitude: String?,
     modifier: Modifier = Modifier,
     emoji: String? = null,
     visited: Boolean = true,
+    tracks: List<TrackLine> = emptyList(),
 ) {
     val point = remember(latitude, longitude) {
-        val lat = latitude.toDoubleOrNull()
-        val lng = longitude.toDoubleOrNull()
-        if (lat != null && lng != null) GeoPoint(lat, lng) else GeoPoint(0.0, 0.0)
+        val lat = latitude?.toDoubleOrNull()
+        val lng = longitude?.toDoubleOrNull()
+        if (lat != null && lng != null) GeoPoint(lat, lng) else null
     }
-    val camera = rememberAppMapCamera(center = point, zoom = 15f)
+    val trackBounds = remember(tracks, point) {
+        tracks.geoPoints().takeIf { it.isNotEmpty() }?.let { GeoBounds.of(it + listOfNotNull(point)) }
+    }
+    val camera = rememberAppMapCamera(
+        center = point ?: trackBounds?.let { GeoPoint((it.south + it.north) / 2, (it.west + it.east) / 2) }
+            ?: GeoPoint(0.0, 0.0),
+        zoom = 15f,
+    )
 
     // The camera is only placed when the map is first created. On a tablet the detail pane stays
     // composed while the list picks another place, so the map kept showing the previous one (seen:
     // Trolltunga's page over a map of Kyoto). Follow the coordinates instead.
-    LaunchedEffect(point) {
-        camera.moveTo(point, zoom = 15f, animate = false)
+    LaunchedEffect(point, trackBounds) {
+        when {
+            trackBounds != null -> camera.fit(trackBounds, padding = 32.dp, animate = false)
+            point != null -> camera.moveTo(point, zoom = 15f, animate = false)
+        }
     }
 
     AppMap(
         camera = camera,
         modifier = modifier.fillMaxSize(),
-        markers = listOf(
-            MapMarker(
-                key = "place",
-                position = point,
-                title = "Adventure Location",
-                iconKey = (emoji ?: "") to visited,
-                content = { PlacePin(emoji = emoji, visited = visited) },
-            )
+        markers = listOfNotNull(
+            point?.let {
+                MapMarker(
+                    key = "place",
+                    position = it,
+                    title = "Adventure Location",
+                    iconKey = (emoji ?: "") to visited,
+                    content = { PlacePin(emoji = emoji, visited = visited) },
+                )
+            }
         ),
+        polylines = rememberTrackPolylines(tracks),
     )
 }
 

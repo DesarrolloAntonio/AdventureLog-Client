@@ -15,12 +15,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.adventurelog.core.model.Location
+import com.desarrollodroide.adventurelog.core.model.tracks
 import com.desarrollodroide.adventurelog.feature.map.ui.components.AdventureMapView
 
 /**
@@ -33,6 +35,9 @@ import com.desarrollodroide.adventurelog.feature.map.ui.components.AdventureMapV
  *
  * Places with no coordinates cannot be drawn, and the screen says how many rather than quietly
  * showing fewer pins than the collection has places - the same footnote the Map tab carries.
+ *
+ * The places' GPX tracks are drawn under the pins, a place without coordinates included: the
+ * server sent them, and nothing drew them (issue #64).
  */
 @Composable
 fun CollectionMapView(
@@ -42,12 +47,13 @@ fun CollectionMapView(
 ) {
     val placed = locations.filter { !it.latitude.isNullOrBlank() && !it.longitude.isNullOrBlank() }
     val missing = locations.size - placed.size
+    val tracks = remember(locations) { locations.flatMap { it.tracks } }
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (placed.isEmpty()) {
+        if (placed.isEmpty() && tracks.isEmpty()) {
             MapCard {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(24.dp),
@@ -83,6 +89,7 @@ fun CollectionMapView(
             showCities = false,
             showRegions = false,
             onAdventureClick = onLocationClick,
+            tracks = tracks,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(420.dp)

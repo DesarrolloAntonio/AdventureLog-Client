@@ -83,6 +83,7 @@ import org.maplibre.compose.layers.SymbolLayer
 import org.maplibre.compose.location.rememberLocationState
 import org.maplibre.compose.map.LocalMapState
 import org.maplibre.compose.map.MapState
+import org.maplibre.compose.map.MapUiOptions
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.MissingImageResolver
 import org.maplibre.compose.map.ResolvedStyleImage
@@ -291,6 +292,7 @@ internal fun MapLibreMap(spec: AppMapSpec, modifier: Modifier) {
         modifier = modifier,
         state = mapState,
         viewportInsets = spec.contentPadding,
+        uiOptions = phoneUiOptions,
         interactions = MapInteractions {
             callbacks {
                 click {
@@ -483,4 +485,17 @@ private fun viewBounds(corners: List<Position>): GeoBounds {
     val north = corners.maxOf { it.latitude }
     return if (east - west >= 360.0) GeoBounds(south, -180.0, north, 180.0)
     else GeoBounds(south, normalizeLongitude(west), north, normalizeLongitude(east))
+}
+
+/**
+ * No keyboard or watch-crown control of the camera. With either on, the map is focusable and asks
+ * for focus on its first gesture, and a focused node scrolls itself into view: on a page that
+ * scrolls, the first tap on a map partly off screen jumped the page to show it whole (212 px on a
+ * trip's Map view, issue #64). The app has no keyboard use for its maps.
+ */
+private val phoneUiOptions = MapUiOptions {
+    bindings {
+        keys { enabled = false }
+        rotary { enabled = false }
+    }
 }

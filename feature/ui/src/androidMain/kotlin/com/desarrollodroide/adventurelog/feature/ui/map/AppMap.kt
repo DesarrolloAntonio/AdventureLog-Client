@@ -105,10 +105,12 @@ fun AppMap(
     )
     val choice = rememberMapEngineChoice()
     val google = choice.googleBackend
+    // A drag that starts on the map moves the map, not the page around it (issue #64).
+    val mapModifier = modifier.keepsDragsFromPage()
     if (choice.renderer == MapRenderer.GOOGLE && google != null) {
-        google.Map(spec, modifier)
+        google.Map(spec, mapModifier)
     } else {
-        MapLibreMap(spec, modifier)
+        MapLibreMap(spec, mapModifier)
     }
 }
 
