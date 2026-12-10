@@ -7,9 +7,9 @@ import ComposeApp
 /// memory, and drawn to fill its frame. While loading, or if it never loads, [placeholder] shows.
 struct RemoteImage<Placeholder: View>: View {
     let url: String?
-    /// When set, the photo is decoded as a thumbnail this many points across (at the screen's
-    /// scale) and kept in a cache of its own: a map's pins or a list's rows draw many small photos,
-    /// and decoding each at full size ran out the cache and the main thread.
+    /// When set, the photo is decoded as a square thumbnail this many points across (at the
+    /// screen's scale) and kept in a cache of its own: a map draws hundreds of small photos, and
+    /// decoding each at full size ran out the cache and the main thread.
     var thumbnail: CGFloat? = nil
     @ViewBuilder var placeholder: Placeholder
     @State private var image: UIImage?
@@ -36,7 +36,9 @@ struct RemoteImage<Placeholder: View>: View {
 }
 
 /// Server photos, loaded through the app's authenticated client and cached in memory: full size,
-/// or, given [pixels], as a thumbnail whose shorter side is that many pixels.
+/// or, given [pixels], as a square thumbnail that many pixels across. The download starts on the
+/// main actor, as it always has; only the decoding runs off it.
+@MainActor
 enum PhotoLoader {
     static func cached(_ url: String, pixels: Int?) -> UIImage? {
         cache(pixels).object(forKey: key(url, pixels) as NSString)
@@ -48,7 +50,10 @@ enum PhotoLoader {
         let loaded = await Task.detached(priority: .userInitiated) {
             pixels.map { downsample(data, pixels: $0) } ?? UIImage(data: data)
         }.value
-        if let loaded { cache(pixels).setObject(loaded, forKey: key(url, pixels) as NSString) }
+        if let loaded {
+            let bytes = loaded.cgImage.map { $0.bytesPerRow * $0.height } ?? 0
+            cache(pixels).setObject(loaded, forKey: key(url, pixels) as NSString, cost: bytes)
+        }
         return loaded
     }
 
@@ -68,16 +73,18 @@ private enum ImageCache {
         return cache
     }()
 
-    /// Small photos only: a couple of thousand pins' worth is a few tens of megabytes.
+    /// Small photos only, capped by their decoded size: a 44 pt pin at 3x is about 70 KB, so this
+    /// holds the photos of the best part of a thousand pins.
     static let thumbnails: NSCache<NSString, UIImage> = {
         let cache = NSCache<NSString, UIImage>()
-        cache.countLimit = 3000
+        cache.totalCostLimit = 64 * 1024 * 1024
         return cache
     }()
 }
 
-/// A photo decoded straight to a small, already drawn bitmap whose shorter side is [pixels] (so it
-/// still fills a square of that size), so the main thread neither holds nor decodes the full photo.
+/// A photo decoded straight to a small, already drawn bitmap, cropped to the [pixels]-wide square
+/// in its middle (what a round pin or a square tile shows of it), so the main thread neither holds
+/// nor decodes the full photo, and the cache holds no pixels that are never drawn.
 private func downsample(_ data: Data, pixels: Int) -> UIImage? {
     guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
     var maxPixels = pixels
@@ -91,5 +98,15 @@ private func downsample(_ data: Data, pixels: Int) -> UIImage? {
         kCGImageSourceShouldCacheImmediately: true,
         kCGImageSourceThumbnailMaxPixelSize: maxPixels,
     ] as CFDictionary
-    return CGImageSourceCreateThumbnailAtIndex(source, 0, options).map { UIImage(cgImage: $0) }
+    guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return nil }
+    let side = min(thumbnail.width, thumbnail.height)
+    let square = CGRect(x: (thumbnail.width - side) / 2, y: (thumbnail.height - side) / 2, width: side, height: side)
+    // Drawn into a bitmap of its own: a cropped image keeps the whole one it was cut from alive.
+    guard side < max(thumbnail.width, thumbnail.height), let cropped = thumbnail.cropping(to: square),
+          let srgb = CGColorSpace(name: CGColorSpace.sRGB),
+          let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: srgb,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+    else { return UIImage(cgImage: thumbnail) }
+    context.draw(cropped, in: CGRect(x: 0, y: 0, width: side, height: side))
+    return UIImage(cgImage: context.makeImage() ?? thumbnail)
 }
