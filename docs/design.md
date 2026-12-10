@@ -182,6 +182,13 @@ Google Play Services, and in the `fdroid` build, MapLibre draws everything. The 
 - **The attribution folds.** It opens with the map and folds to its (i) button after five seconds,
   a drag or a tap, as the OSMF attribution guidelines allow (`MapControls`). The library's own
   folds only on a drag, so on the small maps it stayed open over the logo and the pins.
+- **A drag that starts on a map is the map's,** even inside a page that scrolls. The map is a hosted
+  Android view, which gets its moves after the page, so the page took every vertical drag (#64).
+  `AppMap` asks the view's parents not to intercept on every touch-down (`MapDrags.kt`); a page
+  scrolls from outside its map. Turning the page's scrolling off instead came a frame too late.
+- **GPX tracks are drawn on the place's map and the trip's Map view** (`rememberTrackPolylines`),
+  and the camera frames them. A place carries its track only when it came from the server: the
+  track is `@Transient`, so it never rides in a navigation route.
 
 ## UI is no longer shared
 
