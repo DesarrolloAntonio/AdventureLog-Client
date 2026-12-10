@@ -329,6 +329,9 @@ private struct NativeMap: UIViewRepresentable {
                 view.clusteringIdentifier = pin.focused ? nil : PinView.cluster
                 view.displayPriority = pin.focused ? .required : .defaultHigh
                 view.zPriority = pin.focused ? .max : .defaultUnselected
+                // The open place collides with nothing, so a place it shared a group with stays
+                // visible beside or under it rather than vanishing until the card closes.
+                view.collisionMode = pin.focused ? .none : .circle
                 return view
             case is MKClusterAnnotation:
                 let view = map.dequeueReusableAnnotationView(withIdentifier: MKMapViewDefaultClusterAnnotationViewReuseIdentifier, for: annotation)
@@ -354,7 +357,12 @@ private struct NativeMap: UIViewRepresentable {
                 let members = cluster.memberAnnotations.compactMap { $0 as? PinAnnotation }.sorted { $0.order < $1.order }
                 guard let rect = PlacesMap.bounds(members.map(\.coordinate)) else { return }
                 let target = PlacesMap.padded(rect)
-                if map.mapRectThatFits(target).width < map.visibleMapRect.width * 0.9 {
+                let fitted = map.mapRectThatFits(target)
+                // Places closer than a pin's width even zoomed in stay a group, so they're listed
+                // on the first tap instead of after a zoom that changes nothing.
+                let scale = map.bounds.width / fitted.width
+                let apart = max(rect.width, rect.height) * scale >= PinView.size
+                if apart, fitted.width < map.visibleMapRect.width * 0.9 {
                     map.setVisibleMapRect(target, animated: true)
                 } else {
                     parent?.onList(members.map(\.pin))
@@ -409,7 +417,7 @@ private final class DotAnnotation: NSObject, MKAnnotation {
 private final class PinView: MKAnnotationView {
     static let reuse = "pin"
     static let cluster = "place"
-    private static let size: CGFloat = 44
+    static let size: CGFloat = 44
 
     private let disc = UIView()
     private let icon = UILabel()
