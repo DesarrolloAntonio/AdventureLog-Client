@@ -186,6 +186,9 @@ Google Play Services, and in the `fdroid` build, MapLibre draws everything. The 
   Android view, which gets its moves after the page, so the page took every vertical drag (#64).
   `AppMap` asks the view's parents not to intercept on every touch-down (`MapDrags.kt`); a page
   scrolls from outside its map. Turning the page's scrolling off instead came a frame too late.
+- **MapLibre maps take no keyboard or crown input.** With those bindings on, maplibre-compose makes
+  the map focusable and asks for focus on its first gesture, and a focused node scrolls itself into
+  view: the first tap on a map partly off screen jumped the page (#64).
 - **GPX tracks are drawn on the place's map and the trip's Map view** (`rememberTrackPolylines`),
   and the camera frames them. A place carries its track only when it came from the server: the
   track is `@Transient`, so it never rides in a navigation route.
