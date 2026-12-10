@@ -191,7 +191,9 @@ Google Play Services, and in the `fdroid` build, MapLibre draws everything. The 
   view: the first tap on a map partly off screen jumped the page (#64).
 - **GPX tracks are drawn on the place's map and the trip's Map view** (`rememberTrackPolylines`),
   and the camera frames them. A place carries its track only when it came from the server: the
-  track is `@Transient`, so it never rides in a navigation route.
+  track is `@Transient`, so it never rides in a navigation route, and a 0.14 server's place list
+  sends no attachments. So the place page shows the list's copy at once and then reads the place
+  itself (`AdventureDetailViewModel.loadLocation`).
 
 ## UI is no longer shared
 
