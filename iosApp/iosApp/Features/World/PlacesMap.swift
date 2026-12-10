@@ -240,7 +240,10 @@ private struct NativeMap: UIViewRepresentable {
                 centreWhenAllowed = true
                 location.requestWhenInUseAuthorization()
             case .denied, .restricted:
-                parent?.onLocationOff(location.authorizationStatus)
+                // Called from `updateUIView`, where SwiftUI drops a state change, so the alert
+                // waits for the update to finish.
+                let status = location.authorizationStatus
+                DispatchQueue.main.async { [weak self] in self?.parent?.onLocationOff(status) }
             default:
                 map?.showsUserLocation = true
                 map?.setUserTrackingMode(.follow, animated: true)
