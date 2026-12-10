@@ -20,11 +20,11 @@ struct MarkdownText: View {
                 case .rule:
                     Divider().padding(.vertical, 4)
                 case .paragraph(let p):
-                    Text(attributed(p.spans)).font(heading(Int(p.level)))
+                    Text(Self.attributed(p.spans)).font(heading(Int(p.level)))
                 case .listItem(let item):
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text(item.ordered ? "\(item.index)." : "•").foregroundStyle(Theme.muted)
-                        Text(attributed(item.spans))
+                        Text(Self.attributed(item.spans))
                     }
                     .font(font)
                 }
@@ -47,7 +47,26 @@ struct MarkdownText: View {
         }
     }
 
-    private func attributed(_ spans: [MarkdownSpan]) -> AttributedString {
+    /// Markdown run together on one line, for a row's preview of a note: bold, italic and code
+    /// keep their look, headings, lists and rules are flattened, and links are plain text, since
+    /// the row itself is what a tap opens.
+    static func preview(_ markdown: String) -> AttributedString {
+        let blocks = MarkdownKt.parseMarkdown(source: markdown)
+        var out = AttributedString()
+        for block in blocks {
+            let spans: [MarkdownSpan]
+            switch onEnum(of: block) {
+            case .rule: continue
+            case .paragraph(let p): spans = p.spans
+            case .listItem(let item): spans = item.spans
+            }
+            if !out.characters.isEmpty { out += AttributedString(" ") }
+            out += attributed(spans, links: false)
+        }
+        return out
+    }
+
+    private static func attributed(_ spans: [MarkdownSpan], links: Bool = true) -> AttributedString {
         spans.reduce(into: AttributedString()) { out, span in
             var piece = AttributedString(span.text)
             var intent: InlinePresentationIntent = []
@@ -55,7 +74,7 @@ struct MarkdownText: View {
             if span.italic { intent.insert(.emphasized) }
             if span.code { intent.insert(.code) }
             if !intent.isEmpty { piece.inlinePresentationIntent = intent }
-            if let link = span.link, let url = URL(string: link) {
+            if links, let link = span.link, let url = URL(string: link) {
                 piece.link = url
                 piece.underlineStyle = .single
             }
