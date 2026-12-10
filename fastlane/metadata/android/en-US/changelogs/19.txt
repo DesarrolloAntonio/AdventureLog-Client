@@ -1,0 +1,5 @@
+- Maps inside a page pan and zoom under your fingers instead of scrolling the page
+- GPX tracks are drawn on a place's map and on a trip's map
+- Filter places by tag; a search keeps your filters
+- Trip descriptions and notes are shown as Markdown
+- Sort by country is no longer offered on servers whose place list has no countries
