@@ -6,6 +6,16 @@ func primaryPhoto(_ place: Location) -> String? {
     place.images.first(where: { $0.isPrimary })?.image ?? place.images.first?.image
 }
 
+/// A calendar entry opening its trip. A transport leg or a night's stay has a title of its own,
+/// and that title is not the trip's: the trip opened from one read "coche" until it loaded.
+extension CalendarEvent {
+    var tripName: String { collectionName.flatMap { $0.isEmpty ? nil : $0 } ?? title }
+
+    /// The entry's own days, under the trip's title from the first frame. A subtitle that only
+    /// arrives with the trip grows the large title late, and the back button lands on it.
+    var days: String { DayRange(start: start, end: end)?.shortText ?? "" }
+}
+
 /// Dates as the canvas writes them, in the reader's locale: "5 – 9 September", "28 August – 3 September".
 enum DayRange {
     case range(Date, Date)

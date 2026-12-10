@@ -106,6 +106,7 @@ private struct PinCard: View {
     let place: Location
     let open: () -> Void
     let close: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -128,22 +129,30 @@ private struct PinCard: View {
                 .buttonBorderShape(.circle)
                 .accessibilityLabel("Close")
             }
-            HStack(spacing: 10) {
-                Button(action: open) {
-                    Label("Open", systemImage: "info.circle").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.glass)
-                Button(action: directions) {
-                    Label("Directions", systemImage: "arrow.triangle.turn.up.right.diamond").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.glassProminent)
-                .tint(Theme.accent)
-                .disabled(coordinate == nil)
-            }
-            .controlSize(.large)
+            // Side by side, the labels shrinking a little rather than "Directions" breaking in two
+            // or being cut short; stacked at the accessibility sizes, where shrinking isn't enough.
+            let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+            row { openButton; directionsButton }
+                .controlSize(.large)
         }
         .padding(14)
         .glassEffect(.regular, in: .rect(cornerRadius: 24))
+    }
+
+    private var openButton: some View {
+        Button(action: open) {
+            Label("Open", systemImage: "info.circle").lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glass)
+    }
+
+    private var directionsButton: some View {
+        Button(action: directions) {
+            Label("Directions", systemImage: "arrow.triangle.turn.up.right.diamond").lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glassProminent)
+        .tint(Theme.accent)
+        .disabled(coordinate == nil)
     }
 
     private var coordinate: CLLocationCoordinate2D? {

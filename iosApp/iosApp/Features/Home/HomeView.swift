@@ -76,7 +76,7 @@ struct HomeView: View {
             if event.type == "visit" {
                 PlaceView(placeId: event.resourceId, name: event.title)
             } else {
-                TripView(collectionId: event.collectionId ?? event.resourceId, name: event.title)
+                TripView(collectionId: event.collectionId ?? event.resourceId, name: event.tripName, subtitle: event.days)
             }
         }
         .sheet(item: $addingTo) { trip in PlaceFormView(intoCollectionId: trip.id) { vm.refreshDashboard() } }
