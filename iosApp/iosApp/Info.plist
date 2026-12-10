@@ -22,6 +22,8 @@
 	<string>1</string>
 	<key>NSCameraUsageDescription</key>
 	<string>To take a photo for a place, when you choose to.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>To show where you are on the map, when you ask to.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

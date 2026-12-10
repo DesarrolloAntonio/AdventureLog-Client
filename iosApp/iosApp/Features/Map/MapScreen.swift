@@ -14,12 +14,19 @@ struct MapScreen: View {
     @State private var focused: Location?
     @State private var showFilters = false
     @State private var satellite = false
+    /// Bumped by the locate button; the map centres on the user each time it changes.
+    @State private var locate = 0
     @State private var camera: MapCameraPosition = .automatic
     @State private var viewport = MapViewport()
-
     /// Every place with coordinates, not a page of them, with the shared filters' choice of pins.
+    /// Worked out when the shared state changes, not on every redraw.
+    @State private var pins: [MapPin] = []
+    /// Every place, filtered or not, for framing the map.
+    @State private var everywhere: [MapPin] = []
+    @State private var regions: [MapDot] = []
+    @State private var cities: [MapDot] = []
+
     private var vm: MapViewModel { host.owner.mapViewModel() }
-    private var places: [Location] { state.map { MapUiStateKt.mapMarkers($0.locations, filters: $0.filters) } ?? [] }
 
     /// Filters away from "everything", for the button's look: layers only add, so they don't count.
     private var narrowed: Bool {
@@ -29,9 +36,7 @@ struct MapScreen: View {
 
     var body: some View {
         GeometryReader { geo in
-            PlacesMap(places: places, satellite: satellite, camera: $camera,
-                      regions: state?.filters.showRegions == true ? state?.visitedRegions ?? [] : [],
-                      cities: state?.filters.showCities == true ? state?.visitedCities ?? [] : []) { place in
+            PlacesMap(pins: pins, satellite: satellite, camera: camera, regions: regions, cities: cities, locate: locate, focused: focused?.id) { place in
                 withAnimation(.snappy) { focused = place }
             }
                 .ignoresSafeArea()
@@ -45,9 +50,10 @@ struct MapScreen: View {
                     }
                 }
                 .overlay(alignment: .top) {
-                    // The bar's row: the filters on the left, the map style on the right.
-                    ZStack {
-                        HStack {
+                    // The bar's row: the filters on the left, the map style on the right, and under
+                    // it the way back to where the user is.
+                    ZStack(alignment: .top) {
+                        HStack(alignment: .top) {
                             Button { showFilters = true } label: {
                                 Image(systemName: narrowed ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
                                     .font(.system(size: 17, weight: .semibold))
@@ -57,17 +63,26 @@ struct MapScreen: View {
                             .tint(narrowed ? Theme.accent : .primary)
                             .accessibilityLabel(narrowed ? "Map filters, on" : "Map filters")
                             Spacer()
-                            Button { satellite.toggle() } label: {
-                                Image(systemName: satellite ? "map" : "globe.europe.africa")
-                                    .font(.system(size: 17, weight: .semibold))
-                                    .frame(width: 44, height: 44)
+                            VStack(spacing: 8) {
+                                Button { satellite.toggle() } label: {
+                                    Image(systemName: satellite ? "map" : "globe.europe.africa")
+                                        .font(.system(size: 17, weight: .semibold))
+                                        .frame(width: 44, height: 44)
+                                }
+                                .glassEffect(.regular.interactive(), in: .circle)
+                                .tint(.primary)
+                                .accessibilityLabel(satellite ? "Standard map" : "Satellite map")
+                                Button { locate += 1 } label: {
+                                    Image(systemName: "location")
+                                        .font(.system(size: 17, weight: .semibold))
+                                        .frame(width: 44, height: 44)
+                                }
+                                .glassEffect(.regular.interactive(), in: .circle)
+                                .tint(.primary)
+                                .accessibilityLabel("My location")
                             }
-                            .glassEffect(.regular.interactive(), in: .circle)
-                            .tint(.primary)
-                            .accessibilityLabel(satellite ? "Standard map" : "Satellite map")
                         }
                     }
-                    .frame(height: 44)
                     .padding(.horizontal, 16)
                 }
                 .onChange(of: geo.size, initial: true) {
@@ -83,19 +98,27 @@ struct MapScreen: View {
         .toolbarVisibility(.hidden, for: .navigationBar)
         .navigationDestination(item: $selected) { PlaceView(placeId: $0.id, name: $0.name, subtitle: whereabouts($0)) }
         .sheet(isPresented: $showFilters) { if let state { MapFiltersSheet(vm: vm, state: state) } }
-        .task { for await s in vm.uiState { state = s } }
-        // A card for a place the filters took off the map, or that was deleted, goes with it.
-        .onChange(of: places.map(\.id)) { _, ids in
-            if let focused, !ids.contains(focused.id) { withAnimation(.snappy) { self.focused = nil } }
+        .task {
+            for await s in vm.uiState {
+                state = s
+                pins = MapPin.of(MapUiStateKt.mapMarkers(s.locations, filters: s.filters))
+                everywhere = MapPin.of(s.locations)
+                regions = s.filters.showRegions ? MapDot.of(s.visitedRegions) : []
+                cities = s.filters.showCities ? MapDot.of(s.visitedCities) : []
+                // A card for a place the filters took off the map, or that was deleted, goes with it.
+                if let focused, !pins.contains(where: { $0.id == focused.id }) {
+                    withAnimation(.snappy) { self.focused = nil }
+                }
+            }
         }
         // A place saved or deleted anywhere moves, adds or takes away a pin.
         .onReceive(NotificationCenter.default.publisher(for: .placeSaved)) { _ in vm.refresh() }
         // Framed on every place, not the filtered ones: a filter shouldn't swing the map around.
-        .task(id: state?.locations.map(\.id) ?? []) {
-            guard let all = state?.locations, !all.isEmpty else { return }
+        .task(id: everywhere.map(\.id)) {
+            guard !everywhere.isEmpty else { return }
             // Set once the map is on screen: a camera given before it has laid out is dropped.
             try? await Task.sleep(for: .milliseconds(400))
-            withAnimation { camera = PlacesMap.fit(all, in: viewport) }
+            withAnimation { camera = PlacesMap.fit(everywhere.map(\.coordinate), in: viewport) }
         }
     }
 }
@@ -111,7 +134,7 @@ private struct PinCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                RemoteImage(url: primaryPhoto(place)) {
+                RemoteImage(url: primaryPhoto(place), thumbnail: 56) {
                     Theme.Tone.mint.fill.overlay(Text(place.category?.icon ?? "📍"))
                 }
                 .frame(width: 56, height: 56)
