@@ -63,7 +63,8 @@ class AdventuresRepositoryImpl(
         sortOrder: String?,
         isVisited: Boolean?,
         searchQuery: String?,
-        includeCollections: Boolean
+        includeCollections: Boolean,
+        tags: List<String>?
     ): Flow<PagingData<Location>> {
         return _version.flatMapLatest { _ ->
             Pager<Int, Location>(
@@ -82,7 +83,8 @@ class AdventuresRepositoryImpl(
                         sortOrder = sortOrder,
                         isVisited = isVisited,
                         searchQuery = searchQuery,
-                        includeCollections = includeCollections
+                        includeCollections = includeCollections,
+                        tags = tags
                     ) 
                 }
             ).flow
@@ -128,6 +130,8 @@ class AdventuresRepositoryImpl(
             Either.Left(ApiResponse.HttpError)
         }
     }
+
+    override suspend fun placeListCarriesCountries(): Boolean = networkDataSource.placeListCarriesCountries()
 
     override suspend fun getLocation(objectId: String): Either<ApiResponse, Location> {
         val cached = selectedLocation

@@ -23,7 +23,9 @@ interface LocationsRepository {
         sortOrder: String? = null,
         isVisited: Boolean? = null,
         searchQuery: String? = null,
-        includeCollections: Boolean = false
+        includeCollections: Boolean = false,
+        /** Places carrying any of these. The server cannot filter by tag, so the pages are sifted. */
+        tags: List<String>? = null
     ): Flow<PagingData<Location>>
 
     suspend fun getLocations(
@@ -31,6 +33,12 @@ interface LocationsRepository {
     ): Either<ApiResponse, List<Location>>
     
     suspend fun getAllLocations(): Either<ApiResponse, List<Location>>
+
+    /**
+     * Whether the server's place list says which country each place is in. 0.14 dropped it, so a
+     * list grouped by country would put every place under "No country".
+     */
+    suspend fun placeListCarriesCountries(): Boolean
 
     suspend fun getLocation(
         objectId: String

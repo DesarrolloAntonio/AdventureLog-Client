@@ -29,10 +29,13 @@ abstract class LocationsRepositoryStub : LocationsRepository {
         sortOrder: String?,
         isVisited: Boolean?,
         searchQuery: String?,
-        includeCollections: Boolean
+        includeCollections: Boolean,
+        tags: List<String>?
     ): Flow<PagingData<Location>> = unused()
     override suspend fun getLocations(page: Int, pageSize: Int): Either<ApiResponse, List<Location>> = unused()
     override suspend fun getAllLocations(): Either<ApiResponse, List<Location>> = unused()
+    // Not unused(): the Places view model asks it as it starts, whatever the test is about.
+    override suspend fun placeListCarriesCountries(): Boolean = true
     override suspend fun getLocation(objectId: String): Either<ApiResponse, Location> = unused()
     override suspend fun fetchLocation(objectId: String): Either<ApiResponse, Location> = unused()
     override suspend fun updateLocationCollections(locationId: String, collections: List<String>): Either<ApiResponse, Location> = unused()

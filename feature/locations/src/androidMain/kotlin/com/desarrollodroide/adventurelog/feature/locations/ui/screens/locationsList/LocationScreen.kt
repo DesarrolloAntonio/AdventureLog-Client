@@ -104,6 +104,8 @@ fun LocationListScreen(
     val countryGroups by viewModel.countryGroups.collectAsStateWithLifecycle()
     val showFilters by viewModel.showFilters.collectAsStateWithLifecycle()
     val categoriesState by viewModel.categoriesState.collectAsStateWithLifecycle()
+    val tagsState by viewModel.tags.collectAsStateWithLifecycle()
+    val countrySortAvailable by viewModel.countrySortAvailable.collectAsStateWithLifecycle()
     val collections by viewModel.collections.collectAsStateWithLifecycle()
     val collectionsLoading by viewModel.collectionsLoading.collectAsStateWithLifecycle()
     val pagingItems = viewModel.adventuresPagingData.collectAsLazyPagingItems()
@@ -137,10 +139,14 @@ fun LocationListScreen(
         }
     }
 
+        // The sheet's tags come from the whole library, read the first time it opens.
+        LaunchedEffect(showFilters) { if (showFilters) viewModel.loadTags() }
         if (showFilters) {
             LocationsFilterBottomSheet(
                 filters = filters,
                 categoriesState = categoriesState,
+                tagsState = tagsState,
+                onRetryLoadTags = viewModel::loadTags,
                 onFiltersChanged = viewModel::onFiltersChanged,
                 onDismiss = viewModel::hideFilters,
                 onManageCategoriesClick = {
@@ -181,6 +187,7 @@ fun LocationListScreen(
                     viewModel.onFiltersChanged(filters.copy(sortField = field, sortDirection = direction))
                 },
                 onDismiss = { showSort = false },
+                fields = if (countrySortAvailable) LocationSortField.entries else LocationSortField.entries - LocationSortField.COUNTRY,
             )
         }
 

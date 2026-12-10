@@ -58,6 +58,20 @@ redesign's own `minmax(0,1fr) 348px`, and it is what the empty third of a tablet
 - **Text over a photograph disappears** whenever the photograph is a bright sky. Names go under
   the image, on `surfaceContainerLowest`.
 
+## Places filters (both platforms)
+
+- **The Filters sheet holds categories, tags and "Places in collections".** Visited/Planned and
+  the order have controls of their own on the screen, so the sheet does not ask for them again.
+- **Tags are any-of,** as on the Map: a place with one of the chosen tags stays. Android shows
+  them as chips with counts; iOS as a row that opens a searchable list, like Categories.
+- **The server cannot filter by tag.** The list reads its filtered pages at their largest
+  (1000) and keeps the tagged places; the tags offered come from the whole library, read the
+  first time the sheet opens. A search keeps every filter the same way, since the search
+  endpoint ignores them.
+- **"Sort by country" only where the list carries countries.** 0.14's place list says nothing
+  about countries, so on a 0.14 server the order is not offered (grouped, every place sat under
+  "No country").
+
 ## A place with no photo
 
 The photo's slot never goes away. Layouts must not depend on whether a place has photos, so an
@@ -168,6 +182,18 @@ Google Play Services, and in the `fdroid` build, MapLibre draws everything. The 
 - **The attribution folds.** It opens with the map and folds to its (i) button after five seconds,
   a drag or a tap, as the OSMF attribution guidelines allow (`MapControls`). The library's own
   folds only on a drag, so on the small maps it stayed open over the logo and the pins.
+- **A drag that starts on a map is the map's,** even inside a page that scrolls. The map is a hosted
+  Android view, which gets its moves after the page, so the page took every vertical drag (#64).
+  `AppMap` asks the view's parents not to intercept on every touch-down (`MapDrags.kt`); a page
+  scrolls from outside its map. Turning the page's scrolling off instead came a frame too late.
+- **MapLibre maps take no keyboard or crown input.** With those bindings on, maplibre-compose makes
+  the map focusable and asks for focus on its first gesture, and a focused node scrolls itself into
+  view: the first tap on a map partly off screen jumped the page (#64).
+- **GPX tracks are drawn on the place's map and the trip's Map view** (`rememberTrackPolylines`),
+  and the camera frames them. A place carries its track only when it came from the server: the
+  track is `@Transient`, so it never rides in a navigation route, and a 0.14 server's place list
+  sends no attachments. So the place page shows the list's copy at once and then reads the place
+  itself (`AdventureDetailViewModel.loadLocation`).
 
 ## UI is no longer shared
 

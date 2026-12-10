@@ -16,6 +16,8 @@ import com.desarrollodroide.adventurelog.core.model.preview.PreviewData
 import com.desarrollodroide.adventurelog.feature.detail.domain.FileHandoff
 import com.desarrollodroide.adventurelog.feature.detail.domain.Handoff
 import com.desarrollodroide.adventurelog.feature.detail.viewmodel.AdventureDetailViewModel
+import com.desarrollodroide.adventurelog.feature.detail.viewmodel.LocationState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -64,9 +66,20 @@ class AdventureDetailViewModelTest {
     }
 
     private class Repo(
-        private val share: Either<ApiResponse, ByteArray> = Either.Right(ByteArray(4))
+        private val share: Either<ApiResponse, ByteArray> = Either.Right(ByteArray(4)),
+        listCopy: Location? = null,
+        /** What the server answers for the place; it answers only once this completes. */
+        val server: CompletableDeferred<Either<ApiResponse, Location>> = CompletableDeferred(),
     ) : LocationsRepositoryStub() {
+        var serverReads = 0
+
+        init { selectedLocation = listCopy }
+
         override suspend fun getShareImage(locationId: String, aspect: String) = share
+        override suspend fun fetchLocation(objectId: String): Either<ApiResponse, Location> {
+            serverReads++
+            return server.await()
+        }
     }
 
     private val pdf = Attachment(
@@ -76,6 +89,51 @@ class AdventureDetailViewModelTest {
         name = "Tickets",
         user = "u1"
     )
+
+    /** A place as the Places list sends it on a 0.14 server: no attachments. */
+    private val listCopy: Location = PreviewData.locations.first().copy(attachments = emptyList())
+    private val wholePlace: Location = listCopy.copy(attachments = listOf(pdf.copy(extension = "gpx")))
+
+    @Test
+    fun aPlaceOpenedFromTheListIsReadAgainFromTheServer() = runTest(dispatcher) {
+        val repo = Repo(listCopy = listCopy)
+        val vm = viewModel(FakeHandoff(), repo)
+
+        vm.loadLocation(listCopy.id)
+        testScheduler.advanceUntilIdle()
+        // The list's copy shows at once, while the server is asked for the whole place.
+        assertEquals(LocationState.Success(listCopy), vm.locationState.value)
+
+        repo.server.complete(Either.Right(wholePlace))
+        testScheduler.advanceUntilIdle()
+        // Its attachments, and with them a GPX track, only come with the place itself (#64).
+        assertEquals(LocationState.Success(wholePlace), vm.locationState.value)
+        assertEquals(1, repo.serverReads)
+    }
+
+    @Test
+    fun aPlaceTheServerCannotSendKeepsTheListsCopy() = runTest(dispatcher) {
+        val repo = Repo(listCopy = listCopy)
+        val vm = viewModel(FakeHandoff(), repo)
+
+        vm.loadLocation(listCopy.id)
+        repo.server.complete(Either.Left(ApiResponse.IOException))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(LocationState.Success(listCopy), vm.locationState.value)
+    }
+
+    @Test
+    fun aPlaceWithNoListCopyIsReadOnceAndCanFail() = runTest(dispatcher) {
+        val repo = Repo(server = CompletableDeferred(Either.Left(ApiResponse.IOException)))
+        val vm = viewModel(FakeHandoff(), repo)
+
+        vm.loadLocation(listCopy.id)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(LocationState.Error("Can't reach the server. Check your connection."), vm.locationState.value)
+        assertEquals(1, repo.serverReads)
+    }
 
     @BeforeTest fun setUp() = Dispatchers.setMain(dispatcher)
     @AfterTest fun tearDown() = Dispatchers.resetMain()

@@ -46,7 +46,9 @@ fun testLocation(
     images: List<ContentImage> = emptyList(),
     country: String? = null,
     region: String? = null,
-    city: String? = null
+    city: String? = null,
+    location: String? = null,
+    collections: List<String> = emptyList()
 ) = Location(
     id = id,
     name = name,
@@ -62,6 +64,8 @@ fun testLocation(
     country = country?.let(::testCountry),
     region = region?.let(::testRegion),
     city = city?.let(::testCity),
+    location = location,
+    collections = collections,
     user = testUser
 )
 

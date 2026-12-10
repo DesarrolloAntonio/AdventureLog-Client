@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.feature.detail.ui.screen
 
+import com.desarrollodroide.adventurelog.core.model.tracks
 import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
 import androidx.compose.foundation.layout.navigationBarsPadding
 import com.desarrollodroide.adventurelog.feature.detail.ui.components.placeFacts
@@ -253,9 +254,17 @@ fun AdventureDetailScreen(
                             }
                         }
 
-                        if (hasCoordinates) {
+                        // A place with a GPX track has a map even without coordinates of its own.
+                        val tracks = remember(location) { location.tracks }
+                        if (hasCoordinates || tracks.isNotEmpty()) {
                             DetailSection(title = "Where") {
-                                MapBody(latitude = lat!!, longitude = lon!!, emoji = location.category?.icon, visited = location.isVisited)
+                                MapBody(
+                                    latitude = lat,
+                                    longitude = lon,
+                                    emoji = location.category?.icon,
+                                    visited = location.isVisited,
+                                    tracks = tracks
+                                )
                             }
                         }
 

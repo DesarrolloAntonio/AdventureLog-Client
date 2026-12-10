@@ -48,7 +48,9 @@ import androidx.compose.ui.unit.dp
 import com.desarrollodroide.adventurelog.core.model.SortDirection
 import com.desarrollodroide.adventurelog.feature.locations.model.LocationSortField
 import com.desarrollodroide.adventurelog.feature.locations.model.VisitedFilter
+import com.desarrollodroide.adventurelog.feature.locations.model.TagCount
 import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LocationsViewModel.CategoriesState
+import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LocationsViewModel.TagsState
 
 /** A section of the filter sheet: its name in the label voice, an optional action at the end. */
 @Composable
@@ -214,6 +216,73 @@ internal fun CategoryFilterChips(
                                 }
                             )
                         },
+                        leadingIcon = if (on) {
+                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+                        } else null,
+                        shape = CircleShape,
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The library's tags as chips, each with how many places carry it; a place with any chosen tag
+ * stays in the list. The server keeps no tag list of its own before 0.14, so the sheet reads the
+ * library to build this one: it loads in place.
+ */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun TagFilterChips(
+    selected: List<String>,
+    tagsState: TagsState?,
+    onChange: (List<String>) -> Unit,
+    onRetry: () -> Unit,
+) {
+    when (tagsState) {
+        null, is TagsState.Loading -> Box(Modifier.fillMaxWidth().heightIn(min = 72.dp), contentAlignment = Alignment.Center) {
+            LoadingIndicator()
+        }
+        is TagsState.Error -> Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                Modifier.padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(tagsState.message, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                OutlinedButton(onClick = onRetry, shapes = ButtonDefaults.shapes()) {
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text("Retry", modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+        }
+        is TagsState.Ready -> if (tagsState.tags.isEmpty()) {
+            Text(
+                "No tags yet. Tags you add to places show up here.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // A tag chosen earlier that no place carries any more still shows, so it can be undone.
+                val gone = selected.filter { name -> tagsState.tags.none { it.name == name } }.map { TagCount(it, 0) }
+                (tagsState.tags + gone).forEach { tag ->
+                    val on = tag.name in selected
+                    FilterChip(
+                        selected = on,
+                        onClick = { onChange(if (on) selected - tag.name else selected + tag.name) },
+                        label = { Text(if (tag.count > 0) "${tag.name}  ${tag.count}" else tag.name) },
                         leadingIcon = if (on) {
                             { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
                         } else null,

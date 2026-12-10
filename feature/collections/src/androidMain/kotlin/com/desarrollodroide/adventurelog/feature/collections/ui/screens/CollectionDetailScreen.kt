@@ -94,6 +94,7 @@ import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
 import com.desarrollodroide.adventurelog.feature.ui.components.LoadingDialog
 import com.desarrollodroide.adventurelog.feature.ui.components.LocalShellActionHost
 import com.desarrollodroide.adventurelog.feature.ui.components.ManageCollectionsDialog
+import com.desarrollodroide.adventurelog.feature.ui.components.MarkdownText
 import com.desarrollodroide.adventurelog.feature.ui.components.MetaChip
 import com.desarrollodroide.adventurelog.feature.ui.components.PlaceRow
 import com.desarrollodroide.adventurelog.feature.ui.components.SegmentedListDefaults
@@ -895,8 +896,9 @@ fun CollectionHeader(
         }
 
         if (collection.description.isNotBlank()) {
-            Text(
-                text = collection.description,
+            // Written on the web, which renders it: printed raw, it showed the asterisks and hashes.
+            MarkdownText(
+                markdown = collection.description,
                 style = MaterialTheme.typography.bodyLarge,
                 color = colors.onSurfaceVariant
             )
@@ -1396,6 +1398,8 @@ private fun SimpleEntryCard(
     title: String,
     lines: List<String>,
     badge: String?,
+    /** Text written in Markdown, drawn whole under the title: a note's content. */
+    markdown: String? = null,
     onClick: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     /** What the card is, for the confirmation: "note", "checklist", "stay". */
@@ -1452,6 +1456,14 @@ private fun SimpleEntryCard(
                     }
                 }
             }
+            if (markdown != null) {
+                Spacer(Modifier.height(4.dp))
+                MarkdownText(
+                    markdown = markdown,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             lines.forEach { line ->
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -1506,8 +1518,10 @@ private fun LazyListScope.noteItems(
     items(notes, key = { "note-${it.id}" }) { note ->
         SimpleEntryCard(
             title = note.name,
+            // Whole, not cut at three lines: the card is the only place a note is read - a tap
+            // opens the editor, which shows the source.
+            markdown = note.content?.takeIf { it.isNotBlank() },
             lines = listOfNotNull(
-                note.content?.takeIf { it.isNotBlank() },
                 note.date?.substringBefore('T')?.takeIf { it.isNotBlank() }
             ),
             badge = null,

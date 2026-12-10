@@ -609,7 +609,7 @@ struct TripView: View {
                             }
                         }
                         if let content = note.content, !content.isEmpty {
-                            Text(content).font(.body).foregroundStyle(Theme.muted)
+                            MarkdownText(markdown: content, color: Theme.muted)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -759,7 +759,7 @@ private struct TripHeader: View {
                         systemImage: collection.isPublic ? "globe" : "lock.fill")
             }
             if !collection.description_.isEmpty {
-                Text(collection.description_).font(.body).foregroundStyle(Theme.ink)
+                MarkdownText(markdown: collection.description_)
             }
         }
     }

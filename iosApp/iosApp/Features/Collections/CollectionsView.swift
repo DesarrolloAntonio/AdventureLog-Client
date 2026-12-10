@@ -64,6 +64,9 @@ struct CollectionsView: View {
             .padding(.top, 4)
             .padding(.bottom, 120)
         }
+        // Dragging the list puts the keyboard away. The search field scrolls off with the list,
+        // so without this a search typed without Return left the keyboard up for good.
+        .scrollDismissesKeyboard(.immediately)
         .mistBackground()
         .navigationTitle("Collections")
         .navigationSubtitle(count == 1 ? "1 collection" : "\(count) collections")

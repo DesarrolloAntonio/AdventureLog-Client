@@ -74,27 +74,27 @@ class AdventureDetailViewModel(
         initialValue = emptyList()
     )
 
+    /**
+     * Shows the list's copy of the place at once, when it was opened from a list, then reads the
+     * place itself from the server. The list's copy is not the whole place: on a 0.14 server it has
+     * no attachments, so a GPX track never reached the map (#64).
+     */
     fun loadLocation(locationId: String) {
         viewModelScope.launch {
-            _locationState.value = LocationState.Loading
-            
-            logger.d { "📍 [ViewModel] Loading location: $locationId" }
-            
-            when (val result = getLocationUseCase(locationId)) {
-                is Either.Right -> {
-                    logger.d { "✅ [ViewModel] Location loaded: ${result.value.name}" }
-                    _locationState.value = LocationState.Success(result.value)
-                    getLocationUseCase.clearSelectedLocation()
-                }
+            val listCopy = getLocationUseCase.listCopy(locationId)
+            getLocationUseCase.clearSelectedLocation()
+            _locationState.value = listCopy?.let { LocationState.Success(it) } ?: LocationState.Loading
+
+            when (val result = getLocationUseCase(locationId, fromServer = true)) {
+                is Either.Right -> _locationState.value = LocationState.Success(result.value)
                 is Either.Left -> {
-                    logger.e { "❌ [ViewModel] Error loading location: ${result.value}" }
-                    _locationState.value = LocationState.Error(result.value)
+                    logger.e { "Could not read location $locationId: ${result.value}" }
+                    // With the list's copy on screen, a failed read leaves it there.
+                    if (listCopy == null) _locationState.value = LocationState.Error(result.value)
                 }
             }
         }
     }
-
-
 
     /**
      * Attachments are served behind the same auth check as photos, so the file is fetched with

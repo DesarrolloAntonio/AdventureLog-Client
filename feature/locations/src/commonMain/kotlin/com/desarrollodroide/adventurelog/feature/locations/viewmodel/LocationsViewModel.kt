@@ -3,6 +3,7 @@ package com.desarrollodroide.adventurelog.feature.locations.viewmodel
 import com.desarrollodroide.adventurelog.feature.locations.model.countryGroups
 import com.desarrollodroide.adventurelog.feature.locations.model.CountryGroup
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetAllLocationsUseCase
+import com.desarrollodroide.adventurelog.core.domain.usecase.CanGroupPlacesByCountryUseCase
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.cash.paging.PagingData
@@ -29,10 +30,13 @@ import com.desarrollodroide.adventurelog.core.model.Category
 import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
 import com.desarrollodroide.adventurelog.core.model.SortDirection
 import com.desarrollodroide.adventurelog.feature.locations.model.LocationFilters
+import com.desarrollodroide.adventurelog.feature.locations.model.TagCount
+import com.desarrollodroide.adventurelog.feature.locations.model.tagCounts
 import com.desarrollodroide.adventurelog.feature.locations.model.LocationSortField
 import com.desarrollodroide.adventurelog.feature.locations.model.VisitedFilter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -64,8 +68,17 @@ class LocationsViewModel(
     private val getUserStatsUseCase: GetUserStatsUseCase,
     private val userRepository: UserRepository,
     /** The whole library in one call, for the one order the server cannot give: by country. */
-    private val getAllLocationsUseCase: GetAllLocationsUseCase
+    private val getAllLocationsUseCase: GetAllLocationsUseCase,
+    private val canGroupPlacesByCountryUseCase: CanGroupPlacesByCountryUseCase
 ) : ViewModel() {
+
+    /**
+     * Whether "Sort by country" is offered. 0.14's place list says nothing about countries, so
+     * grouped by them every place sat under "No country": the order is left out there. False
+     * until the server has answered, so it never shows and then goes.
+     */
+    private val _countrySortAvailable = MutableStateFlow(false)
+    val countrySortAvailable: StateFlow<Boolean> = _countrySortAvailable.asStateFlow()
 
     private val _actionMessage = MutableStateFlow<String?>(null)
     val actionMessage: StateFlow<String?> = _actionMessage.asStateFlow()
@@ -104,8 +117,45 @@ class LocationsViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** The tags the library uses, for the Filters sheet; null until it first asks. */
+    sealed interface TagsState {
+        data object Loading : TagsState
+        data class Ready(val tags: List<TagCount>) : TagsState
+        data class Error(val message: String) : TagsState
+    }
+
+    /** Whether the Filters sheet has asked for the tags, so a refresh knows to read them again. */
+    private val _tagsWanted = MutableStateFlow(false)
+
+    /**
+     * Every tag on the library's places, importers' ids left out, with how many places carry it.
+     * The server has a tag list only from 0.14 on, and no counts: the whole library, which
+     * "Sort by country" reads anyway, answers both on any server.
+     */
+    val tags: StateFlow<TagsState?> = combine(_tagsWanted, _allLocations) { wanted, all ->
+        if (!wanted) null
+        else when (all) {
+            null -> TagsState.Loading
+            is Either.Left -> TagsState.Error(all.value)
+            is Either.Right -> TagsState.Ready(tagCounts(all.value))
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * For the Filters sheet, each time it opens: a place saved since may carry a new tag. The tags
+     * read last time stay on show while the library is read again.
+     */
+    fun loadTags() {
+        _tagsWanted.value = true
+        loadAllLocations()
+    }
+
+    private var allLocationsJob: Job? = null
+
+    /** Reads the library again, in place: what was shown stays until the new answer arrives. */
     private fun loadAllLocations() {
-        viewModelScope.launch { _allLocations.value = getAllLocationsUseCase() }
+        allLocationsJob?.cancel()
+        allLocationsJob = viewModelScope.launch { _allLocations.value = getAllLocationsUseCase() }
     }
 
     private val _isRefreshing = MutableStateFlow(false)
@@ -188,6 +238,7 @@ class LocationsViewModel(
         init {
             loadCategories()
             loadLibraryCounts()
+            viewModelScope.launch { _countrySortAvailable.value = canGroupPlacesByCountryUseCase() }
             viewModelScope.launch {
                 if (observeCollectionsUseCase().value.isEmpty()) {
                     _collectionsLoading.value = true
@@ -210,6 +261,7 @@ class LocationsViewModel(
         // includeCollections is true by default, so testing it for truth made this always true
         // and the plain endpoint below unreachable: what counts is a departure from the default.
         val hasActiveFilters = filters.categoryNames.isNotEmpty() ||
+                filters.tags.isNotEmpty() ||
                 filters.sortField != LocationSortField.UPDATED_AT ||
                 filters.sortDirection != SortDirection.DESCENDING ||
                 filters.visitedFilter != VisitedFilter.ALL ||
@@ -227,7 +279,8 @@ class LocationsViewModel(
                     VisitedFilter.NOT_VISITED -> false
                 },
                 searchQuery = query.ifEmpty { null },
-                includeCollections = filters.includeCollections
+                includeCollections = filters.includeCollections,
+                tags = filters.tags.ifEmpty { null }
             )
         } else {
             getLocationsPagingUseCase()
@@ -267,7 +320,7 @@ class LocationsViewModel(
 
     fun refresh() {
         _isRefreshing.value = true
-        if (_filters.value.sortField == LocationSortField.COUNTRY) loadAllLocations()
+        if (_filters.value.sortField == LocationSortField.COUNTRY || _tagsWanted.value) loadAllLocations()
         // The header reads a separate stats call, so a list that has just gained or lost a place
         // would otherwise keep reporting the old number.
         loadLibraryCounts()
@@ -290,7 +343,7 @@ class LocationsViewModel(
      */
     fun activeFilterCount(): Int {
         val f = _filters.value
-        var count = f.categoryNames.size
+        var count = f.categoryNames.size + f.tags.size
         if (f.visitedFilter != VisitedFilter.ALL) count++
         if (f.sortField != LocationSortField.UPDATED_AT ||
             f.sortDirection != SortDirection.DESCENDING

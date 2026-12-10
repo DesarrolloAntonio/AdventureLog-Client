@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.adventurelog.core.model.TrackLine
 import com.desarrollodroide.adventurelog.feature.ui.components.MarkdownText
 
 /**
@@ -46,20 +47,21 @@ fun AboutBody(description: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * The map. The way out to a maps app is the page's toolbar ("Open in maps"); a row saying the
- * same under the map put it on screen twice.
+ * The map, with the place's GPX tracks. The way out to a maps app is the page's toolbar ("Open in
+ * maps"); a row saying the same under the map put it on screen twice.
  */
 @Composable
 fun MapBody(
-    latitude: String,
-    longitude: String,
+    latitude: String?,
+    longitude: String?,
     modifier: Modifier = Modifier,
     emoji: String? = null,
     visited: Boolean = true,
+    tracks: List<TrackLine> = emptyList(),
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         Card(
-            modifier = Modifier.fillMaxWidth().height(200.dp),
+            modifier = Modifier.fillMaxWidth().height(240.dp),
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
@@ -71,7 +73,8 @@ fun MapBody(
                 longitude = longitude,
                 modifier = Modifier.fillMaxSize(),
                 emoji = emoji,
-                visited = visited
+                visited = visited,
+                tracks = tracks
             )
         }
     }

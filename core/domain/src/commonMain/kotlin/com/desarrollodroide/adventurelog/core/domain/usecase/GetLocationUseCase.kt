@@ -31,6 +31,13 @@ class GetLocationUseCase(
         }
     }
 
+    /**
+     * The copy kept from the list the place was opened from, if it is this place. Only a preview:
+     * a 0.14 server's list leaves out attachments, and with them any GPX track.
+     */
+    fun listCopy(locationId: String): Location? =
+        locationsRepository.selectedLocation?.takeIf { it.id == locationId }
+
     fun clearSelectedLocation() {
         locationsRepository.selectedLocation = null
     }
