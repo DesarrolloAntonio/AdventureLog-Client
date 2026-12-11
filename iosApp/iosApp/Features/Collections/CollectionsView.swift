@@ -358,6 +358,7 @@ struct CollectionsView: View {
         let upcoming = collections.filter { $0.status == .upcoming || $0.status == .inProgress }
             .sorted { ($0.startDate ?? "") < ($1.startDate ?? "") }
         let folders = collections.filter { $0.status == .folder }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         let made = collections.filter { $0.status == .completed }
             .sorted { newestFirst ? ($0.startDate ?? "") > ($1.startDate ?? "") : ($0.startDate ?? "") < ($1.startDate ?? "") }
         let years = Dictionary(grouping: made) { String(($0.startDate ?? "").prefix(4)) }
@@ -370,21 +371,23 @@ struct CollectionsView: View {
                         .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
                 }
                 .padding(.horizontal, 4)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 12) {
-                        ForEach(upcoming, id: \.id) { c in
-                            link(c, radius: 24) { CollectionPoster(collection: c) }.onAppear { onShow(c) }
+                if let only = upcoming.first, upcoming.count == 1 {
+                    // A single poster on the left of an empty row looked lost, and its name was cut.
+                    link(only, radius: 24) { CollectionPoster(collection: only, wide: true) }.onAppear { onShow(only) }
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        LazyHStack(spacing: 12) {
+                            ForEach(upcoming, id: \.id) { c in
+                                link(c, radius: 24) { CollectionPoster(collection: c) }.onAppear { onShow(c) }
+                            }
                         }
+                        .scrollTargetLayout()
                     }
-                    .scrollTargetLayout()
+                    .scrollTargetBehavior(.viewAligned)
+                    .contentMargins(.horizontal, 16, for: .scrollContent)
+                    .scrollClipDisabled()
+                    .padding(.horizontal, -16)
                 }
-                .scrollTargetBehavior(.viewAligned)
-                .contentMargins(.horizontal, 16, for: .scrollContent)
-                .scrollClipDisabled()
-                .padding(.horizontal, -16)
-            }
-            ForEach(folders, id: \.id) { c in
-                link(c, radius: 18) { FolderRow(collection: c) }.onAppear { onShow(c) }
             }
             ForEach(years.keys.sorted(by: newestFirst ? (>) : (<)), id: \.self) { year in
                 let trips = years[year] ?? []
@@ -397,6 +400,22 @@ struct CollectionsView: View {
                     .padding(.top, 4)
                     ForEach(trips, id: \.id) { c in
                         link(c, radius: 12) { TimelineRow(collection: c) }.onAppear { onShow(c) }
+                    }
+                }
+            }
+            if !folders.isEmpty {
+                // Folders have no dates, so no place on the timeline. Some people keep most of their
+                // collections as folders (one per province): a grid of albums, A to Z, as Photos
+                // lays out its albums.
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text("Folders").font(.title3.weight(.bold)).foregroundStyle(Theme.ink)
+                    Text("\(folders.count)").font(.subheadline).foregroundStyle(Theme.muted)
+                }
+                .padding(.horizontal, 4)
+                .padding(.top, 6)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12, alignment: .top)], spacing: 18) {
+                    ForEach(folders, id: \.id) { c in
+                        link(c, radius: 18) { FolderTile(collection: c) }.onAppear { onShow(c) }
                     }
                 }
             }
@@ -466,13 +485,16 @@ func dates(_ collection: UltraSlimCollection) -> String {
 /// the day it starts in large type on a Coast Mist wash; how soon it starts in a pill on top.
 private struct CollectionPoster: View {
     let collection: UltraSlimCollection
+    /// The only trip coming up: the whole width, not a poster stranded on the left.
+    var wide = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let photo = !(collection.featuredImage ?? "").isEmpty
         let large = typeSize.isAccessibilitySize
         Color.clear
-            .frame(width: large ? 300 : 196, height: large ? 320 : 244)
+            .frame(width: wide ? nil : (large ? 300 : 196), height: large ? 320 : (wide ? 220 : 244))
+            .frame(maxWidth: wide ? .infinity : nil)
             .overlay { RemoteImage(url: collection.featuredImage) { DiaryCover(collection: collection, poster: true) } }
             .overlay {
                 if photo {
@@ -489,7 +511,8 @@ private struct CollectionPoster: View {
             }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(collection.name).font(.title3.weight(.heavy)).lineLimit(2)
+                    Text(collection.name).font(wide ? .title2.weight(.heavy) : .title3.weight(.heavy)).lineLimit(2)
+                        .minimumScaleFactor(0.8)
                         .foregroundStyle(photo ? .white : Theme.ink)
                     Text(when).font(.footnote.weight(.medium)).lineLimit(1)
                         .foregroundStyle(photo ? .white.opacity(0.88) : Theme.muted)
@@ -511,22 +534,40 @@ private struct CollectionPoster: View {
     }
 }
 
-/// A folder: no dates, so no place on the timeline; a row of its own with its size.
-private struct FolderRow: View {
+/// A folder as an album: its cover (a photo of one of its places, or its initial on a Coast Mist
+/// wash), the name and how many places it holds. `side` nil fills the grid cell.
+private struct FolderTile: View {
     let collection: UltraSlimCollection
+    var side: CGFloat? = nil
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "folder").font(.body.weight(.semibold)).foregroundStyle(Theme.accent)
-            Text(collection.name).font(.callout.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
-            Spacer(minLength: 8)
-            Text(collection.adventureCount == 1 ? "1 place" : "\(collection.adventureCount) places")
-                .font(.subheadline).foregroundStyle(Theme.muted)
-            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.glyph)
+        VStack(alignment: .leading, spacing: 6) {
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .frame(width: side)
+                .overlay { RemoteImage(url: collection.featuredImage, thumbnail: 160) { cover } }
+                .clipShape(.rect(cornerRadius: 18, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(collection.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                Text(collection.adventureCount == 1 ? "1 place" : "\(collection.adventureCount) places")
+                    .font(.footnote).foregroundStyle(Theme.muted).lineLimit(1)
+            }
+            .padding(.horizontal, 2)
         }
-        .padding(.horizontal, 16)
-        .frame(minHeight: 52)
-        .mistCard(radius: 18)
+        .frame(width: side, alignment: .leading)
+        .contentShape(.rect)
+    }
+
+    private var cover: some View {
+        DiaryCover.wash(collection.name)
+            .overlay {
+                Text(String(collection.name.prefix(1)).uppercased())
+                    .font(.system(size: 56, weight: .heavy))
+                    .foregroundStyle(DiaryCover.ink.opacity(0.85))
+            }
+            .overlay(alignment: .bottomTrailing) {
+                Image(systemName: "folder.fill").font(.footnote).foregroundStyle(DiaryCover.ink.opacity(0.55)).padding(10)
+            }
     }
 }
 
@@ -627,12 +668,19 @@ private struct DiaryCover: View {
         (0xD7F2EB, 0xB6E2D6, 0x1D3B37, 0x122926),
     ]
 
+    static let ink = Color(light: 0x0B5F67, dark: 0xA6E3E8)
+
+    /// One of three Coast Mist washes, always the same for the same name.
+    static func wash(_ name: String) -> LinearGradient {
+        let wash = washes[name.unicodeScalars.reduce(0) { $0 + Int($1.value) } % washes.count]
+        return LinearGradient(colors: [Color(light: wash.0, dark: wash.2), Color(light: wash.1, dark: wash.3)],
+                              startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
     var body: some View {
-        let wash = Self.washes[collection.name.unicodeScalars.reduce(0) { $0 + Int($1.value) } % Self.washes.count]
-        let ink = Color(light: 0x0B5F67, dark: 0xA6E3E8)
+        let ink = Self.ink
         let start = collection.startDate.flatMap(DayRange.day)
-        LinearGradient(colors: [Color(light: wash.0, dark: wash.2), Color(light: wash.1, dark: wash.3)],
-                       startPoint: .topLeading, endPoint: .bottomTrailing)
+        Self.wash(collection.name)
             .overlay(alignment: poster ? .top : .center) {
                 if let start {
                     VStack(spacing: poster ? 4 : 2) {
