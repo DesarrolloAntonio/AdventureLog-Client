@@ -225,6 +225,21 @@ class CollectionItineraryTest {
     }
 
     @Test
+    fun aTripPlannedByDaysIsNotOfferedTheBuildButton() {
+        // Server 0.14 numbers every dated trip's days and answers 400 "day_based" to the build.
+        val dayBased = testCollection(
+            startDate = "2025-09-12",
+            endDate = "2025-09-13",
+            locations = listOf(
+                testLocation("Somewhere", id = "l", visits = listOf(testVisit("v", "2025-09-12")))
+            ),
+            itineraryDays = listOf(testItineraryDayNote(date = "2025-09-12", index = 1))
+        ).itinerary()
+        assertTrue(dayBased.isEmpty)
+        assertFalse(dayBased.canAutoGenerate)
+    }
+
+    @Test
     fun aTimestampOnAnEntryStillLandsOnItsDay() {
         val plan = testCollection(
             startDate = "2025-09-12",

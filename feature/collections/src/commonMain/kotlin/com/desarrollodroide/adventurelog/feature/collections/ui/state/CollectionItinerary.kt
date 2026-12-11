@@ -50,8 +50,8 @@ data class CollectionItinerary(
     /** True when nothing has been placed anywhere. The auto-generate offer belongs here only. */
     val isEmpty: Boolean,
     /**
-     * True when there are dated records to build an itinerary out of. The server refuses to
-     * generate from nothing, so offering the button then would only produce an error.
+     * True when there are dated records to build an itinerary out of, on a trip the server will
+     * build. It refuses to generate from nothing, and 0.14 refuses trips planned by days.
      */
     val canAutoGenerate: Boolean
 )
@@ -86,7 +86,9 @@ fun Collection.itinerary(): CollectionItinerary {
         tripContext = itinerary.filter { it.isGlobal }.toItems(this),
         ideas = itinerary.filter { !it.isGlobal && it.date == null && it.dayIndex == null }.toItems(this),
         isEmpty = itinerary.isEmpty(),
-        canAutoGenerate = itinerary.isEmpty() && hasDatedRecords()
+        // Server 0.14 numbers the days of every dated trip and refuses to build those ("This trip
+        // is planned by days"), so the offer is for 0.13's date-keyed trips only.
+        canAutoGenerate = itinerary.isEmpty() && hasDatedRecords() && itineraryDays.none { it.index != null }
     )
 }
 
