@@ -287,7 +287,7 @@ struct PlaceFormView: View {
     /// app leaves ("tb:<uuid>") are not shown, as on the place page, but stay in `tags` and are saved.
     private var tagSection: some View {
         let shown = TagsKt.userTags(tags)
-        return VStack(alignment: .leading, spacing: 8) {
+        return ScrollViewReader { scroll in VStack(alignment: .leading, spacing: 8) {
             SectionLabel(text: "Tags", trailing: shown.isEmpty ? nil : "\(shown.count)")
             FormCard {
                 if !shown.isEmpty {
@@ -326,7 +326,7 @@ struct PlaceFormView: View {
                 if typingTag {
                     ForEach(suggestedTags, id: \.name) { tag in
                         Divider().padding(.leading, 48)
-                        Button { add(tag.name) } label: {
+                        Button { pick(tag.name) } label: {
                             HStack(spacing: 10) {
                                 Image(systemName: "tag").foregroundStyle(Theme.muted).frame(width: 22)
                                 Text(tag.name).foregroundStyle(Theme.ink)
@@ -343,10 +343,29 @@ struct PlaceFormView: View {
                 }
             }
         }
+        .id(Self.tagsAnchor)
         .animation(.snappy, value: typingTag)
         .onChange(of: typingTag) {
-            guard typingTag, libraryTags == nil else { return }
-            Task { libraryTags = (try? await IosTags.shared.library()) ?? [] }
+            guard typingTag else { return }
+            showSuggestions(scroll)
+            guard libraryTags == nil else { return }
+            Task {
+                libraryTags = (try? await IosTags.shared.library()) ?? []
+                showSuggestions(scroll)
+            }
+        }
+        }
+    }
+
+    private static let tagsAnchor = "tags"
+
+    /// Brings the suggestions up above the keyboard: focusing the field only scrolls the form far
+    /// enough to show the field, which leaves the list under the keyboard. Waits for the keyboard,
+    /// which shrinks the form's visible area as it comes up.
+    private func showSuggestions(_ scroll: ScrollViewProxy) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            guard typingTag else { return }
+            withAnimation(.snappy) { scroll.scrollTo(Self.tagsAnchor, anchor: .bottom) }
         }
     }
 
@@ -354,22 +373,30 @@ struct PlaceFormView: View {
     /// first, then the ones containing it, each alphabetical. At most eight, to keep the form in view.
     private var suggestedTags: [TagCount] {
         let typed = newTag.trimmingCharacters(in: .whitespaces)
-        let open = (libraryTags ?? []).filter { tag in !tags.contains { $0.caseInsensitiveCompare(tag.name) == .orderedSame } }
+        let open = (libraryTags ?? []).filter { !hasTag($0.name) }
         guard !typed.isEmpty else { return Array(open.sorted { $0.count > $1.count }.prefix(8)) }
         let starts = open.filter { $0.name.lowercased().hasPrefix(typed.lowercased()) }
         let contains = open.filter { !$0.name.lowercased().hasPrefix(typed.lowercased()) && $0.name.localizedCaseInsensitiveContains(typed) }
         return Array((starts + contains).prefix(8))
     }
 
-    private func addTag() { add(newTag) }
-
-    /// Adds a tag, spelt as the library already has it when only the case differs, so "Food" and
-    /// "food" don't become two tags.
-    private func add(_ typed: String) {
-        let trimmed = typed.trimmingCharacters(in: .whitespaces)
-        let tag = libraryTags?.first { $0.name.caseInsensitiveCompare(trimmed) == .orderedSame }?.name ?? trimmed
-        if !tag.isEmpty, !tags.contains(tag) { tags.append(tag) }
+    /// Adds what's typed, spelt as the library already has it when only the case differs, so
+    /// "Food" and "food" don't become two tags; nothing when the place has it in any case.
+    private func addTag() {
+        let typed = newTag.trimmingCharacters(in: .whitespaces)
         newTag = ""
+        guard !typed.isEmpty, !hasTag(typed) else { return }
+        tags.append(libraryTags?.first { $0.name.caseInsensitiveCompare(typed) == .orderedSame }?.name ?? typed)
+    }
+
+    /// Adds a suggested tag as the library spells it, even when the library has it in two spellings.
+    private func pick(_ tag: String) {
+        newTag = ""
+        if !tags.contains(tag) { tags.append(tag) }
+    }
+
+    private func hasTag(_ tag: String) -> Bool {
+        tags.contains { $0.caseInsensitiveCompare(tag) == .orderedSame }
     }
 
     // MARK: Photos
