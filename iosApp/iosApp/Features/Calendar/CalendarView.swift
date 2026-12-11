@@ -77,8 +77,7 @@ struct CalendarView: View {
             if event.type == "visit" {
                 PlaceView(placeId: event.resourceId, name: event.title)
             } else {
-                TripView(collectionId: event.collectionId ?? event.resourceId, name: event.title,
-                         subtitle: DayRange(start: Self.day(event.start), end: Self.day(event.end))?.shortText ?? "")
+                TripView(collectionId: event.collectionId ?? event.resourceId, name: event.tripName, subtitle: event.days)
             }
         }
         .refreshable { vm.load() }

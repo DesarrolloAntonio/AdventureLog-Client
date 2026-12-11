@@ -53,7 +53,9 @@ fun ItineraryItemPicker(
     collection: Collection,
     dayLabel: String,
     onPick: (ItineraryItemKind, String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** Server 0.14 takes only notes and lists for the whole trip; anything else answers 400. */
+    notesAndListsOnly: Boolean = false
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -76,21 +78,23 @@ fun ItineraryItemPicker(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Anything in this collection can go here",
+                        text = if (notesAndListsOnly) "Notes and lists can go here" else "Anything in this collection can go here",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            group("Places", collection.locations.map { it.id to it.name }, ItineraryItemKind.LOCATION, onPick)
-            group(
-                "Transport",
-                collection.transportations.map { it.id to it.name },
-                ItineraryItemKind.TRANSPORTATION,
-                onPick
-            )
-            group("Lodging", collection.lodging.map { it.id to it.name }, ItineraryItemKind.LODGING, onPick)
+            if (!notesAndListsOnly) {
+                group("Places", collection.locations.map { it.id to it.name }, ItineraryItemKind.LOCATION, onPick)
+                group(
+                    "Transport",
+                    collection.transportations.map { it.id to it.name },
+                    ItineraryItemKind.TRANSPORTATION,
+                    onPick
+                )
+                group("Lodging", collection.lodging.map { it.id to it.name }, ItineraryItemKind.LODGING, onPick)
+            }
             group("Notes", collection.notes.map { it.id to it.name }, ItineraryItemKind.NOTE, onPick)
             group(
                 "Checklists",
@@ -99,7 +103,16 @@ fun ItineraryItemPicker(
                 onPick
             )
 
-            if (collection.isEmptyOfItems()) {
+            if (notesAndListsOnly && collection.notes.isEmpty() && collection.checklists.isEmpty()) {
+                item {
+                    Text(
+                        text = "This trip has no notes or lists yet.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 24.dp)
+                    )
+                }
+            } else if (collection.isEmptyOfItems()) {
                 item {
                     Text(
                         text = "This collection has nothing in it yet.",

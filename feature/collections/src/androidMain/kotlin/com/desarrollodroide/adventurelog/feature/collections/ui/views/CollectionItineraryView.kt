@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,6 +35,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -78,9 +80,9 @@ fun CollectionItineraryView(
             AutoGenerateCard(isWorking = isWorking, onAutoGenerate = onAutoGenerate)
         }
 
-        TripContextCard(
+        TripWideCard(
             items = itinerary.tripContext,
-            onAdd = { onAddToDay(null, "trip context") },
+            onAdd = { onAddToDay(null, "the whole trip") },
             onRemove = onRemoveEntry
         )
 
@@ -123,12 +125,24 @@ private fun AutoGenerateCard(isWorking: Boolean, onAutoGenerate: () -> Unit) {
     }
 }
 
+/**
+ * What belongs to the whole trip rather than one day of it, the web's "Trip-wide". Empty, it is a
+ * single line to add something, as the web shows the section only when it has something in it.
+ */
 @Composable
-private fun TripContextCard(
+private fun TripWideCard(
     items: List<ItineraryItem>,
     onAdd: () -> Unit,
     onRemove: (String) -> Unit
 ) {
+    if (items.isEmpty()) {
+        TextButton(onClick = onAdd) {
+            Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Add something for the whole trip")
+        }
+        return
+    }
     ItineraryCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -137,23 +151,19 @@ private fun TripContextCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Trip context",
+                    text = "Trip-wide",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "Belongs to the trip, not to one day of it",
+                    text = "For the whole trip, not one day of it",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             AddButton(onAdd)
         }
-        if (items.isEmpty()) {
-            EmptyLine("Nothing here yet")
-        } else {
-            items.forEach { ItemRow(it, onRemove) }
-        }
+        items.forEach { ItemRow(it, onRemove) }
     }
 }
 

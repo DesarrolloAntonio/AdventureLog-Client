@@ -294,7 +294,7 @@ struct TripView: View {
                     }
                     }
                     .contextMenu {
-                        addToPlan(item, days: plan.days)
+                        addToPlan(item, days: plan.days, plannedByDays: plan.plannedByDays)
                         if case .place(let place) = item { placeActions(place) }
                     }
                 }
@@ -355,9 +355,12 @@ struct TripView: View {
 
     /// Puts something that has no day on the plan: for the whole trip, or on one of its days.
     @ViewBuilder
-    private func addToPlan(_ item: Unplanned, days: [ItineraryDay]) -> some View {
+    private func addToPlan(_ item: Unplanned, days: [ItineraryDay], plannedByDays: Bool) -> some View {
         Menu("Add to the Plan", systemImage: "calendar.badge.plus") {
-            Button("For the Whole Trip") { vm.addToItinerary(kind: item.kind, itemId: item.itemId, date: nil) }
+            // Server 0.14 takes only notes and lists for the whole trip; these are places, journeys and stays.
+            if !plannedByDays {
+                Button("For the Whole Trip") { vm.addToItinerary(kind: item.kind, itemId: item.itemId, date: nil) }
+            }
             ForEach(days, id: \.dayNumber) { day in
                 Button(dayLabel(day)) { vm.addToItinerary(kind: item.kind, itemId: item.itemId, date: String(describing: day.date)) }
             }
@@ -385,11 +388,13 @@ struct TripView: View {
                         .buttonStyle(.plain)
                     } else if let edit = edit(for: item, in: collection) {
                         Button { form = edit } label: {
-                            TripRow(kind: item.kind, title: item.title, subtitle: item.subtitle, last: last, chevron: true)
+                            TripRow(kind: item.kind, title: item.title, subtitle: item.subtitle, last: last, chevron: true,
+                                    markdown: item.kind == .note)
                         }
                         .buttonStyle(.plain)
                     } else {
-                        TripRow(kind: item.kind, title: item.title, subtitle: item.subtitle, last: last, chevron: false)
+                        TripRow(kind: item.kind, title: item.title, subtitle: item.subtitle, last: last, chevron: false,
+                                markdown: item.kind == .note)
                     }
                 }
                 // Off the plan only: the place, journey or note itself stays on the trip.
@@ -690,6 +695,9 @@ private struct TripRow: View {
     let chevron: Bool
     /// A place's row shows its photo where the others have a dot.
     var place: Location? = nil
+    /// Whether [subtitle] is Markdown (a note's content), drawn as a one-line preview rather than
+    /// with its asterisks and brackets.
+    var markdown = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -704,7 +712,7 @@ private struct TripRow: View {
             HStack {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).foregroundStyle(Theme.ink)
-                    Text([showsKind ? kindName : nil, subtitle].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                    Text(detail)
                         .font(.footnote).foregroundStyle(Theme.muted).lineLimit(2)
                 }
                 Spacer(minLength: 8)
@@ -721,6 +729,13 @@ private struct TripRow: View {
         .padding(.horizontal, 16)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
+    }
+
+    private var detail: AttributedString {
+        let kind = showsKind ? kindName : nil
+        guard let subtitle, !subtitle.isEmpty else { return AttributedString(kind ?? "") }
+        let text = markdown ? MarkdownText.preview(subtitle) : AttributedString(subtitle)
+        return kind.map { AttributedString("\($0) · ") + text } ?? text
     }
 
     private var dot: Color {
