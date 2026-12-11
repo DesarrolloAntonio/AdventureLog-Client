@@ -48,6 +48,9 @@ struct PlaceFormView: View {
     @State private var currency = "USD"
     @State private var tags: [String] = []
     @State private var newTag = ""
+    /// The tags the rest of the library uses, read the first time the tag field is focused.
+    @State private var libraryTags: [TagCount]?
+    @FocusState private var typingTag: Bool
     /// The New Category alert, and the name of one just created, to pick once the list has it.
     @State private var creatingCategory = false
     @State private var newCategoryName = ""
@@ -313,18 +316,58 @@ struct PlaceFormView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .submitLabel(.done)
+                        .focused($typingTag)
                         .onSubmit(addTag)
                     if !newTag.trimmingCharacters(in: .whitespaces).isEmpty {
                         Button("Add", action: addTag).font(.subheadline.weight(.semibold))
                     }
                 }
                 .padding(.horizontal, 16).frame(minHeight: 50)
+                if typingTag {
+                    ForEach(suggestedTags, id: \.name) { tag in
+                        Divider().padding(.leading, 48)
+                        Button { add(tag.name) } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "tag").foregroundStyle(Theme.muted).frame(width: 22)
+                                Text(tag.name).foregroundStyle(Theme.ink)
+                                Spacer(minLength: 8)
+                                Text(tag.count == 1 ? "1 place" : "\(tag.count) places")
+                                    .font(.footnote).foregroundStyle(Theme.muted)
+                            }
+                            .padding(.horizontal, 16).frame(minHeight: 44)
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Add \(tag.name), on \(tag.count) places")
+                    }
+                }
             }
+        }
+        .animation(.snappy, value: typingTag)
+        .onChange(of: typingTag) {
+            guard typingTag, libraryTags == nil else { return }
+            Task { libraryTags = (try? await IosTags.shared.library()) ?? [] }
         }
     }
 
-    private func addTag() {
-        let tag = newTag.trimmingCharacters(in: .whitespaces)
+    /// The library's tags not on this place yet, narrowed to what's typed: names starting with it
+    /// first, then the ones containing it, each alphabetical. At most eight, to keep the form in view.
+    private var suggestedTags: [TagCount] {
+        let typed = newTag.trimmingCharacters(in: .whitespaces)
+        let open = (libraryTags ?? []).filter { tag in !tags.contains { $0.caseInsensitiveCompare(tag.name) == .orderedSame } }
+        guard !typed.isEmpty else { return Array(open.sorted { $0.count > $1.count }.prefix(8)) }
+        let starts = open.filter { $0.name.lowercased().hasPrefix(typed.lowercased()) }
+        let contains = open.filter { !$0.name.lowercased().hasPrefix(typed.lowercased()) && $0.name.localizedCaseInsensitiveContains(typed) }
+        return Array((starts + contains).prefix(8))
+    }
+
+    private func addTag() { add(newTag) }
+
+    /// Adds a tag, spelt as the library already has it when only the case differs, so "Food" and
+    /// "food" don't become two tags.
+    private func add(_ typed: String) {
+        let trimmed = typed.trimmingCharacters(in: .whitespaces)
+        let tag = libraryTags?.first { $0.name.caseInsensitiveCompare(trimmed) == .orderedSame }?.name ?? trimmed
         if !tag.isEmpty, !tags.contains(tag) { tags.append(tag) }
         newTag = ""
     }
