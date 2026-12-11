@@ -104,41 +104,87 @@ struct TripStats: View {
             .padding(16)
             .mistCard()
 
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                tile("Days", "\(s.totalDays)", "calendar", .amber, detail: s.activeDays > 0 ? "\(s.activeDays) with plans" : nil)
-                tile("Visits", "\(s.visits)", "figure.walk", .green)
-                tile("Nights", "\(s.nights)", "moon.stars", .coral, detail: "\(s.stays) \(s.stays == 1 ? "stay" : "stays")")
-                tile("Journeys", "\(s.transportations)", "airplane", .blue)
-                tile("Photos", "\(s.photos)", "photo", .mint)
-                tile("Travellers", "\(s.travellers)", "person.2", .teal)
-                tile("Notes", "\(s.notes)", "note.text", .amber)
-                tile("Lists", "\(s.checklists)", "checklist", .green)
-            }
+            // Android's groups, in Android's order, drawn as grouped lists: the tiles they replace
+            // left half of each one empty and cut their captions short at large text sizes.
+            group("Trip", [
+                Figure("Places visited", "\(s.placesVisited)", "figure.walk", .green),
+                Figure("Photos", "\(s.photos)", "photo", .mint),
+                Figure("Countries", "\(s.countries.count)", "globe.europe.africa", .blue,
+                       detail: "\(count(s.regions.count, "region")) · \(count(s.cities.count, "city", "cities"))"),
+                Figure("Travellers", "\(s.travellers)", "person.2", .teal),
+            ])
 
             if !s.countries.isEmpty || !s.regions.isEmpty || !s.cities.isEmpty {
-                SectionLabel(text: "Where you have been")
-                VStack(alignment: .leading, spacing: 0) {
-                    geography("Countries", s.countries)
-                    geography("Regions", s.regions)
-                    geography("Cities", s.cities)
+                VStack(alignment: .leading, spacing: 8) {
+                    SectionLabel(text: "Where it went")
+                    VStack(alignment: .leading, spacing: 0) {
+                        geography("Countries", s.countries)
+                        geography("Regions", s.regions)
+                        geography("Cities", s.cities)
+                    }
+                    .mistCard()
                 }
-                .mistCard()
             }
+
+            group("Timeline", [
+                Figure("Days", "\(s.totalDays)", "calendar", .amber),
+                Figure("Days with plans", "\(s.activeDays)", "calendar.badge.checkmark", .amber),
+                Figure("Visits", "\(s.visits)", "mappin.and.ellipse", .green),
+                Figure("Nights", "\(s.nights)", "moon.stars", .coral, detail: count(Int(s.stays), "stay")),
+            ])
+
+            group("Contents", [
+                Figure("Places", "\(s.placesTotal)", "mappin", .teal),
+                Figure("Journeys", "\(s.transportations)", "airplane", .blue),
+                Figure("Stays", "\(s.stays)", "bed.double", .coral),
+                Figure("Notes", "\(s.notes)", "note.text", .amber),
+                Figure("Lists", "\(s.checklists)", "checklist", .green),
+                Figure("Photos", "\(s.photos)", "photo", .mint),
+            ])
+
             Text("Photos and places count only what you have visited, as the web does.")
                 .font(.footnote).foregroundStyle(Theme.faint).padding(.horizontal, 6)
         }
     }
 
-    private func tile(_ title: String, _ value: String, _ icon: String, _ tone: Theme.Tone, detail: String? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ToneBadge(systemImage: icon, tone: tone, size: 30)
-            Text(value).font(.title2.weight(.bold)).foregroundStyle(Theme.ink).monospacedDigit()
-            Text(detail.map { "\(title) · \($0)" } ?? title).font(.footnote).foregroundStyle(Theme.muted).lineLimit(1)
+    private struct Figure {
+        let title: String
+        let value: String
+        let icon: String
+        let tone: Theme.Tone
+        var detail: String?
+        init(_ title: String, _ value: String, _ icon: String, _ tone: Theme.Tone, detail: String? = nil) {
+            self.title = title; self.value = value; self.icon = icon; self.tone = tone; self.detail = detail
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .mistCard()
-        .accessibilityElement(children: .combine)
+    }
+
+    /// A titled card of rows: the figure's name on the left, its number on the right.
+    private func group(_ title: String, _ figures: [Figure]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionLabel(text: title)
+            VStack(spacing: 0) {
+                ForEach(Array(figures.enumerated()), id: \.offset) { index, figure in
+                    if index > 0 { Divider().padding(.leading, 56) }
+                    HStack(spacing: 12) {
+                        ToneBadge(systemImage: figure.icon, tone: figure.tone, size: 28)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(figure.title).foregroundStyle(Theme.ink)
+                            if let detail = figure.detail { Text(detail).font(.footnote).foregroundStyle(Theme.muted) }
+                        }
+                        Spacer(minLength: 8)
+                        Text(figure.value).font(.title3.weight(.semibold)).foregroundStyle(Theme.ink).monospacedDigit()
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .mistCard()
+        }
+    }
+
+    private func count(_ n: Int, _ one: String, _ many: String? = nil) -> String {
+        "\(n) \(n == 1 ? one : (many ?? one + "s"))"
     }
 
     @ViewBuilder
