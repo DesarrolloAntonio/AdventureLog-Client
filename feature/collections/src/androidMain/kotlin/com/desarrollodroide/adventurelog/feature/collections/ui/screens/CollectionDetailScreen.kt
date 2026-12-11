@@ -71,6 +71,7 @@ import com.desarrollodroide.adventurelog.feature.collections.ui.components.Colle
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionViewSwitcher
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsTabs
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.ItineraryItemPicker
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.plannedByDays
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.arrowDates
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.collectionMoment
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.ticketDateRange
@@ -327,7 +328,8 @@ fun CollectionDetailScreen(
                 onPick = { kind, itemId ->
                     viewModel.addToItinerary(kind, itemId, target.date)
                 },
-                onDismiss = viewModel::dismissItineraryPicker
+                onDismiss = viewModel::dismissItineraryPicker,
+                notesAndListsOnly = target.date == null && collection.plannedByDays()
             )
         }
     }

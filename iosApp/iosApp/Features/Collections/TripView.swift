@@ -294,7 +294,7 @@ struct TripView: View {
                     }
                     }
                     .contextMenu {
-                        addToPlan(item, days: plan.days)
+                        addToPlan(item, days: plan.days, plannedByDays: plan.plannedByDays)
                         if case .place(let place) = item { placeActions(place) }
                     }
                 }
@@ -355,9 +355,12 @@ struct TripView: View {
 
     /// Puts something that has no day on the plan: for the whole trip, or on one of its days.
     @ViewBuilder
-    private func addToPlan(_ item: Unplanned, days: [ItineraryDay]) -> some View {
+    private func addToPlan(_ item: Unplanned, days: [ItineraryDay], plannedByDays: Bool) -> some View {
         Menu("Add to the Plan", systemImage: "calendar.badge.plus") {
-            Button("For the Whole Trip") { vm.addToItinerary(kind: item.kind, itemId: item.itemId, date: nil) }
+            // Server 0.14 takes only notes and lists for the whole trip; these are places, journeys and stays.
+            if !plannedByDays {
+                Button("For the Whole Trip") { vm.addToItinerary(kind: item.kind, itemId: item.itemId, date: nil) }
+            }
             ForEach(days, id: \.dayNumber) { day in
                 Button(dayLabel(day)) { vm.addToItinerary(kind: item.kind, itemId: item.itemId, date: String(describing: day.date)) }
             }
