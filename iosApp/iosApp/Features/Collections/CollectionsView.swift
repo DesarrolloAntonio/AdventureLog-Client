@@ -3,8 +3,10 @@ import ComposeApp
 
 /// Collections, laid out as Android's: a search field with Filter & sort beside it (a menu here),
 /// Mine / Shared / Archived / Invites under it, the trip status filter when one is on, then the
-/// collections in the chosen order as cards like Places' (cover, name, dates and size, where the
-/// trip stands), with their actions on a long press.
+/// collections. Ordered by date (iOS's default) they read as a travel diary, Claude Design's 2b:
+/// what is coming up as posters, folders in rows, the trips already made down a timeline by year.
+/// Ordered by name or by last update they are a plain list in that order. Their actions open on a
+/// long press.
 struct CollectionsView: View {
     @StateObject private var host = ViewModelHost()
     @State private var tab: CollectionsTab = .mine
@@ -24,7 +26,9 @@ struct CollectionsView: View {
     @State private var creating = false
     @State private var editingId: String?
     @State private var query = ""
-    @State private var sort = CollectionSortOptions(sortField: .updatedAt, sortDirection: .descending)
+    @State private var sort = Self.defaultSort
+    /// Whether the date order has been handed to the view model yet: it starts on Android's.
+    @State private var sortSet = false
     @State private var statusFilter: TripStatus?
 
     private var vm: CollectionsViewModel { host.owner.collectionsViewModel() }
@@ -79,7 +83,11 @@ struct CollectionsView: View {
         .navigationDestination(for: UltraSlimCollection.self) { TripView(collectionId: $0.id, name: $0.name, subtitle: dates($0)) }
         .sheet(isPresented: $creating) { CollectionFormView { presenter.refresh() } }
         .onChange(of: query) { _, v in vm.onSearchQueryChange(query: v.trimmingCharacters(in: .whitespaces)) }
-        .task { for await o in vm.sortOptions { sort = o } }
+        .task {
+            // The diary needs the list by date; Android's default is the last updated first.
+            if !sortSet { sortSet = true; applySort(Self.defaultSort.sortField, Self.defaultSort.sortDirection) }
+            for await o in vm.sortOptions { sort = o }
+        }
         .task { for await f in vm.statusFilter { statusFilter = f } }
         .sheet(isPresented: Binding(get: { editingId != nil }, set: { if !$0 { editingId = nil } })) {
             CollectionFormView(collectionId: editingId) { presenter.refresh() }
@@ -153,11 +161,8 @@ struct CollectionsView: View {
                                    description: Text("Group places into a trip, or into a folder of your own."))
         } else {
             // In the order the filter sheet sets (last updated, newest first, by default), as Android.
-            LazyVStack(spacing: 10) {
-                ForEach(Array(mine.enumerated()), id: \.element.id) { index, collection in
-                    row(collection)
-                        .onAppear { presenter.itemAccessed(index: Int32(index)) }
-                }
+            collectionsBody(mine) { shown in
+                if let index = mine.firstIndex(where: { $0.id == shown.id }) { presenter.itemAccessed(index: Int32(index)) }
             }
             if status.isLoadingMore {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 56)
@@ -169,7 +174,7 @@ struct CollectionsView: View {
 
     /// Sort and status away from the default, for the button's badge (the tab has its own picker).
     private var activeFilters: Int {
-        (statusFilter != nil ? 1 : 0) + (sort.sortField != .updatedAt || sort.sortDirection != .descending ? 1 : 0)
+        (statusFilter != nil ? 1 : 0) + (sort.sortField != Self.defaultSort.sortField || sort.sortDirection != Self.defaultSort.sortDirection ? 1 : 0)
     }
 
     static func statusName(_ status: TripStatus) -> String {
@@ -214,7 +219,7 @@ struct CollectionsView: View {
             if activeFilters > 0 {
                 Button("Reset", systemImage: "arrow.counterclockwise") {
                     vm.onStatusFilterChanged(status: nil)
-                    applySort(.updatedAt, .descending)
+                    applySort(Self.defaultSort.sortField, Self.defaultSort.sortDirection)
                 }
             }
         } label: {
@@ -223,6 +228,9 @@ struct CollectionsView: View {
         .disabled(tab == .invites)
         .accessibilityLabel(activeFilters > 0 ? "Filter and sort, \(activeFilters) on" : "Filter and sort")
     }
+
+    /// By date, newest first: the order the diary reads in.
+    private static let defaultSort = CollectionSortOptions(sortField: .startDate, sortDirection: .descending)
 
     private func applySort(_ field: CollectionSortField, _ direction: SortDirection) {
         vm.onSortOptionsChanged(options: CollectionSortOptions(sortField: field, sortDirection: direction))
@@ -254,6 +262,8 @@ struct CollectionsView: View {
                 query = ""
                 // resetFilters() also goes back to Mine; on Shared or Archived stay where you are.
                 if tab == .mine { vm.resetFilters() } else { vm.onStatusFilterChanged(status: nil) }
+                // resetFilters() puts back Android's order; iOS's is by date.
+                applySort(Self.defaultSort.sortField, Self.defaultSort.sortDirection)
             }
             .buttonStyle(.glass)
         }
@@ -277,9 +287,7 @@ struct CollectionsView: View {
                 description: Text(tab == .shared ? "Collections other people share with you show up here." : "Collections you archive wait here.")
             )
         } else {
-            LazyVStack(spacing: 10) {
-                ForEach(collections, id: \.id) { collection in row(collection) }
-            }
+            collectionsBody(collections)
         }
     }
 
@@ -320,25 +328,87 @@ struct CollectionsView: View {
 
     // MARK: Shared pieces
 
-    /// A collection as Places draws a place: its cover, the name, "5–9 Sep · 2 places" and where
-    /// the trip stands. A folder (no dates) has no tag: every collection without dates said
-    /// "Folder", which told nothing. Its actions open on a long press.
-    private func row(_ collection: UltraSlimCollection) -> some View {
-        NavigationLink(value: collection) {
-            ThumbCard(title: collection.name, detail: dates(collection)) {
-                RemoteImage(url: collection.featuredImage) {
-                    Rectangle().fill(Theme.Tone.teal.fill)
-                        .overlay(Image(systemName: "rectangle.stack").font(.title3).foregroundStyle(Theme.Tone.teal.ink))
+    /// The collections as a travel diary: what is coming up as posters to swipe through, soonest
+    /// first; folders in rows of their own; the trips already made down a timeline by year,
+    /// newest first. `onShow` tells the paged list how far down the reader has got.
+    @ViewBuilder
+    private func collectionsBody(_ collections: [UltraSlimCollection], onShow: @escaping (UltraSlimCollection) -> Void = { _ in }) -> some View {
+        if sort.sortField == .startDate {
+            diary(collections, newestFirst: sort.sortDirection == .descending, onShow: onShow)
+        } else {
+            plainRows(collections, onShow: onShow)
+        }
+    }
+
+    /// Ordered by name or by last update: one row each, in that order, on a single card.
+    private func plainRows(_ collections: [UltraSlimCollection], onShow: @escaping (UltraSlimCollection) -> Void) -> some View {
+        LazyVStack(spacing: 0) {
+            ForEach(Array(collections.enumerated()), id: \.element.id) { index, c in
+                link(c, radius: 14) { CollectionRow(collection: c) }.onAppear { onShow(c) }
+                if index < collections.count - 1 { Divider().padding(.leading, 70) }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 4)
+        .mistCard()
+    }
+
+    @ViewBuilder
+    private func diary(_ collections: [UltraSlimCollection], newestFirst: Bool, onShow: @escaping (UltraSlimCollection) -> Void) -> some View {
+        let upcoming = collections.filter { $0.status == .upcoming || $0.status == .inProgress }
+            .sorted { ($0.startDate ?? "") < ($1.startDate ?? "") }
+        let folders = collections.filter { $0.status == .folder }
+        let made = collections.filter { $0.status == .completed }
+            .sorted { newestFirst ? ($0.startDate ?? "") > ($1.startDate ?? "") : ($0.startDate ?? "") < ($1.startDate ?? "") }
+        let years = Dictionary(grouping: made) { String(($0.startDate ?? "").prefix(4)) }
+        VStack(alignment: .leading, spacing: 14) {
+            if !upcoming.isEmpty {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Coming up").font(.title3.weight(.bold)).foregroundStyle(Theme.ink)
+                    Spacer()
+                    Text(upcoming.count == 1 ? "1 trip" : "\(upcoming.count) trips")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
                 }
-            } tag: {
-                if collection.status != .folder {
-                    let look = Self.statusLook(collection.status)
-                    ToneTag(text: Self.statusName(collection.status), tone: look.tone, systemImage: look.image)
+                .padding(.horizontal, 4)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 12) {
+                        ForEach(upcoming, id: \.id) { c in
+                            link(c, radius: 24) { CollectionPoster(collection: c) }.onAppear { onShow(c) }
+                        }
+                    }
+                    .scrollTargetLayout()
+                }
+                .scrollTargetBehavior(.viewAligned)
+                .contentMargins(.horizontal, 16, for: .scrollContent)
+                .scrollClipDisabled()
+                .padding(.horizontal, -16)
+            }
+            ForEach(folders, id: \.id) { c in
+                link(c, radius: 18) { FolderRow(collection: c) }.onAppear { onShow(c) }
+            }
+            ForEach(years.keys.sorted(by: newestFirst ? (>) : (<)), id: \.self) { year in
+                let trips = years[year] ?? []
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(year).font(.title.weight(.heavy)).foregroundStyle(Theme.ink)
+                        Text(trips.count == 1 ? "1 trip" : "\(trips.count) trips").font(.subheadline).foregroundStyle(Theme.muted)
+                    }
+                    .padding(.horizontal, 4)
+                    .padding(.top, 4)
+                    ForEach(trips, id: \.id) { c in
+                        link(c, radius: 12) { TimelineRow(collection: c) }.onAppear { onShow(c) }
+                    }
                 }
             }
         }
-        .buttonStyle(.plain)
-        .contextMenu { menu(collection) }
+    }
+
+    /// A collection that opens its trip on a tap and its actions on a long press.
+    private func link<Content: View>(_ collection: UltraSlimCollection, radius: CGFloat, @ViewBuilder _ content: () -> Content) -> some View {
+        NavigationLink(value: collection) { content() }
+            .buttonStyle(.plain)
+            .contentShape(.contextMenuPreview, .rect(cornerRadius: radius, style: .continuous))
+            .contextMenu { menu(collection) }
     }
 
     @ViewBuilder
@@ -390,4 +460,235 @@ func dates(_ collection: UltraSlimCollection) -> String {
     let places = collection.adventureCount == 1 ? "1 place" : "\(collection.adventureCount) places"
     guard let range = DayRange(start: collection.startDate, end: collection.endDate) else { return places }
     return "\(range.shortText) · \(places)"
+}
+
+/// A trip coming up as a poster: the cover photo with the name over a dark fade, or, without one,
+/// the day it starts in large type on a Coast Mist wash; how soon it starts in a pill on top.
+private struct CollectionPoster: View {
+    let collection: UltraSlimCollection
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let photo = !(collection.featuredImage ?? "").isEmpty
+        let large = typeSize.isAccessibilitySize
+        Color.clear
+            .frame(width: large ? 300 : 196, height: large ? 320 : 244)
+            .overlay { RemoteImage(url: collection.featuredImage) { DiaryCover(collection: collection, poster: true) } }
+            .overlay {
+                if photo {
+                    LinearGradient(colors: [.black.opacity(0), .black.opacity(0.78)], startPoint: UnitPoint(x: 0.5, y: 0.38), endPoint: .bottom)
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                Label(soon(collection) ?? "", systemImage: collection.status == .inProgress ? "location.fill" : "airplane")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(Color(light: 0x0B5F67, dark: 0x0B5F67))
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(.white.opacity(0.86), in: .capsule)
+                    .padding(12)
+            }
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(collection.name).font(.title3.weight(.heavy)).lineLimit(2)
+                        .foregroundStyle(photo ? .white : Theme.ink)
+                    Text(when).font(.footnote.weight(.medium)).lineLimit(1)
+                        .foregroundStyle(photo ? .white.opacity(0.88) : Theme.muted)
+                }
+                .padding(14)
+            }
+            .clipShape(.rect(cornerRadius: 24, style: .continuous))
+            .shadow(color: .black.opacity(0.08), radius: 9, y: 6)
+    }
+
+    /// "Jan 15 – 20 · 6 places": no year, the pill already says how soon.
+    private var when: String {
+        let places = collection.adventureCount == 1 ? "1 place" : "\(collection.adventureCount) places"
+        guard case let .range(a, b)? = DayRange(start: collection.startDate, end: collection.endDate) else { return places }
+        let days = Calendar.current.isDate(a, inSameDayAs: b)
+            ? a.formatted(.dateTime.day().month(.abbreviated))
+            : (a..<b).formatted(Date.IntervalFormatStyle().day().month(.abbreviated))
+        return "\(days) · \(places)"
+    }
+}
+
+/// A folder: no dates, so no place on the timeline; a row of its own with its size.
+private struct FolderRow: View {
+    let collection: UltraSlimCollection
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "folder").font(.body.weight(.semibold)).foregroundStyle(Theme.accent)
+            Text(collection.name).font(.callout.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
+            Spacer(minLength: 8)
+            Text(collection.adventureCount == 1 ? "1 place" : "\(collection.adventureCount) places")
+                .font(.subheadline).foregroundStyle(Theme.muted)
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.glyph)
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 52)
+        .mistCard(radius: 18)
+    }
+}
+
+/// A trip already made on the year's timeline: the day it started, a dot on the spine, its cover
+/// with two more behind it (an album, not a single place), the name and how long it lasted.
+private struct TimelineRow: View {
+    let collection: UltraSlimCollection
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let start = collection.startDate.flatMap(DayRange.day)
+        if typeSize.isAccessibilitySize {
+            // No room for the date column and the spine: the date joins the line under the name.
+            VStack(alignment: .leading, spacing: 6) {
+                StackedCover(side: 80, radius: 14) {
+                    RemoteImage(url: collection.featuredImage, thumbnail: 80) { DiaryCover(collection: collection, poster: false) }
+                }
+                Text(collection.name).font(.callout.weight(.semibold)).foregroundStyle(Theme.ink)
+                Text([start.map { $0.formatted(.dateTime.day().month(.abbreviated)) }, length].compactMap { $0 }.joined(separator: " · "))
+                    .font(.subheadline).foregroundStyle(Theme.muted)
+            }
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+        } else {
+            timeline(start)
+        }
+    }
+
+    private func timeline(_ start: Date?) -> some View {
+        HStack(spacing: 10) {
+            VStack(spacing: 3) {
+                Text(start.map { $0.formatted(.dateTime.month(.abbreviated)).uppercased() } ?? "")
+                    .font(.caption2.weight(.bold)).tracking(1).foregroundStyle(Theme.accent)
+                Text(start.map { $0.formatted(.dateTime.day()) } ?? "").font(.title3.weight(.bold)).foregroundStyle(Theme.ink)
+            }
+            .frame(width: 40)
+            ZStack {
+                Rectangle().fill(Theme.accent.opacity(0.2)).frame(width: 2).frame(maxHeight: .infinity)
+                Circle().fill(Theme.accent).frame(width: 10, height: 10)
+                    .background(Circle().fill(Color(light: 0xEEF2F2, dark: 0x0C1518)).padding(-3))
+            }
+            .frame(width: 14)
+            StackedCover(side: 60, radius: 12) {
+                RemoteImage(url: collection.featuredImage, thumbnail: 60) { DiaryCover(collection: collection, poster: false) }
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(collection.name).font(.callout.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
+                Text(length).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(minHeight: 76)
+        .fixedSize(horizontal: false, vertical: true)
+        .contentShape(.rect)
+    }
+
+    /// "9 days · 3 places": how long it lasted rather than its dates again.
+    private var length: String {
+        let places = collection.adventureCount == 1 ? "1 place" : "\(collection.adventureCount) places"
+        guard let range = DayRange(start: collection.startDate, end: collection.endDate) else { return places }
+        let days = range.nights + 1
+        return "\(days == 1 ? "1 day" : "\(days) days") · \(places)"
+    }
+}
+
+/// A cover with two more peeking out behind it, the way an album reads as many photos.
+private struct StackedCover<Content: View>: View {
+    let side: CGFloat
+    let radius: CGFloat
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        content
+            .frame(width: side, height: side)
+            .clipShape(.rect(cornerRadius: radius, style: .continuous))
+            .background(alignment: .top) {
+                ZStack(alignment: .top) {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.accent.opacity(0.12))
+                        .frame(width: side - 16, height: 18).offset(y: -6)
+                    RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.accent.opacity(0.24))
+                        .frame(width: side - 8, height: 18).offset(y: -3)
+                }
+            }
+            .padding(.top, 6)
+    }
+}
+
+/// The cover of a collection without photos: a Coast Mist wash with the day it starts (a folder
+/// shows a folder), rather than an empty square.
+private struct DiaryCover: View {
+    let collection: UltraSlimCollection
+    let poster: Bool
+
+    private static let washes: [(UInt32, UInt32, UInt32, UInt32)] = [
+        (0xFCE4D6, 0xF4CBB6, 0x3D2D2A, 0x2B201E),
+        (0xDEE9FB, 0xC2D5F4, 0x22314B, 0x172238),
+        (0xD7F2EB, 0xB6E2D6, 0x1D3B37, 0x122926),
+    ]
+
+    var body: some View {
+        let wash = Self.washes[collection.name.unicodeScalars.reduce(0) { $0 + Int($1.value) } % Self.washes.count]
+        let ink = Color(light: 0x0B5F67, dark: 0xA6E3E8)
+        let start = collection.startDate.flatMap(DayRange.day)
+        LinearGradient(colors: [Color(light: wash.0, dark: wash.2), Color(light: wash.1, dark: wash.3)],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
+            .overlay(alignment: poster ? .top : .center) {
+                if let start {
+                    VStack(spacing: poster ? 4 : 2) {
+                        Text(start.formatted(.dateTime.month(.abbreviated)).uppercased())
+                            .font(.system(size: poster ? 14 : 9, weight: .bold)).tracking(poster ? 2.2 : 0.9)
+                        Text(start.formatted(.dateTime.day()))
+                            .font(.system(size: poster ? 92 : 22, weight: poster ? .heavy : .bold))
+                            .tracking(poster ? -4 : 0)
+                    }
+                    .foregroundStyle(ink)
+                    .padding(.top, poster ? 44 : 0)
+                } else {
+                    Image(systemName: "folder").font(.system(size: poster ? 44 : 22)).foregroundStyle(ink)
+                }
+            }
+    }
+}
+
+/// A collection in a plain list (ordered by name or by last update): its stacked cover, the name,
+/// "Sep 5 – 9 · 2 places", and on the right how soon it starts when it has not yet.
+private struct CollectionRow: View {
+    let collection: UltraSlimCollection
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 13))
+        layout {
+            StackedCover(side: 56, radius: 11) {
+                RemoteImage(url: collection.featuredImage, thumbnail: 56) { DiaryCover(collection: collection, poster: false) }
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(collection.name).font(.body.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
+                Text(collection.status == .folder ? "Folder · \(dates(collection))" : dates(collection))
+                    .font(.subheadline).foregroundStyle(Theme.muted).lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let soon = soon(collection) {
+                Text(soon).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
+            }
+        }
+        .padding(.vertical, 10)
+        .contentShape(.rect)
+    }
+}
+
+/// How soon a trip starts, said only when there is news: "In 8 days", "Tomorrow", "Today", "Now".
+private func soon(_ collection: UltraSlimCollection) -> String? {
+    switch collection.status {
+    case .inProgress: return "Now"
+    case .upcoming:
+        switch collection.daysUntilStart?.intValue {
+        case nil: return "Upcoming"
+        case 0: return "Today"
+        case 1: return "Tomorrow"
+        case let days?: return "In \(days) days"
+        }
+    default: return nil
+    }
 }
