@@ -237,6 +237,18 @@ class CollectionItineraryTest {
         ).itinerary()
         assertTrue(dayBased.isEmpty)
         assertFalse(dayBased.canAutoGenerate)
+        assertTrue(dayBased.plannedByDays)
+    }
+
+    @Test
+    fun aTripKeyedByDateIsNotPlannedByDays() {
+        // 0.13 names a day by its date and has no day numbers.
+        val byDate = testCollection(
+            startDate = "2025-09-12",
+            endDate = "2025-09-13",
+            itineraryDays = listOf(testItineraryDayNote("2025-09-13", name = "Sacred Valley"))
+        ).itinerary()
+        assertFalse(byDate.plannedByDays)
     }
 
     @Test

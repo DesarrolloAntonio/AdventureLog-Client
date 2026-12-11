@@ -53,7 +53,12 @@ data class CollectionItinerary(
      * True when there are dated records to build an itinerary out of, on a trip the server will
      * build. It refuses to generate from nothing, and 0.14 refuses trips planned by days.
      */
-    val canAutoGenerate: Boolean
+    val canAutoGenerate: Boolean,
+    /**
+     * Server 0.14 numbers the days of every dated trip. Such a trip cannot be built in one go, and
+     * only its notes and lists can be trip-wide ("Only notes and checklists can be trip-wide").
+     */
+    val plannedByDays: Boolean = false
 )
 
 fun Collection.itinerary(): CollectionItinerary {
@@ -86,11 +91,15 @@ fun Collection.itinerary(): CollectionItinerary {
         tripContext = itinerary.filter { it.isGlobal }.toItems(this),
         ideas = itinerary.filter { !it.isGlobal && it.date == null && it.dayIndex == null }.toItems(this),
         isEmpty = itinerary.isEmpty(),
-        // Server 0.14 numbers the days of every dated trip and refuses to build those ("This trip
-        // is planned by days"), so the offer is for 0.13's date-keyed trips only.
-        canAutoGenerate = itinerary.isEmpty() && hasDatedRecords() && itineraryDays.none { it.index != null }
+        // Server 0.14 refuses to build a trip planned by days ("This trip is planned by days"), so
+        // the offer is for 0.13's date-keyed trips only.
+        canAutoGenerate = itinerary.isEmpty() && hasDatedRecords() && !plannedByDays(),
+        plannedByDays = plannedByDays()
     )
 }
+
+/** 0.14 gives each of a dated trip's days a number; 0.13 keys its few named days by date. */
+fun Collection.plannedByDays(): Boolean = itineraryDays.any { it.index != null }
 
 /** Whether anything in the collection carries a date the server could build a day out of. */
 private fun Collection.hasDatedRecords(): Boolean =
