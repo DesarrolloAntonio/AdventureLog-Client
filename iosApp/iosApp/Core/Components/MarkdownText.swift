@@ -74,7 +74,9 @@ struct MarkdownText: View {
             if span.italic { intent.insert(.emphasized) }
             if span.code { intent.insert(.code) }
             if !intent.isEmpty { piece.inlinePresentationIntent = intent }
-            if links, let link = span.link, let url = URL(string: link) {
+            // Web pages only: the server keeps whatever was typed in a note.
+            if links, let link = span.link, WebLinksKt.isWebLink(url: link),
+               let url = URL(string: link.trimmingCharacters(in: .whitespaces)) {
                 piece.link = url
                 piece.underlineStyle = .single
             }

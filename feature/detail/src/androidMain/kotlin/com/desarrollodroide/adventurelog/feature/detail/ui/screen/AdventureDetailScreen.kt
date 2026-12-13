@@ -10,7 +10,7 @@ import com.desarrollodroide.adventurelog.feature.detail.ui.components.PlaceHeadl
 import com.desarrollodroide.adventurelog.feature.detail.ui.components.PlaceFactsStrip
 import com.desarrollodroide.adventurelog.feature.detail.ui.components.PlaceActionsToolbar
 import com.desarrollodroide.adventurelog.feature.ui.util.CANNOT_OPEN_LINK
-import com.desarrollodroide.adventurelog.feature.ui.util.tryOpenUri
+import com.desarrollodroide.adventurelog.feature.ui.util.tryOpenWebLink
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.background
@@ -113,9 +113,9 @@ fun AdventureDetailScreenRoute(
                     // The old callback reached a view model method that only wrote a log line,
                     // so the row had never opened anything.
                     onOpenMap = { _: String, _: String -> mapsFor = state.location },
-                    // The link is a plain external URL, so the platform handler is enough - it
-                    // used to be routed to a view model method that only printed it.
-                    onOpenLink = { url: String -> if (!uriHandler.tryOpenUri(url)) cannotOpen() },
+                    // The link is the server's (a website, a trail): a web page only. It used to be
+                    // routed to a view model method that only printed it.
+                    onOpenLink = { url: String -> if (!uriHandler.tryOpenWebLink(url)) cannotOpen() },
                     openingAttachmentId = openingAttachmentId,
                     onOpenAttachment = viewModel::openAttachment,
                     onShareLocation = { viewModel.shareLocation(state.location) },
