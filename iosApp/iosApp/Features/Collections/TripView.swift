@@ -8,7 +8,7 @@ import ComposeApp
 struct TripView: View {
     let collectionId: String
     let name: String
-    /// Shown under the title from the first frame, so the large title opens out (see PlaceView).
+    /// The dates shown under the name from the first frame, before the trip has loaded.
     var subtitle: String = ""
 
     enum Page: String, Hashable, CaseIterable { case items = "Items", itinerary = "Itinerary", map = "Map", stats = "Stats", nearby = "Nearby" }
@@ -50,6 +50,9 @@ struct TripView: View {
     @State private var collectionsLoading = false
     @State private var savingCollections = false
     @State private var collectionsError: String?
+    /// The heading's height, and whether it has scrolled under the bar, which then shows the name.
+    @State private var headingHeight: CGFloat = 80
+    @State private var headingHidden = false
     /// The itinerary's day: 0 for Trip, otherwise the day's number. Nil until picked: today on a
     /// trip under way, else the first day.
     @State private var dayPick: Int?
@@ -59,6 +62,7 @@ struct TripView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                heading
                 if let collection = state.collection {
                     TripHeader(collection: collection).padding(.bottom, 18)
                     // Five views, as on Android and the web: more than a segmented control holds.
@@ -92,11 +96,17 @@ struct TripView: View {
             .padding(.top, 4)
             .padding(.bottom, 120)
         }
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top > headingHeight
+        } action: { _, hidden in
+            withAnimation(.easeInOut(duration: 0.2)) { headingHidden = hidden }
+        }
         .mistBackground()
-        .navigationBarTitleDisplayMode(.large)
-        .opensLargeTitle()
-        .navigationTitle(state.collection?.name ?? name)
-        .navigationSubtitle(state.collection.map(Self.subtitle) ?? subtitle)
+        // The bar's large title stays on one line and cuts a long name short with an ellipsis,
+        // so the name is a heading in the page that wraps, and the bar shows it once the
+        // heading has scrolled away.
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(headingHidden ? title : "")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -203,6 +213,26 @@ struct TripView: View {
                 if case .error(let e) = onEnum(of: d) { message = e.message; vm.clearDeleteState() }
             }
         }
+    }
+
+    private var title: String { state.collection?.name ?? name }
+
+    /// The trip's name, as large as the bar's large title but wrapping, with its dates under it.
+    private var heading: some View {
+        let dates = state.collection.map(Self.subtitle) ?? subtitle
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.largeTitle.bold())
+                .foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if !dates.isEmpty {
+                Text(dates).font(.subheadline).foregroundStyle(Theme.muted)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, 14)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headingHeight = $0 }
     }
 
     /// "5–9 Sep · 4 nights · in 8 days"
