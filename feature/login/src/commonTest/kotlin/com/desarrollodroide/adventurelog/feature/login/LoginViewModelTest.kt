@@ -446,6 +446,28 @@ class LoginViewModelTest {
     }
 
     @Test
+    fun `an answer for another sign-in does not use up the one waiting`() = runTest(dispatcher) {
+        val logins = WithProviders()
+        val vm = typedServer(logins)
+        val opened = async { vm.browserRequests.first() }
+        vm.signInWithProvider(GITHUB)
+        testScheduler.advanceUntilIdle()
+        val state = opened.await().substringAfter("state=").substringBefore('&')
+
+        // An old tab, or a link someone planted: another state.
+        redirects.deliver("adventurelog://auth/callback?code=planted&state=not-$state")
+        testScheduler.advanceUntilIdle()
+        assertEquals(LoginUiState.Error(ProviderSignInUseCase.OTHER_SIGN_IN), vm.uiState.value)
+        assertTrue(logins.trades.isEmpty())
+
+        redirects.deliver("adventurelog://auth/callback?code=the-code&state=$state")
+        testScheduler.advanceUntilIdle()
+
+        assertIs<LoginUiState.Success>(vm.uiState.value)
+        assertEquals(listOf("https://qa.test" to "the-code"), logins.trades)
+    }
+
+    @Test
     fun `an answer nobody is waiting for is an error and not a sign-in`() = runTest(dispatcher) {
         val logins = WithProviders()
         val vm = typedServer(logins)
