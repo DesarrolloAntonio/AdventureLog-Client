@@ -1,8 +1,6 @@
 package com.desarrollodroide.adventurelog.core.domain.repository
 
 import com.desarrollodroide.adventurelog.core.constants.ThemeMode
-import com.desarrollodroide.adventurelog.core.model.LoginCredentials
-import com.desarrollodroide.adventurelog.core.model.UserDetails
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -11,35 +9,6 @@ import kotlinx.coroutines.flow.StateFlow
  */
 interface SettingsRepository {
 
-    /**
-     * Saves user details to persistent storage
-     * @param userDetails The user details to save
-     */
-    suspend fun saveUserDetails(userDetails: UserDetails)
-    
-    /**
-     * Retrieves user details from persistent storage
-     * @return The stored user details, or null if none exist
-     */
-    suspend fun getUserDetails(): UserDetails?
-
-    /**
-     * Saves login credentials to persistent storage
-     * @param credentials The credentials to save
-     */
-    suspend fun saveLoginCredentials(credentials: LoginCredentials)
-    
-    /**
-     * Retrieves login credentials from persistent storage
-     * @return The stored credentials, or null if none exist
-     */
-    suspend fun getLoginCredentials(): LoginCredentials?
-    
-    /**
-     * Clears saved login credentials
-     */
-    suspend fun clearLoginCredentials()
-    
     /**
      * Clears all settings and preferences
      */
