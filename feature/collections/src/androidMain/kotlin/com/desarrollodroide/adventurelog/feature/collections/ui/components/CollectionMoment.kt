@@ -7,6 +7,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.DirectionsBus
+import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.Hotel
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -97,10 +98,14 @@ fun AddToCollectionMenu(
     onAddChecklist: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector = Icons.Filled.Add,
+    /** On the itinerary: put something the trip already holds on the day picked. */
+    fromTrip: (() -> Unit)? = null,
+    description: String = "Add to collection",
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     BackHandler(expanded) { expanded = false }
-    val items: List<Triple<String, ImageVector, () -> Unit>> = listOf(
+    val items: List<Triple<String, ImageVector, () -> Unit>> = listOfNotNull(
+        fromTrip?.let { Triple("From this trip", Icons.Outlined.EventAvailable, it) },
         Triple("Place", Icons.Outlined.Place, onAddPlace),
         Triple("Transport", Icons.Outlined.DirectionsBus, onAddTransportation),
         Triple("Lodging", Icons.Outlined.Hotel, onAddLodging),
@@ -114,7 +119,7 @@ fun AddToCollectionMenu(
             ToggleFloatingActionButton(
                 checked = expanded,
                 onCheckedChange = { expanded = it },
-                modifier = Modifier.semantics { contentDescription = "Add to collection" },
+                modifier = Modifier.semantics { contentDescription = description },
             ) {
                 val face = if (checkedProgress > 0.5f) Icons.Filled.Close else icon
                 Icon(face, contentDescription = null, modifier = Modifier.animateIcon({ checkedProgress }))

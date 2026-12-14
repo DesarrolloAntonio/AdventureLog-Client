@@ -163,6 +163,29 @@ Traps from this phase:
 - **A full-screen `Dialog` is a window of its own.** It needs `decorFitsSystemWindows = false` to
   reach the edges, its own background, and its own status-bar icon colour (see Settings' Legal).
 
+## A trip's itinerary (Android)
+
+Claude Design's 3a, the pair of iOS's 2a ("Android Itinerary" in the AdventureLog design project):
+one day at a time, not every day stacked.
+
+- **A bar of days:** connected `ToggleButton`s that scroll, Trip first, then a button per day. The
+  day picked rounds off and fills in `primary` with a check, not the dark ink of the other
+  groups: the owner picked teal over black for the same bar on iOS. It opens on today during
+  the trip, otherwise on day 1, and the "+" adds to the day picked, so the choice lives in the
+  screen, not the list.
+- **A day** (`dayRows`, the same rules as iOS's `DayRows`): the stay opens and closes it (Start /
+  Back to, Check-in with its time, Check-out with its deadline in the error container, All day
+  at on a day with nothing else); places are numbered stops on a cookie, with photo, category,
+  description and the visit's time; journeys, notes (sand, sea, mint in turn) and lists are cards
+  read whole. A long press takes a row off the plan, never off the trip.
+- **Between two places, a distance as the crow flies, and it says so.** The design draws drive
+  times; iOS asks MapKit, but Android has no router without a paid key, and a time made up from
+  the distance would be a guess dressed as a fact. Under 300 m there is none; a place without
+  coordinates breaks the chain.
+- **Trip** holds what belongs to no one day: the auto-build offer, trip-wide notes and lists,
+  0.14's Ideas, and "Not in the plan" (places, journeys and stays on no day), each with a button
+  that puts it on a day.
+
 ## Maps (Android)
 
 Every map goes through `AppMap` (in `feature/ui`): Google Maps or MapLibre draws it, and a screen
