@@ -18,6 +18,7 @@ import com.desarrollodroide.adventurelog.core.network.datasource.AdventureLogNet
 import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
 import com.desarrollodroide.adventurelog.core.network.model.response.LocationDTO
 import com.desarrollodroide.adventurelog.core.network.model.response.toDomainModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -125,6 +126,9 @@ class AdventuresRepositoryImpl(
         } catch (e: IOException) {
             logger.e { "IO Error during getAllAdventuresForMap: ${e.message}" }
             Either.Left(ApiResponse.IOException)
+        } catch (e: CancellationException) {
+            // A read replaced by a newer one: not a failure, and the newer one answers.
+            throw e
         } catch (e: Exception) {
             logger.e { "Unexpected error during getAllAdventuresForMap: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
