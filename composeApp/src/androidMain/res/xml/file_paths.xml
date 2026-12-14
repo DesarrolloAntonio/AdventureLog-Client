@@ -1,18 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Only what the app hands to other apps: the copies of attachments and exports it opens or shares
+  (AndroidPlatformFiles.SHARED_DIR), and the photo the camera is taking (CAMERA_DIR). It used to
+  declare the whole of external storage, files and cache, more than anything here shares.
+-->
 <paths>
-    <external-path
-        name="external"
-        path="." />
-    <external-files-path
-        name="external_files"
-        path="." />
     <cache-path
-        name="cache"
-        path="." />
-    <external-cache-path
-        name="external_cache"
-        path="." />
-    <files-path
-        name="files"
-        path="." />
+        name="attachments"
+        path="attachments/" />
+    <cache-path
+        name="images"
+        path="images/" />
 </paths>
