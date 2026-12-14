@@ -370,14 +370,22 @@ struct PlaceFormView: View {
     }
 
     /// The library's tags not on this place yet, narrowed to what's typed: names starting with it
-    /// first, then the ones containing it, each alphabetical. At most eight, to keep the form in view.
+    /// first, then the ones containing it, each group the most used first. Accents and case are
+    /// ignored, so "romantico" also finds "romántico" - two spellings are what this list is for
+    /// avoiding. At most eight, to keep the form in view.
     private var suggestedTags: [TagCount] {
-        let typed = newTag.trimmingCharacters(in: .whitespaces)
+        let typed = Self.folded(newTag.trimmingCharacters(in: .whitespaces))
         let open = (libraryTags ?? []).filter { !hasTag($0.name) }
-        guard !typed.isEmpty else { return Array(open.sorted { $0.count > $1.count }.prefix(8)) }
-        let starts = open.filter { $0.name.lowercased().hasPrefix(typed.lowercased()) }
-        let contains = open.filter { !$0.name.lowercased().hasPrefix(typed.lowercased()) && $0.name.localizedCaseInsensitiveContains(typed) }
-        return Array((starts + contains).prefix(8))
+        let byUse: (TagCount, TagCount) -> Bool = { $0.count != $1.count ? $0.count > $1.count : $0.name < $1.name }
+        guard !typed.isEmpty else { return Array(open.sorted(by: byUse).prefix(8)) }
+        let starts = open.filter { Self.folded($0.name).hasPrefix(typed) }
+        let contains = open.filter { !Self.folded($0.name).hasPrefix(typed) && Self.folded($0.name).contains(typed) }
+        return Array((starts.sorted(by: byUse) + contains.sorted(by: byUse)).prefix(8))
+    }
+
+    /// A tag as the suggestions compare it: no accents, no case.
+    private static func folded(_ s: String) -> String {
+        s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
     }
 
     /// Adds what's typed, spelt as the library already has it when only the case differs, so
