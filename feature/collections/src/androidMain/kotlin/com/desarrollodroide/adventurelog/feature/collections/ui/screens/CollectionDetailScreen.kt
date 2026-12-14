@@ -223,7 +223,7 @@ fun CollectionDetailScreen(
         when {
             // Only the first read waits on a blank page. A reload after adding to the plan or
             // deleting something keeps the page, and where it was scrolled to, on screen.
-            uiState.isLoading && uiState.collection == null -> {
+            uiState.isLoading && uiState.collection?.id != collectionId -> {
                 // A collection usually arrives while the page is still sliding in: a spinner that
                 // flashed for a quarter of a second only made the page jump. It shows only if the
                 // wait runs longer than that.
@@ -320,7 +320,7 @@ fun CollectionDetailScreen(
         }
         
         // The canvas's one "+": a menu of the five kinds, while the collection is a list of them.
-        if (uiState.collection != null && selectedView == CollectionView.ITEMS) {
+        if (uiState.collection?.id == collectionId && selectedView == CollectionView.ITEMS) {
             AddToCollectionMenu(
                 onAddPlace = onAddPlace,
                 onAddTransportation = onAddTransportation,
@@ -335,7 +335,7 @@ fun CollectionDetailScreen(
         }
         // On the itinerary the "+" adds to the day picked: something the trip already holds, or
         // something new on the trip.
-        if (uiState.collection != null && selectedView == CollectionView.ITINERARY && itinerary?.days?.isNotEmpty() == true) {
+        if (uiState.collection?.id == collectionId && selectedView == CollectionView.ITINERARY && itinerary?.days?.isNotEmpty() == true) {
             AddToCollectionMenu(
                 onAddPlace = onAddPlace,
                 onAddTransportation = onAddTransportation,
