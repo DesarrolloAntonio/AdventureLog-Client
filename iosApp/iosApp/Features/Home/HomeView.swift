@@ -303,7 +303,8 @@ private struct YourMap: View {
                         .font(.system(size: 28, weight: .bold, design: .rounded))
                         .foregroundStyle(Theme.ink)
                         .monospacedDigit()
-                        .minimumScaleFactor(0.6)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                         .padding(10)
                 }
                 .frame(width: 92, height: 92)
