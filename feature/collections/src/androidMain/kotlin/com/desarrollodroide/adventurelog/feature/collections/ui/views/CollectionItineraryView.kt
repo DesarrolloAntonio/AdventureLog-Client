@@ -2,6 +2,7 @@ package com.desarrollodroide.adventurelog.feature.collections.ui.views
 
 import com.desarrollodroide.adventurelog.feature.ui.components.CookieBadge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.Hotel
 import androidx.compose.material.icons.filled.Place
@@ -24,6 +26,8 @@ import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
@@ -38,6 +42,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.adventurelog.core.model.Collection
 import com.desarrollodroide.adventurelog.core.model.ItineraryItemKind
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.CollectionItinerary
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.ItineraryDay
@@ -52,19 +61,26 @@ import com.desarrollodroide.adventurelog.feature.collections.ui.state.ItineraryI
 import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
 
 /**
- * The trip laid out day by day.
+ * The trip laid out a day at a time, as Claude Design's 3a draws it: a bar of days with Trip
+ * first, then the day picked. Trip holds what belongs to no one day - the trip-wide notes and
+ * lists, 0.14's Ideas, and what the trip holds that no day has yet - and the offer to build the
+ * plan from the dates the records already have.
  *
- * Unlike the Calendar view, which shows only what has a date on it, this shows *every* day of the
- * trip window - including the empty ones, because an empty Thursday in the middle of a fortnight
- * is information: it is the thing you are looking at the itinerary to find.
+ * Every day of the window has its button, the empty ones included: an empty Thursday in the
+ * middle of a fortnight is information, and the day says so.
  */
 @Composable
 fun CollectionItineraryView(
+    collection: Collection,
     itinerary: CollectionItinerary,
+    /** 0 for Trip, otherwise the day's number. */
+    selection: Int,
+    onSelect: (Int) -> Unit,
     isWorking: Boolean,
     onAutoGenerate: () -> Unit,
     onAddToDay: (date: String?, label: String) -> Unit,
-    onRemoveEntry: (String) -> Unit,
+    onAddToPlan: (kind: ItineraryItemKind, itemId: String, date: String?) -> Unit,
+    actions: TripDayActions,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -76,6 +92,14 @@ fun CollectionItineraryView(
             return@Column
         }
 
+        TripDayBar(days = itinerary.days, selection = selection, onSelect = onSelect, modifier = Modifier.padding(bottom = 6.dp))
+
+        val day = itinerary.days.firstOrNull { it.dayNumber == selection }
+        if (day != null) {
+            TripDay(day = day, collection = collection, actions = actions)
+            return@Column
+        }
+
         if (itinerary.isEmpty && itinerary.canAutoGenerate) {
             AutoGenerateCard(isWorking = isWorking, onAutoGenerate = onAutoGenerate)
         }
@@ -83,21 +107,98 @@ fun CollectionItineraryView(
         TripWideCard(
             items = itinerary.tripContext,
             onAdd = { onAddToDay(null, "the whole trip") },
-            onRemove = onRemoveEntry
+            onRemove = actions.onRemoveEntry
         )
 
         if (itinerary.ideas.isNotEmpty()) {
-            IdeasCard(items = itinerary.ideas, onRemove = onRemoveEntry)
+            IdeasCard(items = itinerary.ideas, onRemove = actions.onRemoveEntry)
         }
 
-        itinerary.days.forEach { day ->
-            DayCard(
-                day = day,
-                onAdd = { onAddToDay(day.date.toString(), day.label) },
-                onRemove = onRemoveEntry
-            )
+        NotInPlanCard(collection = collection, itinerary = itinerary, onAddToPlan = onAddToPlan, actions = actions)
+    }
+}
+
+/**
+ * Places, journeys and stays the trip holds that no day has yet - added after the plan was laid
+ * out, or before there was one. Without this they were nowhere on the itinerary. Each goes on a
+ * day from its own button.
+ */
+@Composable
+private fun NotInPlanCard(
+    collection: Collection,
+    itinerary: CollectionItinerary,
+    onAddToPlan: (ItineraryItemKind, String, String?) -> Unit,
+    actions: TripDayActions,
+) {
+    val planned = collection.itinerary.map { it.itemId }.toSet()
+    data class Unplanned(val kind: ItineraryItemKind, val id: String, val title: String, val subtitle: String?, val open: () -> Unit)
+    val unplanned =
+        collection.locations.filter { place -> place.id !in planned && place.visits.none { it.id in planned } }
+            .map { Unplanned(ItineraryItemKind.LOCATION, it.id, it.name, it.location?.takeIf(String::isNotBlank)) { actions.onOpenPlace(it) } } +
+            collection.transportations.filter { it.id !in planned }.map { leg ->
+                val route = listOfNotNull(leg.fromLocation, leg.toLocation).filter { it.isNotBlank() }.takeIf { it.size == 2 }?.joinToString(" → ")
+                Unplanned(ItineraryItemKind.TRANSPORTATION, leg.id, leg.name, route) { actions.onEditJourney(leg) }
+            } +
+            collection.lodging.filter { it.id !in planned }
+                .map { Unplanned(ItineraryItemKind.LODGING, it.id, it.name, it.location?.takeIf(String::isNotBlank)) { actions.onEditStay(it) } }
+    if (unplanned.isEmpty()) return
+
+    ItineraryCard {
+        Text(
+            text = "Not in the plan",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = "On the trip, on no day yet",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        unplanned.forEach { item ->
+            var menu by remember { mutableStateOf(false) }
+            Row(
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = item.open),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                KindIcon(item.kind)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = item.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    item.subtitle?.let {
+                        Text(text = it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Box {
+                    IconButton(onClick = { menu = true }) {
+                        Icon(
+                            imageVector = Icons.Default.EventAvailable,
+                            contentDescription = "Put ${item.title} on a day",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        // Server 0.14 takes only notes and lists for the whole trip; these are places, journeys and stays.
+                        if (!itinerary.plannedByDays) {
+                            DropdownMenuItem(text = { Text("The whole trip") }, onClick = { menu = false; onAddToPlan(item.kind, item.id, null) })
+                        }
+                        itinerary.days.forEach { day ->
+                            DropdownMenuItem(
+                                text = { Text(dayLabel(day)) },
+                                onClick = { menu = false; onAddToPlan(item.kind, item.id, day.date.toString()) }
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
+}
+
+/** "Fri 15 Jan · Day 2", or the day's own name where it has one. */
+internal fun dayLabel(day: ItineraryDay): String {
+    val date = "${TripDates.weekday(day.date, short = true)} ${day.date.dayOfMonth} ${TripDates.month(day.date, short = true)}"
+    return if (day.name.isBlank()) "$date · Day ${day.dayNumber}" else "$date · ${day.name}"
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -185,85 +286,6 @@ private fun IdeasCard(items: List<ItineraryItem>, onRemove: (String) -> Unit) {
     }
 }
 
-@Composable
-private fun DayCard(day: ItineraryDay, onAdd: () -> Unit, onRemove: (String) -> Unit) {
-    ItineraryCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .width(56.dp)
-                    .background(
-                        MaterialTheme.colorScheme.primaryContainer,
-                        RoundedCornerShape(16.dp)
-                    )
-                    .padding(vertical = 6.dp)
-            ) {
-                Text(
-                    text = weekdayName(day.date.dayOfWeek.ordinal),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-                Text(
-                    text = day.date.dayOfMonth.toString(),
-                    style = AdventureType.display(28.sp),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-                Text(
-                    text = monthName(day.date.monthNumber).take(3),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            }
-
-            Column(modifier = Modifier.weight(1f)) {
-                // "Day 1" over "Day 1 of 13 · 0 items" over "Nothing planned for this day" said the
-                // same thing three times. A day with no name of its own is "Day 1 of 13"; the count
-                // shows only when there is something to count.
-                val position = "Day ${day.dayNumber} of ${day.totalDays}"
-                val named = day.label != "Day ${day.dayNumber}"
-                val count = when (day.items.size) {
-                    0 -> null
-                    1 -> "1 item"
-                    else -> "${day.items.size} items"
-                }
-                Text(
-                    text = if (named) day.label else position,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                listOfNotNull(position.takeIf { named }, count).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            AddButton(onAdd)
-        }
-
-        if (day.description.isNotBlank()) {
-            Text(
-                text = day.description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        if (day.items.isEmpty()) {
-            EmptyLine("Nothing planned for this day")
-        } else {
-            day.items.forEach { ItemRow(it, onRemove) }
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ItemRow(item: ItineraryItem, onRemove: (String) -> Unit) {
@@ -272,26 +294,7 @@ private fun ItemRow(item: ItineraryItem, onRemove: (String) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // The kind in a tonal rounded square, as the sheets' rows carry their icons.
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = when (item.kind) {
-                    ItineraryItemKind.LOCATION, ItineraryItemKind.VISIT -> Icons.Default.Place
-                    ItineraryItemKind.TRANSPORTATION -> Icons.Default.Flight
-                    ItineraryItemKind.LODGING -> Icons.Default.Hotel
-                    ItineraryItemKind.NOTE -> Icons.AutoMirrored.Filled.Notes
-                    ItineraryItemKind.CHECKLIST -> Icons.Default.Checklist
-                },
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
-            )
-        }
+        KindIcon(item.kind)
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = item.title,
@@ -317,6 +320,30 @@ private fun ItemRow(item: ItineraryItem, onRemove: (String) -> Unit) {
     }
 }
 
+/** The kind in a tonal rounded square, as the sheets' rows carry their icons. */
+@Composable
+private fun KindIcon(kind: ItineraryItemKind) {
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(12.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = when (kind) {
+                ItineraryItemKind.LOCATION, ItineraryItemKind.VISIT -> Icons.Default.Place
+                ItineraryItemKind.TRANSPORTATION -> Icons.Default.Flight
+                ItineraryItemKind.LODGING -> Icons.Default.Hotel
+                ItineraryItemKind.NOTE -> Icons.AutoMirrored.Filled.Notes
+                ItineraryItemKind.CHECKLIST -> Icons.Default.Checklist
+            },
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(22.dp)
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AddButton(onAdd: () -> Unit) {
@@ -327,23 +354,6 @@ private fun AddButton(onAdd: () -> Unit) {
             modifier = Modifier.size(20.dp)
         )
     }
-}
-
-@Composable
-private fun EmptyLine(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                MaterialTheme.colorScheme.surfaceContainerHigh,
-                RoundedCornerShape(16.dp)
-            )
-            .padding(vertical = 14.dp),
-        textAlign = TextAlign.Center
-    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -390,15 +400,4 @@ private fun ItineraryCard(content: @Composable () -> Unit) {
             content()
         }
     }
-}
-
-private fun monthName(month: Int): String = when (month) {
-    1 -> "January"; 2 -> "February"; 3 -> "March"; 4 -> "April"
-    5 -> "May"; 6 -> "June"; 7 -> "July"; 8 -> "August"
-    9 -> "September"; 10 -> "October"; 11 -> "November"; else -> "December"
-}
-
-private fun weekdayName(ordinal: Int): String = when (ordinal) {
-    0 -> "Mon"; 1 -> "Tue"; 2 -> "Wed"; 3 -> "Thu"
-    4 -> "Fri"; 5 -> "Sat"; else -> "Sun"
 }
