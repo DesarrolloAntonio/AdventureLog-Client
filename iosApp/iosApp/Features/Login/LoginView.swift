@@ -157,6 +157,15 @@ struct LoginView: View {
                     .onSubmit(signIn)
             }
 
+            if errorText == nil, ConnectionSecurityKt.isUnencrypted(serverUrl: server) {
+                // Plain http stays allowed (a server at home); the form says what it means.
+                Label(ConnectionSecurityKt.UNENCRYPTED_CONNECTION, systemImage: "lock.open")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 4)
+            }
+
             if let errorText {
                 Label(errorText, systemImage: "exclamationmark.circle.fill")
                     .font(.footnote.weight(.medium))

@@ -79,7 +79,8 @@ class AndroidPlatformFiles(
         }
     }
 
-    private companion object {
+    /** The cache folders file_paths.xml lets other apps read: the only ones anything is shared from. */
+    internal companion object {
         const val SHARED_DIR = "attachments"
         const val CAMERA_DIR = "images"
     }
