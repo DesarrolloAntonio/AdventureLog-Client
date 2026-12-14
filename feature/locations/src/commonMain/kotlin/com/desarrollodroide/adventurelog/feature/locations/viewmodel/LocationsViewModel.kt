@@ -147,6 +147,9 @@ class LocationsViewModel(
      */
     fun loadTags() {
         _tagsWanted.value = true
+        // The Filters sheet asks as it opens and its Tags page as it opens: the read already
+        // under way answers both, where a new one would start the wait over.
+        if (allLocationsJob?.isActive == true) return
         loadAllLocations()
     }
 

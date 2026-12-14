@@ -48,6 +48,9 @@ struct PlaceFormView: View {
     @State private var currency = "USD"
     @State private var tags: [String] = []
     @State private var newTag = ""
+    /// The tags the rest of the library uses, read the first time the tag field is focused.
+    @State private var libraryTags: [TagCount]?
+    @FocusState private var typingTag: Bool
     /// The New Category alert, and the name of one just created, to pick once the list has it.
     @State private var creatingCategory = false
     @State private var newCategoryName = ""
@@ -284,7 +287,7 @@ struct PlaceFormView: View {
     /// app leaves ("tb:<uuid>") are not shown, as on the place page, but stay in `tags` and are saved.
     private var tagSection: some View {
         let shown = TagsKt.userTags(tags)
-        return VStack(alignment: .leading, spacing: 8) {
+        return ScrollViewReader { scroll in VStack(alignment: .leading, spacing: 8) {
             SectionLabel(text: "Tags", trailing: shown.isEmpty ? nil : "\(shown.count)")
             FormCard {
                 if !shown.isEmpty {
@@ -313,20 +316,95 @@ struct PlaceFormView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .submitLabel(.done)
+                        .focused($typingTag)
                         .onSubmit(addTag)
                     if !newTag.trimmingCharacters(in: .whitespaces).isEmpty {
                         Button("Add", action: addTag).font(.subheadline.weight(.semibold))
                     }
                 }
                 .padding(.horizontal, 16).frame(minHeight: 50)
+                if typingTag {
+                    ForEach(suggestedTags, id: \.name) { tag in
+                        Divider().padding(.leading, 48)
+                        Button { pick(tag.name) } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "tag").foregroundStyle(Theme.muted).frame(width: 22)
+                                Text(tag.name).foregroundStyle(Theme.ink)
+                                Spacer(minLength: 8)
+                                Text(tag.count == 1 ? "1 place" : "\(tag.count) places")
+                                    .font(.footnote).foregroundStyle(Theme.muted)
+                            }
+                            .padding(.horizontal, 16).frame(minHeight: 44)
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Add \(tag.name), on \(tag.count) places")
+                    }
+                }
             }
+        }
+        .id(Self.tagsAnchor)
+        .animation(.snappy, value: typingTag)
+        .onChange(of: typingTag) {
+            guard typingTag else { return }
+            showSuggestions(scroll)
+            guard libraryTags == nil else { return }
+            Task {
+                libraryTags = (try? await IosTags.shared.library()) ?? []
+                showSuggestions(scroll)
+            }
+        }
         }
     }
 
+    private static let tagsAnchor = "tags"
+
+    /// Brings the suggestions up above the keyboard: focusing the field only scrolls the form far
+    /// enough to show the field, which leaves the list under the keyboard. Waits for the keyboard,
+    /// which shrinks the form's visible area as it comes up.
+    private func showSuggestions(_ scroll: ScrollViewProxy) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            guard typingTag else { return }
+            withAnimation(.snappy) { scroll.scrollTo(Self.tagsAnchor, anchor: .bottom) }
+        }
+    }
+
+    /// The library's tags not on this place yet, narrowed to what's typed: names starting with it
+    /// first, then the ones containing it, each group the most used first. Accents and case are
+    /// ignored, so "romantico" also finds "romántico" - two spellings are what this list is for
+    /// avoiding. At most eight, to keep the form in view.
+    private var suggestedTags: [TagCount] {
+        let typed = Self.folded(newTag.trimmingCharacters(in: .whitespaces))
+        let open = (libraryTags ?? []).filter { !hasTag($0.name) }
+        let byUse: (TagCount, TagCount) -> Bool = { $0.count != $1.count ? $0.count > $1.count : $0.name < $1.name }
+        guard !typed.isEmpty else { return Array(open.sorted(by: byUse).prefix(8)) }
+        let starts = open.filter { Self.folded($0.name).hasPrefix(typed) }
+        let contains = open.filter { !Self.folded($0.name).hasPrefix(typed) && Self.folded($0.name).contains(typed) }
+        return Array((starts.sorted(by: byUse) + contains.sorted(by: byUse)).prefix(8))
+    }
+
+    /// A tag as the suggestions compare it: no accents, no case.
+    private static func folded(_ s: String) -> String {
+        s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+    }
+
+    /// Adds what's typed, spelt as the library already has it when only the case differs, so
+    /// "Food" and "food" don't become two tags; nothing when the place has it in any case.
     private func addTag() {
-        let tag = newTag.trimmingCharacters(in: .whitespaces)
-        if !tag.isEmpty, !tags.contains(tag) { tags.append(tag) }
+        let typed = newTag.trimmingCharacters(in: .whitespaces)
         newTag = ""
+        guard !typed.isEmpty, !hasTag(typed) else { return }
+        tags.append(libraryTags?.first { $0.name.caseInsensitiveCompare(typed) == .orderedSame }?.name ?? typed)
+    }
+
+    /// Adds a suggested tag as the library spells it, even when the library has it in two spellings.
+    private func pick(_ tag: String) {
+        newTag = ""
+        if !tags.contains(tag) { tags.append(tag) }
+    }
+
+    private func hasTag(_ tag: String) -> Bool {
+        tags.contains { $0.caseInsensitiveCompare(tag) == .orderedSame }
     }
 
     // MARK: Photos

@@ -33,6 +33,8 @@ class AddEditLodgingViewModelTest {
         var priceCurrency: String? = "unset"
         var collection: Either<ApiResponse, Collection> = Either.Right(emptyCollection())
         var checkIn: String? = "unset"
+        var checkOut: String? = "unset"
+        var updates = 0
         var result: Either<ApiResponse, Lodging> = Either.Right(
             Lodging(id = "l1", user = "u", name = "Hotel", createdAt = "", updatedAt = "")
         )
@@ -57,6 +59,9 @@ class AddEditLodgingViewModelTest {
             this.timezone = timezone
             this.price = price
             this.priceCurrency = priceCurrency
+            this.checkIn = checkIn
+            this.checkOut = checkOut
+            updates++
             return result
         }
 
@@ -80,8 +85,12 @@ class AddEditLodgingViewModelTest {
             this.price = price
             this.priceCurrency = priceCurrency
             this.checkIn = checkIn
-            return result
+            this.checkOut = checkOut
+            return created ?: result
         }
+
+        /** What the server answers a create with, when it differs from [result]. */
+        var created: Either<ApiResponse, Lodging>? = null
     }
 
     private fun viewModel(repo: FakeRepo) = AddEditLodgingViewModel(
@@ -187,6 +196,108 @@ class AddEditLodgingViewModelTest {
 
         vm.onTypeChange("hostel")
         assertTrue(vm.hasChanges())
+    }
+
+    // The times of a stay: check-in from 15:00, check-out by 12:00. The form kept the date only, so
+    // saving a stay from the app dropped them.
+
+    @Test
+    fun aStaysTimesAreShownInItsZoneAndSentBackUnchanged() = runTest(dispatcher) {
+        val repo = FakeRepo()
+        repo.collection = Either.Right(emptyCollection(
+            Lodging(id = "l1", user = "u", name = "Castilla Termal Solares", checkIn = "2027-01-14T14:00:00Z",
+                checkOut = "2027-01-17T11:00:00Z", timezone = "Europe/Madrid", createdAt = "", updatedAt = "")
+        ))
+        val vm = viewModel(repo)
+        vm.load("c1", "l1")
+        testScheduler.advanceUntilIdle()
+
+        assertEquals("2027-01-14T15:00", vm.state.value.checkIn)
+        assertEquals("2027-01-17T12:00", vm.state.value.checkOut)
+
+        vm.save("c1")
+        testScheduler.advanceUntilIdle()
+
+        assertEquals("2027-01-14T14:00:00Z", repo.checkIn)
+        assertEquals("2027-01-17T11:00:00Z", repo.checkOut)
+        assertEquals("Europe/Madrid", repo.timezone)
+    }
+
+    @Test
+    fun aTimeChosenOnTheFormIsSentAsThatTimeInTheStaysZone() = runTest(dispatcher) {
+        val repo = FakeRepo()
+        repo.collection = Either.Right(emptyCollection(
+            Lodging(id = "l1", user = "u", name = "Hotel", checkIn = "2027-01-14T14:00:00Z",
+                checkOut = "2027-01-15T11:00:00Z", timezone = "Europe/Madrid", createdAt = "", updatedAt = "")
+        ))
+        val vm = viewModel(repo)
+        vm.load("c1", "l1")
+        testScheduler.advanceUntilIdle()
+
+        vm.onCheckOutChange("2027-01-17T12:00")
+        vm.save("c1")
+        testScheduler.advanceUntilIdle()
+
+        assertEquals("2027-01-17T11:00:00Z", repo.checkOut)
+    }
+
+    @Test
+    fun aStayWithDatesOnlyKeepsThemAsDates() = runTest(dispatcher) {
+        val repo = FakeRepo()
+        repo.collection = Either.Right(emptyCollection(
+            Lodging(id = "l1", user = "u", name = "Hotel", checkIn = "2026-10-10", checkOut = "2026-10-13",
+                createdAt = "", updatedAt = "")
+        ))
+        val vm = viewModel(repo)
+        vm.load("c1", "l1")
+        testScheduler.advanceUntilIdle()
+
+        assertEquals("2026-10-10", vm.state.value.checkIn)
+        vm.save("c1")
+        testScheduler.advanceUntilIdle()
+
+        assertEquals("2026-10-10", repo.checkIn)
+        assertEquals("2026-10-13", repo.checkOut)
+    }
+
+    // Server 0.14 drops check_out on create and stores the day after check-in (measured twice).
+
+    @Test
+    fun aNewStaysCheckOutIsSentAgainWhenTheServerDropsIt() = runTest(dispatcher) {
+        val repo = FakeRepo()
+        repo.created = Either.Right(
+            Lodging(id = "l9", user = "u", name = "Hotel", checkIn = "2027-01-14T14:00:00Z",
+                checkOut = "2027-01-15T14:00:00Z", createdAt = "", updatedAt = "")
+        )
+        val vm = viewModel(repo)
+        vm.onNameChange("Hotel")
+        vm.onCheckInChange("2027-01-14")
+        vm.onCheckOutChange("2027-01-17")
+
+        vm.save("c1")
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(1, repo.updates)
+        assertEquals("2027-01-17", repo.checkOut)
+        assertTrue(vm.state.value.saved)
+    }
+
+    @Test
+    fun aNewStayTheServerKeptWholeIsNotSentTwice() = runTest(dispatcher) {
+        val repo = FakeRepo()
+        repo.created = Either.Right(
+            Lodging(id = "l9", user = "u", name = "Hotel", checkIn = "2027-01-14", checkOut = "2027-01-17",
+                createdAt = "", updatedAt = "")
+        )
+        val vm = viewModel(repo)
+        vm.onNameChange("Hotel")
+        vm.onCheckInChange("2027-01-14")
+        vm.onCheckOutChange("2027-01-17")
+
+        vm.save("c1")
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(0, repo.updates)
     }
 }
 

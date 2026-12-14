@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.feature.ui.components
 
+import com.desarrollodroide.adventurelog.feature.ui.util.isWebLink
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -114,7 +115,8 @@ private fun List<MarkdownSpan>.toAnnotated(): AnnotatedString {
                 background = if (span.code) codeBackground else Color.Unspecified,
                 fontSize = if (span.code) 14.sp else androidx.compose.ui.unit.TextUnit.Unspecified
             )
-            val url = span.link
+            // A link in a note opens only when it is a web page; any other scheme stays plain text.
+            val url = span.link?.trim()?.takeIf(::isWebLink)
             if (url != null) {
                 withLink(LinkAnnotation.Url(url = url, styles = linkStyles)) {
                     withStyle(style) { append(span.text) }

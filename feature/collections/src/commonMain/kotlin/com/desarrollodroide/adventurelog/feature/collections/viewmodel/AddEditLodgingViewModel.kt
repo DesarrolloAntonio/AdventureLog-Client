@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.feature.collections.viewmodel
 
+import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation.data.TransportDates
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.desarrollodroide.adventurelog.core.common.Either
@@ -23,6 +24,7 @@ data class LodgingFormState(
     val name: String = "",
     val type: String = "hotel",
     val description: String = "",
+    /** `yyyy-MM-dd`, or `yyyy-MM-ddTHH:mm` with the time read in the stay's zone. */
     val checkIn: String = "",
     val checkOut: String = "",
     val reservationNumber: String = "",
@@ -84,12 +86,15 @@ class AddEditLodgingViewModel(
 
     private fun fill(lodging: Lodging) {
         existingTimezone = lodging.timezone
+        val zone = zone()
         _state.value = LodgingFormState(
             name = lodging.name,
             type = lodging.type,
             description = lodging.description.orEmpty(),
-            checkIn = lodging.checkIn?.substringBefore('T').orEmpty(),
-            checkOut = lodging.checkOut?.substringBefore('T').orEmpty(),
+            // With its time, when it has one: cut to the date, saving the form dropped
+            // "from 15:00" and "by 12:00".
+            checkIn = lodging.checkIn.toForm(zone),
+            checkOut = lodging.checkOut.toForm(zone),
             reservationNumber = lodging.reservationNumber.orEmpty(),
             price = lodging.price.orEmpty(),
             priceCurrency = lodging.priceCurrency.orEmpty(),
@@ -116,10 +121,7 @@ class AddEditLodgingViewModel(
         if (!form.canSave) return
         _state.update { it.copy(isSaving = true, error = null) }
 
-        // The device's IANA zone, never the bare "UTC" - the server's choices do not include it,
-        // which is what made transportation fail with a 400 on its first attempt.
-        val timezone = existingTimezone?.takeIf { it.isNotBlank() }
-            ?: TimeZone.currentSystemDefault().id
+        val timezone = zone()
 
         viewModelScope.launch {
             val result = saveLodgingUseCase(
@@ -128,8 +130,8 @@ class AddEditLodgingViewModel(
                 name = form.name.trim(),
                 type = form.type,
                 description = form.description.trim(),
-                checkIn = form.checkIn.takeIf { it.isNotBlank() },
-                checkOut = form.checkOut.takeIf { it.isNotBlank() },
+                checkIn = form.checkIn.toStored(timezone),
+                checkOut = form.checkOut.toStored(timezone),
                 timezone = timezone.takeIf { form.checkIn.isNotBlank() || form.checkOut.isNotBlank() },
                 reservationNumber = form.reservationNumber.trim(),
                 price = form.price.takeIf { it.isNotBlank() },
@@ -143,5 +145,24 @@ class AddEditLodgingViewModel(
                 is Either.Left -> _state.update { it.copy(isSaving = false, error = result.value) }
             }
         }
+    }
+
+    /** The stay's own zone, else the device's IANA zone - never the bare "UTC": the server's
+     * choices do not include it, which is what made transportation fail with a 400 on its first
+     * attempt. */
+    private fun zone(): String = existingTimezone?.takeIf { it.isNotBlank() } ?: TimeZone.currentSystemDefault().id
+
+    /** What the form shows: the date, and the local time in [zone] when the stored value has one. */
+    private fun String?.toForm(zone: String): String {
+        val stored = this?.takeIf { it.isNotBlank() } ?: return ""
+        val local = TransportDates.toLocal(stored, zone, TransportDates.isAllDay(stored))
+        return local.time?.let { "${local.date}T$it" } ?: local.date
+    }
+
+    /** What the server gets: a bare date as typed, a date and time as that moment in UTC. */
+    private fun String.toStored(zone: String): String? {
+        if (isBlank()) return null
+        val time = substringAfter('T', "").take(5).takeIf { it.isNotBlank() } ?: return take(10)
+        return runCatching { TransportDates.toStored(take(10), time, zone, allDay = false) }.getOrNull() ?: take(10)
     }
 }

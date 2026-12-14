@@ -2,16 +2,9 @@ package com.desarrollodroide.adventurelog.core.data
 
 import com.desarrollodroide.adventurelog.core.constants.ThemeMode
 import com.desarrollodroide.adventurelog.core.domain.repository.SettingsRepository
-import com.desarrollodroide.adventurelog.core.model.LoginCredentials
-import com.desarrollodroide.adventurelog.core.model.UserDetails
 import com.russhwolf.settings.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
-import co.touchlab.kermit.Logger
-
-private val logger = Logger.withTag("SettingsRepositoryImpl")
 
 /**
  * Implementation of SettingsRepository using multiplatform-settings
@@ -20,15 +13,6 @@ class SettingsRepositoryImpl(
     private val settings: Settings
 ) : SettingsRepository {
 
-    /**
-     * JSON serializer with common configuration
-     */
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-        isLenient = true
-    }
-    
     // Lazy initialization of StateFlows
     private val _themeMode by lazy { MutableStateFlow(getThemeModeFromSettings()) }
     private val _useDynamicColors by lazy { MutableStateFlow(getUseDynamicColorsFromSettings()) }
@@ -37,56 +21,6 @@ class SettingsRepositoryImpl(
         // A "compact view" setting was stored and exposed for years and never read by any screen.
         // It is gone; this deletes the value an older build left behind.
         settings.remove(KEY_LEGACY_COMPACT_VIEW)
-    }
-
-    override suspend fun saveUserDetails(userDetails: UserDetails) {
-        try {
-            settings.putString(KEY_USER_DETAILS, json.encodeToString(userDetails))
-        } catch (e: SerializationException) {
-            // Log or handle serialization errors
-            logger.e { "Error serializing user details: ${e.message}" }
-        }
-    }
-
-    override suspend fun getUserDetails(): UserDetails? {
-        return try {
-            settings.getStringOrNull(KEY_USER_DETAILS)?.let {
-                json.decodeFromString(it)
-            }
-        } catch (e: SerializationException) {
-            // Log or handle deserialization errors
-            logger.e { "Error deserializing user details: ${e.message}" }
-            null
-        }
-    }
-
-    override suspend fun saveLoginCredentials(credentials: LoginCredentials) {
-        try {
-            if (credentials.rememberCredentials) {
-                settings.putString(KEY_CREDENTIALS, json.encodeToString(credentials))
-            } else {
-                clearLoginCredentials()
-            }
-        } catch (e: SerializationException) {
-            // Log or handle serialization errors
-            logger.e { "Error serializing login credentials: ${e.message}" }
-        }
-    }
-
-    override suspend fun getLoginCredentials(): LoginCredentials? {
-        return try {
-            settings.getStringOrNull(KEY_CREDENTIALS)?.let {
-                json.decodeFromString(it)
-            }
-        } catch (e: SerializationException) {
-            // Log or handle deserialization errors
-            logger.e { "Error deserializing login credentials: ${e.message}" }
-            null
-        }
-    }
-
-    override suspend fun clearLoginCredentials() {
-        settings.remove(KEY_CREDENTIALS)
     }
 
     override suspend fun clearAll() {
@@ -151,8 +85,6 @@ class SettingsRepositoryImpl(
     }
 
     companion object {
-        private const val KEY_USER_DETAILS = "user_details"
-        private const val KEY_CREDENTIALS = "login_credentials"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_USE_DYNAMIC_COLORS = "use_dynamic_colors"
         private const val KEY_LEGACY_COMPACT_VIEW = "compact_view"

@@ -10,7 +10,7 @@ internal expect fun platformSettings(): Settings
 
 /** Every key the app writes, by type: what [moveSettings] carries from an older store. */
 internal object StoredKeys {
-    val strings = listOf("user_session", "user_details", "login_credentials", "remember_username", "remember_url")
+    val strings = listOf("user_session", "remember_username", "remember_url")
     val ints = listOf("theme_mode", "remember_user_id")
     val booleans = listOf("use_dynamic_colors")
 

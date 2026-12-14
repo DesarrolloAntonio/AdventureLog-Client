@@ -164,6 +164,7 @@ fun AddEditLodgingScreen(
                         label = "Check-in",
                         value = state.checkIn,
                         onValueChange = viewModel::onCheckInChange,
+                        withTime = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     DatePickerField(
@@ -171,6 +172,7 @@ fun AddEditLodgingScreen(
                         value = state.checkOut,
                         onValueChange = viewModel::onCheckOutChange,
                         earliest = state.checkIn,
+                        withTime = true,
                         modifier = Modifier.fillMaxWidth()
                     )
 

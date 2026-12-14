@@ -53,7 +53,8 @@ import kotlinx.datetime.toLocalDateTime
  * label was its placeholder - so once a date was in, nothing said which date it was ("2026-10-10",
  * "2026-10-13" side by side on the stay form), and a typo went to the server as it was.
  *
- * [value] and what [onValueChange] receives are `yyyy-MM-dd`, or "" for no date.
+ * [value] and what [onValueChange] receives are `yyyy-MM-dd`, or "" for no date. With [withTime]
+ * a time can be set too, and they are `yyyy-MM-ddTHH:mm` once it is: a stay's check-in from 15:00.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalTime::class)
 @Composable
@@ -63,10 +64,14 @@ fun DatePickerField(
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     /** The first day that can be picked, `yyyy-MM-dd`: a check-out not before its check-in. */
-    earliest: String? = null
+    earliest: String? = null,
+    /** Offers a time beside the date. */
+    withTime: Boolean = false
 ) {
     var picking by remember { mutableStateOf(false) }
+    var pickingTime by remember { mutableStateOf(false) }
     val day = value.take(10)
+    val time = value.substringAfter('T', "").take(5)
 
     Column(modifier = modifier) {
         Text(
@@ -103,6 +108,11 @@ fun DatePickerField(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
+                if (withTime && day.isNotBlank()) {
+                    TextButton(onClick = { pickingTime = true }, shapes = ButtonDefaults.shapes()) {
+                        Text(time.ifBlank { "Add time" })
+                    }
+                }
                 if (day.isNotBlank()) {
                     IconButton(onClick = { onValueChange("") }, shapes = IconButtonDefaults.shapes()) {
                         Icon(Icons.Default.Close, contentDescription = "Clear $label", modifier = Modifier.size(20.dp))
@@ -130,7 +140,9 @@ fun DatePickerField(
                     picking = false
                     // The picker's millis are that day at 00:00 UTC; read in UTC, never the device zone.
                     state.selectedDateMillis?.let {
-                        onValueChange(Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.UTC).date.toString())
+                        val picked = Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.UTC).date.toString()
+                        // A new day keeps the time already set.
+                        onValueChange(if (withTime && time.isNotBlank()) "${picked}T$time" else picked)
                     }
                 }) { Text("OK") }
             },
@@ -138,5 +150,17 @@ fun DatePickerField(
         ) {
             DatePicker(state = state)
         }
+    }
+
+    if (pickingTime) {
+        TimePickerDialog(
+            onDismiss = { pickingTime = false },
+            onConfirm = { hour, minute ->
+                pickingTime = false
+                onValueChange("${day}T${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}")
+            },
+            initialHour = time.take(2).toIntOrNull() ?: 12,
+            initialMinute = time.drop(3).take(2).toIntOrNull() ?: 0
+        )
     }
 }

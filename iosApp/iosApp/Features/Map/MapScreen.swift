@@ -23,6 +23,9 @@ struct MapScreen: View {
     @State private var pins: [MapPin] = []
     /// Every place, filtered or not, for framing the map.
     @State private var everywhere: [MapPin] = []
+    /// Whether the user has moved the map themselves: from then on the places arriving or changing
+    /// leave the camera where they put it.
+    @State private var userMoved = false
     @State private var regions: [MapDot] = []
     @State private var cities: [MapDot] = []
 
@@ -36,7 +39,8 @@ struct MapScreen: View {
 
     var body: some View {
         GeometryReader { geo in
-            PlacesMap(pins: pins, satellite: satellite, camera: camera, regions: regions, cities: cities, locate: locate, focused: focused?.id) { place in
+            PlacesMap(pins: pins, satellite: satellite, camera: camera, regions: regions, cities: cities, locate: locate, focused: focused?.id,
+                      onUserMove: { userMoved = true }) { place in
                 withAnimation(.snappy) { focused = place }
             }
                 .ignoresSafeArea()
@@ -72,7 +76,7 @@ struct MapScreen: View {
                                 .glassEffect(.regular.interactive(), in: .circle)
                                 .tint(.primary)
                                 .accessibilityLabel(satellite ? "Standard map" : "Satellite map")
-                                Button { locate += 1 } label: {
+                                Button { userMoved = true; locate += 1 } label: {
                                     Image(systemName: "location")
                                         .font(.system(size: 17, weight: .semibold))
                                         .frame(width: 44, height: 44)
@@ -115,9 +119,10 @@ struct MapScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: .placeSaved)) { _ in vm.refresh() }
         // Framed on every place, not the filtered ones: a filter shouldn't swing the map around.
         .task(id: everywhere.map(\.id)) {
-            guard !everywhere.isEmpty else { return }
+            guard !everywhere.isEmpty, !userMoved else { return }
             // Set once the map is on screen: a camera given before it has laid out is dropped.
             try? await Task.sleep(for: .milliseconds(400))
+            guard !userMoved else { return }
             withAnimation { camera = PlacesMap.fit(everywhere.map(\.coordinate), in: viewport) }
         }
     }
