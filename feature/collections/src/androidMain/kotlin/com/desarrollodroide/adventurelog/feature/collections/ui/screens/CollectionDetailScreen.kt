@@ -1,5 +1,12 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.screens
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.desarrollodroide.adventurelog.core.model.MarkdownBlock
+import com.desarrollodroide.adventurelog.core.model.parseMarkdown
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -437,7 +444,10 @@ fun CollectionDetailContent(
     currentUserId: String? = null,
     modifier: Modifier = Modifier
 ) {
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     LazyColumn(
+        state = listState,
         modifier = modifier,
         contentPadding = PaddingValues(
             start = 16.dp,
@@ -466,7 +476,13 @@ fun CollectionDetailContent(
             CollectionViewSwitcher(
                 modifier = Modifier.padding(top = 8.dp),
                 selectedView = selectedView,
-                onViewSelected = onViewSelected,
+                onViewSelected = { view ->
+                    onViewSelected(view)
+                    // The itinerary is opened for its days, and under the header they started two
+                    // thirds of the way down the screen: the tabs go to the top, the days under
+                    // them, the header scrolled away above where it still is.
+                    if (view == CollectionView.ITINERARY) scope.launch { listState.animateScrollToItem(1) }
+                },
                 views = CollectionView.entries,
                 bleed = 16.dp,
             )
@@ -949,12 +965,40 @@ fun CollectionHeader(
         }
 
         if (collection.description.isNotBlank()) {
-            // Written on the web, which renders it: printed raw, it showed the asterisks and hashes.
-            MarkdownText(
-                markdown = collection.description,
-                style = MaterialTheme.typography.bodyLarge,
-                color = colors.onSurfaceVariant
-            )
+            // A long one is a line with More, as on iOS: whole, it pushed what the trip holds
+            // down the screen. More shows it all, written on the web and so drawn as Markdown.
+            var expanded by rememberSaveable(collection.id) { mutableStateOf(false) }
+            val long = collection.description.length > 70 || collection.description.trim().contains('\n')
+            if (expanded || !long) {
+                MarkdownText(
+                    markdown = collection.description,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.onSurfaceVariant
+                )
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClickLabel = "Show the whole description") { expanded = true },
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = plainDescription(collection.description),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Text(
+                        text = "More",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.primary
+                    )
+                }
+            }
         }
 
         // Facts about the collection itself, in the same chips the rest of the app uses.
@@ -1607,6 +1651,16 @@ private fun LazyListScope.checklistItems(
         )
     }
 }
+
+/** A description as one line of plain text: what its Markdown says, without the marks. */
+private fun plainDescription(markdown: String): String =
+    parseMarkdown(markdown).mapNotNull { block ->
+        when (block) {
+            is MarkdownBlock.Paragraph -> block.spans.joinToString("") { it.text }
+            is MarkdownBlock.ListItem -> block.spans.joinToString("") { it.text }
+            MarkdownBlock.Rule -> null
+        }
+    }.joinToString(" ")
 
 /** Today, on this phone's calendar. */
 @OptIn(kotlin.time.ExperimentalTime::class)
