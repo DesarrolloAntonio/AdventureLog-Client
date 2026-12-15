@@ -1,8 +1,9 @@
 import SwiftUI
 import ComposeApp
 
-/// A place in a list: its photo, the name, "Kyoto · General · ★ 5" and a Visited/Planned tag, on
-/// a frosted card of its own (`ThumbCard`). Its actions open on a long press.
+/// A place in a list: its photo, the name, "Kyoto · General · ★ 5" and, when there is something to
+/// say, a tag (Visited, or Planned with its date), on a frosted card of its own (`ThumbCard`). Its
+/// actions open on a long press.
 ///
 /// The row is a plain label with a tap: each screen decides where the place opens, which keeps
 /// it out of the value-link trap a pushed screen falls into.
@@ -16,7 +17,7 @@ struct PlaceListRow<Actions: View>: View {
             ThumbCard(title: place.name, detail: rowLine(place)) {
                 PlacePhoto(place: place, glyph: .title3)
             } tag: {
-                visitTag(place)
+                visitTag(place, undated: false)
             }
         }
         .buttonStyle(.plain)

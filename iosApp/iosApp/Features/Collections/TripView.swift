@@ -3,12 +3,12 @@ import ComposeApp
 
 /// One collection as a trip, as Android draws it: its dates under the title, where it stands and
 /// who sees it, its description, then the views (Items, Itinerary, Map, Stats, Nearby). Items lists
-/// what the trip holds by kind, each place with its photo; Itinerary is the days, each a frosted
-/// card of what happens on it.
+/// what the trip holds by kind, each place with its photo; Itinerary is one day at a time (Claude
+/// Design's 2a), with Trip first for what belongs to no one day.
 struct TripView: View {
     let collectionId: String
     let name: String
-    /// Shown under the title from the first frame, so the large title opens out (see PlaceView).
+    /// The dates shown under the name from the first frame, before the trip has loaded.
     var subtitle: String = ""
 
     enum Page: String, Hashable, CaseIterable { case items = "Items", itinerary = "Itinerary", map = "Map", stats = "Stats", nearby = "Nearby" }
@@ -50,12 +50,19 @@ struct TripView: View {
     @State private var collectionsLoading = false
     @State private var savingCollections = false
     @State private var collectionsError: String?
+    /// The heading's height, and whether it has scrolled under the bar, which then shows the name.
+    @State private var headingHeight: CGFloat = 80
+    @State private var headingHidden = false
+    /// The itinerary's day: 0 for Trip, otherwise the day's number. Nil until picked: today on a
+    /// trip under way, else the first day.
+    @State private var dayPick: Int?
 
     private var vm: CollectionDetailViewModel { host.owner.collectionDetailViewModel() }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                heading
                 if let collection = state.collection {
                     TripHeader(collection: collection).padding(.bottom, 18)
                     // Five views, as on Android and the web: more than a segmented control holds.
@@ -89,11 +96,17 @@ struct TripView: View {
             .padding(.top, 4)
             .padding(.bottom, 120)
         }
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top > headingHeight
+        } action: { _, hidden in
+            withAnimation(.easeInOut(duration: 0.2)) { headingHidden = hidden }
+        }
         .mistBackground()
-        .navigationBarTitleDisplayMode(.large)
-        .opensLargeTitle()
-        .navigationTitle(state.collection?.name ?? name)
-        .navigationSubtitle(state.collection.map(Self.subtitle) ?? subtitle)
+        // The bar's large title stays on one line and cuts a long name short with an ellipsis,
+        // so the name is a heading in the page that wraps, and the bar shows it once the
+        // heading has scrolled away.
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(headingHidden ? title : "")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -202,6 +215,28 @@ struct TripView: View {
         }
     }
 
+    private var title: String { state.collection?.name ?? name }
+
+    /// The trip's name, as large as the bar's large title but wrapping, with its dates under it.
+    private var heading: some View {
+        let dates = state.collection.map(Self.subtitle) ?? subtitle
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(Theme.title())
+                // The bar's large titles are pulled in by the same amount (`iOSApp`).
+                .tracking(-0.6)
+                .foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if !dates.isEmpty {
+                Text(dates).font(.subheadline).foregroundStyle(Theme.muted)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, 14)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headingHeight = $0 }
+    }
+
     /// "5–9 Sep · 4 nights · in 8 days"
     private static func subtitle(_ c: ComposeApp.Collection) -> String {
         guard let range = DayRange(start: c.startDate, end: c.endDate) else {
@@ -223,6 +258,72 @@ struct TripView: View {
 
     @ViewBuilder
     private func itinerary(_ collection: ComposeApp.Collection) -> some View {
+        let plan = IosTrip.shared.plan(collection: collection)
+        if plan.days.isEmpty {
+            tripWide(collection, plan: plan)
+        } else {
+            let pick = dayPick ?? firstDay(plan)
+            TripDayBar(days: plan.days, selection: Binding(get: { pick }, set: { dayPick = $0 }))
+                .padding(.bottom, 18)
+            if let day = plan.days.first(where: { Int($0.dayNumber) == pick }) {
+                TripDay(
+                    day: day,
+                    collection: collection,
+                    open: { item in
+                        if let place = place(for: item, in: collection) { openedPlace = place }
+                        else if let edit = edit(for: item, in: collection) { form = edit }
+                    },
+                    editStay: { form = .lodging($0.id) },
+                    findNearby: { page = .nearby },
+                    rowMenu: { item in
+                        Button("Remove from the Plan", systemImage: "calendar.badge.minus") { vm.removeFromItinerary(entryId: item.entryId) }
+                        if let place = place(for: item, in: collection) { placeActions(place) }
+                    },
+                    addMenu: { addToDay(day, in: collection) }
+                )
+            } else {
+                tripWide(collection, plan: plan)
+            }
+        }
+    }
+
+    /// Today on a trip under way, otherwise the first day.
+    private func firstDay(_ plan: CollectionItinerary) -> Int {
+        let today = Calendar.current.startOfDay(for: .now)
+        let current = plan.days.first { Calendar.current.isDate(TripDayDates.date($0), inSameDayAs: today) }
+        return Int((current ?? plan.days.first)?.dayNumber ?? 0)
+    }
+
+    /// What can go on a day: what the trip holds that no day has yet, then something new.
+    @ViewBuilder
+    private func addToDay(_ day: ItineraryDay, in collection: ComposeApp.Collection) -> some View {
+        let planned = Set(collection.itinerary.map(\.itemId))
+        let date = String(describing: day.date)
+        let places = collection.locations.filter { place in !planned.contains(place.id) && !place.visits.contains { planned.contains($0.id) } }
+        let journeys = collection.transportations.filter { !planned.contains($0.id) }
+        let stays = collection.lodging.filter { !planned.contains($0.id) }
+        let notes = collection.notes.filter { !planned.contains($0.id) }
+        let lists = collection.checklists.filter { !planned.contains($0.id) }
+        Section("On this trip, on no day yet") {
+            ForEach(places, id: \.id) { p in Button(p.name, systemImage: "mappin") { vm.addToItinerary(kind: .location, itemId: p.id, date: date) } }
+            ForEach(journeys, id: \.id) { j in Button(j.name, systemImage: "car") { vm.addToItinerary(kind: .transportation, itemId: j.id, date: date) } }
+            ForEach(stays, id: \.id) { l in Button(l.name, systemImage: "bed.double") { vm.addToItinerary(kind: .lodging, itemId: l.id, date: date) } }
+            ForEach(notes, id: \.id) { n in Button(n.name, systemImage: "note.text") { vm.addToItinerary(kind: .note, itemId: n.id, date: date) } }
+            ForEach(lists, id: \.id) { c in Button(c.name, systemImage: "checklist") { vm.addToItinerary(kind: .checklist, itemId: c.id, date: date) } }
+        }
+        Section("New on the trip") {
+            Button("Place", systemImage: "mappin") { form = .place }
+            Button("Transport", systemImage: "airplane") { form = .transport(nil) }
+            Button("Lodging", systemImage: "bed.double") { form = .lodging(nil) }
+            Button("Note", systemImage: "note.text") { form = .note(nil) }
+            Button("Checklist", systemImage: "checklist") { form = .checklist(nil) }
+        }
+    }
+
+    /// Trip, ahead of the days: the lists, what is for the whole trip, the ideas, and what the
+    /// trip holds that no day has yet.
+    @ViewBuilder
+    private func tripWide(_ collection: ComposeApp.Collection, plan: CollectionItinerary) -> some View {
         let hero = collection.checklists.first
         if let hero {
             Button { page = .items; kind = .checklists } label: { ChecklistCard(list: hero) }
@@ -231,13 +332,11 @@ struct TripView: View {
                 .padding(.bottom, 20)
         }
 
-        let plan = IosTrip.shared.plan(collection: collection)
         // The list on the teal card isn't drawn a second time as a row.
         let shown: (ItineraryItem) -> Bool = { item in
             item.kind != .checklist || collection.itinerary.first { $0.id == item.entryId }?.itemId != hero?.id
         }
         let context = plan.tripContext.filter(shown)
-        let days = plan.days.map { ($0, $0.items.filter(shown)) }.filter { !$0.1.isEmpty }
 
         if !context.isEmpty {
             SectionLabel(text: "For the whole trip", trailing: "\(context.count)").padding(.bottom, 8)
@@ -249,11 +348,6 @@ struct TripView: View {
         if !ideas.isEmpty {
             SectionLabel(text: "Ideas", trailing: "\(ideas.count)").padding(.bottom, 8)
             itemsCard(ideas, in: collection).padding(.bottom, 20)
-        }
-
-        ForEach(days, id: \.0.dayNumber) { day, items in
-            SectionLabel(text: dayLabel(day), trailing: "\(items.count)").padding(.bottom, 8)
-            itemsCard(items, in: collection).padding(.bottom, 20)
         }
 
         // Places, journeys and stays added after the plan was laid out have no day yet; without
@@ -774,10 +868,26 @@ private struct TripHeader: View {
                         systemImage: collection.isPublic ? "globe" : "lock.fill")
             }
             if !collection.description_.isEmpty {
-                MarkdownText(markdown: collection.description_)
+                let long = collection.description_.count > 70 || collection.description_.contains("\n")
+                if expanded || !long {
+                    MarkdownText(markdown: collection.description_)
+                } else {
+                    // One line with More: the description pushed the itinerary off the screen.
+                    Button { withAnimation(.snappy) { expanded = true } } label: {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(MarkdownText.preview(collection.description_)).foregroundStyle(Theme.muted).lineLimit(1)
+                            Text("More").fontWeight(.semibold).foregroundStyle(Theme.accent)
+                        }
+                        .font(.subheadline)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Shows the whole description")
+                }
             }
         }
     }
+
+    @State private var expanded = false
 
     /// Where the trip stands: Upcoming, In progress, Completed; nothing for a folder.
     private var status: (text: String, tone: Theme.Tone, image: String?)? {

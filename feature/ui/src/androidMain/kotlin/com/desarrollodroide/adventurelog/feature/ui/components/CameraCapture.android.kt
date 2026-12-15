@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.feature.ui.components
 
+import com.desarrollodroide.adventurelog.feature.ui.util.AndroidPlatformFiles
 import android.Manifest
 import android.content.Context
 import android.net.Uri
@@ -114,7 +115,8 @@ fun CameraCapture(
 private fun createImageFileUri(context: Context): Uri {
     val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
     val imageFileName = "JPEG_${timeStamp}_"
-    val storageDir = File(context.cacheDir, "images").apply {
+    // The folder file_paths.xml shares: nothing outside it can be handed out.
+    val storageDir = File(context.cacheDir, AndroidPlatformFiles.CAMERA_DIR).apply {
         if (!exists()) mkdirs()
     }
     val imageFile = File.createTempFile(imageFileName, ".jpg", storageDir)

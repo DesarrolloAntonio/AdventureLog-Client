@@ -120,7 +120,8 @@ struct PlaceView: View {
                 Menu {
                     Button { editing = true } label: { Label("Edit", systemImage: "pencil") }
                     Button { addingVisit = true } label: { Label("Add visit", systemImage: "plus") }
-                    if let link = place.link.flatMap(URL.init(string:)) {
+                    // The server's link: a web page only, never another app's scheme.
+                    if let link = place.link.flatMap({ WebLinksKt.isWebLink(url: $0) ? URL(string: $0.trimmingCharacters(in: .whitespaces)) : nil }) {
                         Button("Open website", systemImage: "safari") { openURL(link) }
                     }
                 } label: {
@@ -282,7 +283,8 @@ struct PlaceView: View {
             VStack(spacing: 0) {
                 ForEach(Array(place.trails.enumerated()), id: \.element.id) { index, trail in
                     if index > 0 { RowSeparator() }
-                    let url = [trail.link, trail.wandererLink].compactMap { $0 }.first { !$0.isEmpty }.flatMap(URL.init(string:))
+                    let url = [trail.link, trail.wandererLink].compactMap { $0 }.first { WebLinksKt.isWebLink(url: $0) }
+                        .flatMap { URL(string: $0.trimmingCharacters(in: .whitespaces)) }
                     Button { if let url { openURL(url) } } label: {
                         HStack(spacing: 12) {
                             ToneBadge(systemImage: "figure.hiking", tone: .mint)

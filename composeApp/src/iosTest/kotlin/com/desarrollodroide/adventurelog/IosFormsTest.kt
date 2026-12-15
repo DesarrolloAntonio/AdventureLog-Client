@@ -56,6 +56,13 @@ class IosFormsTest {
     }
 
     @Test
+    fun theFirstPhotoOfAPlaceIsItsCover() {
+        val photos = IosForms.withPhotos(base, listOf(IosForms.localPhoto("file:///tmp/a.jpg"), IosForms.localPhoto("file:///tmp/b.jpg"))).images
+
+        assertEquals(listOf(true, false), photos.map { it.isPrimary })
+    }
+
+    @Test
     fun tagsAreTrimmedAndKeptOnce() {
         val form = IosForms.withDetails(base, link = " https://x.y ", price = "12,5", currency = "EUR",
                                         tags = listOf(" hike", "hike", "", "food "))

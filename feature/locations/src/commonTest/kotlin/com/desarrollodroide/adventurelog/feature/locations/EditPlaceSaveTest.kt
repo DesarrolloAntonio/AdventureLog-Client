@@ -101,7 +101,10 @@ class EditPlaceSaveTest {
         val deleted = mutableListOf<String>()
         val madePrimary = mutableListOf<String>()
         override suspend fun uploadImage(contentType: String, objectId: String, imageBytes: ByteArray, fileName: String) =
-            if (failOnce.remove(fileName)) Either.Left(ApiResponse.HttpError) else Either.Right(Unit).also { uploaded += fileName }
+            if (failOnce.remove(fileName)) Either.Left(ApiResponse.HttpError)
+            // As the real server: a new photo is never the primary one until it is asked to be.
+            else Either.Right(ContentImage(id = "saved-$fileName", image = fileName, isPrimary = false, user = "u1"))
+                .also { uploaded += fileName }
         override suspend fun deleteImage(imageId: String) = Either.Right(Unit).also { deleted += imageId }
         override suspend fun setPrimaryImage(imageId: String) = Either.Right(Unit).also { madePrimary += imageId }
     }
@@ -210,6 +213,48 @@ class EditPlaceSaveTest {
 
         assertEquals(listOf("i2"), photos.madePrimary)
         assertEquals(emptyList(), photos.deleted)
+    }
+
+    // The form badges it "Primary", and the server went on without one: the badge was never sent.
+    @Test
+    fun `a new photo marked primary is made primary once it is uploaded`() = runTest(dispatcher) {
+        val old = photo("i1", primary = true)
+        val place = testLocation("QA_Place", id = "p1", images = listOf(old))
+        val photos = Photos()
+        val vm = viewModel(Server(Either.Right(place), place), photos)
+        testScheduler.advanceUntilIdle()
+
+        vm.saveLocation(
+            formWithPhotos(
+                onServer(old).copy(isPrimary = false),
+                ImageFormData("content://picked/a.jpg", ImageType.LOCAL_FILE),
+                ImageFormData("content://picked/b.jpg", ImageType.LOCAL_FILE, isPrimary = true),
+            )
+        )
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("a.jpg", "b.jpg"), photos.uploaded)
+        assertEquals(listOf("saved-b.jpg"), photos.madePrimary)
+        assertEquals(emptyList(), photos.deleted)
+        assertTrue(vm.uiState.value.isSaved, "save did not finish: ${vm.uiState.value.errorMessage}")
+    }
+
+    @Test
+    fun `a new place's first photo is its primary one`() = runTest(dispatcher) {
+        val photos = Photos()
+        val vm = viewModel(Server(Either.Left(ApiResponse.HttpError), testLocation("unused")), photos, adventureId = null)
+        testScheduler.advanceUntilIdle()
+
+        vm.saveLocation(
+            LocationFormData(
+                name = "QA_Place_New",
+                category = testCategory("Nature"),
+                images = listOf(ImageFormData("content://picked/a.jpg", ImageType.LOCAL_FILE, isPrimary = true)),
+            )
+        )
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("saved-a.jpg"), photos.madePrimary)
     }
 
     @Test

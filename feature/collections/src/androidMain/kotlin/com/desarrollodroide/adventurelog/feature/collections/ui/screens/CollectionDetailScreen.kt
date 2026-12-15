@@ -1,5 +1,12 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.screens
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.desarrollodroide.adventurelog.core.model.MarkdownBlock
+import com.desarrollodroide.adventurelog.core.model.parseMarkdown
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -82,6 +89,9 @@ import com.desarrollodroide.adventurelog.feature.collections.ui.state.stats
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.summary
 import com.desarrollodroide.adventurelog.feature.collections.ui.views.CollectionCalendarView
 import com.desarrollodroide.adventurelog.feature.collections.ui.views.CollectionItineraryView
+import com.desarrollodroide.adventurelog.feature.collections.ui.views.TripDayActions
+import com.desarrollodroide.adventurelog.feature.collections.ui.views.addLabel
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.firstDay
 import com.desarrollodroide.adventurelog.feature.collections.ui.views.CollectionMapView
 import com.desarrollodroide.adventurelog.feature.collections.ui.views.CollectionRecommendationsView
 import com.desarrollodroide.adventurelog.feature.collections.ui.views.CollectionStatsView
@@ -107,6 +117,8 @@ import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.desarrollodroide.adventurelog.core.model.ItineraryItemKind
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -136,6 +148,8 @@ fun CollectionDetailScreen(
     showTitle: Boolean = false,
     /** False in a pane beside the collections list: Back there would point at a list still on screen. */
     showBack: Boolean = true,
+    /** The navigation scene this page is in, where it can move between two: the add menu needs it. */
+    scene: Any? = null,
     /** Opens the collection's editor from the header. */
     onEditCollection: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -158,6 +172,15 @@ fun CollectionDetailScreen(
     val updateCollectionsState by viewModel.updateCollectionsState.collectAsStateWithLifecycle()
     
     var locationToManageCollections by remember { mutableStateOf<Location?>(null) }
+    // The itinerary's day: 0 for Trip, otherwise the day's number. Null until picked: today on a
+    // trip under way, else the first day. Here and not in the list, because the "+" adds to it.
+    var dayPick by rememberSaveable(collectionId) { mutableStateOf<Int?>(null) }
+    val itinerary = remember(uiState.collection) { uiState.collection?.itinerary() }
+    val itineraryDay = dayPick ?: itinerary?.firstDay(rememberToday()) ?: 0
+    val addToItineraryDay = {
+        val day = itinerary?.days?.firstOrNull { it.dayNumber == itineraryDay }
+        viewModel.openItineraryPicker(day?.date?.toString(), addLabel(day))
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val currentUserId = rememberCurrentUserId()
     
@@ -207,7 +230,9 @@ fun CollectionDetailScreen(
         modifier = modifier.fillMaxSize()
     ) {
         when {
-            uiState.isLoading -> {
+            // Only the first read waits on a blank page. A reload after adding to the plan or
+            // deleting something keeps the page, and where it was scrolled to, on screen.
+            uiState.isLoading && uiState.collection?.id != collectionId -> {
                 // A collection usually arrives while the page is still sliding in: a spinner that
                 // flashed for a quarter of a second only made the page jump. It shows only if the
                 // wait runs longer than that.
@@ -252,6 +277,10 @@ fun CollectionDetailScreen(
                         onAutoGenerateItinerary = viewModel::autoGenerateItinerary,
                         onAddToItineraryDay = viewModel::openItineraryPicker,
                         onRemoveFromItinerary = viewModel::removeFromItinerary,
+                        itineraryDay = itineraryDay,
+                        onItineraryDay = { dayPick = it },
+                        onAddToThisDay = addToItineraryDay,
+                        onAddToItinerary = viewModel::addToItinerary,
                         recommendations = recommendations,
                         onRecommendationAnchor = recommendationsViewModel::onAnchorSelected,
                         onRecommendationQuery = recommendationsViewModel::onQueryChanged,
@@ -300,7 +329,7 @@ fun CollectionDetailScreen(
         }
         
         // The canvas's one "+": a menu of the five kinds, while the collection is a list of them.
-        if (uiState.collection != null && selectedView == CollectionView.ITEMS) {
+        if (uiState.collection?.id == collectionId && selectedView == CollectionView.ITEMS) {
             AddToCollectionMenu(
                 onAddPlace = onAddPlace,
                 onAddTransportation = onAddTransportation,
@@ -311,6 +340,22 @@ fun CollectionDetailScreen(
                 // No Back means the collection sits beside the list, under a rail whose "+" is
                 // "New collection": this one adds to the collection, and says so.
                 icon = if (showBack) Icons.Default.Add else Icons.AutoMirrored.Filled.PlaylistAdd,
+                scene = scene,
+            )
+        }
+        // On the itinerary the "+" adds to the day picked: something the trip already holds, or
+        // something new on the trip.
+        if (uiState.collection?.id == collectionId && selectedView == CollectionView.ITINERARY && itinerary?.days?.isNotEmpty() == true) {
+            AddToCollectionMenu(
+                onAddPlace = onAddPlace,
+                onAddTransportation = onAddTransportation,
+                onAddLodging = { onAddLodging(collectionId) },
+                onAddNote = { onAddNote(collectionId) },
+                onAddChecklist = { onAddChecklist(collectionId) },
+                modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding(),
+                fromTrip = addToItineraryDay,
+                description = "Add to ${addLabel(itinerary.days.firstOrNull { it.dayNumber == itineraryDay })}",
+                scene = scene,
             )
         }
 
@@ -367,6 +412,10 @@ fun CollectionDetailContent(
     onAutoGenerateItinerary: () -> Unit = {},
     onAddToItineraryDay: (String?, String) -> Unit = { _, _ -> },
     onRemoveFromItinerary: (String) -> Unit = {},
+    itineraryDay: Int = 0,
+    onItineraryDay: (Int) -> Unit = {},
+    onAddToThisDay: () -> Unit = {},
+    onAddToItinerary: (ItineraryItemKind, String, String?) -> Unit = { _, _, _ -> },
     recommendations: RecommendationsUiState = RecommendationsUiState(),
     onRecommendationAnchor: (String?) -> Unit = {},
     onRecommendationQuery: (String) -> Unit = {},
@@ -399,7 +448,10 @@ fun CollectionDetailContent(
     currentUserId: String? = null,
     modifier: Modifier = Modifier
 ) {
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     LazyColumn(
+        state = listState,
         modifier = modifier,
         contentPadding = PaddingValues(
             start = 16.dp,
@@ -428,7 +480,13 @@ fun CollectionDetailContent(
             CollectionViewSwitcher(
                 modifier = Modifier.padding(top = 8.dp),
                 selectedView = selectedView,
-                onViewSelected = onViewSelected,
+                onViewSelected = { view ->
+                    onViewSelected(view)
+                    // The itinerary is opened for its days, and under the header they started two
+                    // thirds of the way down the screen: the tabs go to the top, the days under
+                    // them, the header scrolled away above where it still is.
+                    if (view == CollectionView.ITINERARY) scope.launch { listState.animateScrollToItem(1) }
+                },
                 views = CollectionView.entries,
                 bleed = 16.dp,
             )
@@ -465,11 +523,24 @@ fun CollectionDetailContent(
             }
             CollectionView.ITINERARY -> item {
                 CollectionItineraryView(
+                    collection = collection,
                     itinerary = collection.itinerary(),
+                    selection = itineraryDay,
+                    onSelect = onItineraryDay,
                     isWorking = itineraryWorking,
                     onAutoGenerate = onAutoGenerateItinerary,
                     onAddToDay = onAddToItineraryDay,
-                    onRemoveEntry = onRemoveFromItinerary
+                    onAddToPlan = onAddToItinerary,
+                    actions = TripDayActions(
+                        onOpenPlace = onAdventureClick,
+                        onEditStay = onEditLodging,
+                        onEditJourney = onEditTransportation,
+                        onEditNote = onEditNote,
+                        onEditList = onEditChecklist,
+                        onRemoveEntry = onRemoveFromItinerary,
+                        onAdd = onAddToThisDay,
+                        onFindNearby = { onViewSelected(CollectionView.RECOMMENDATIONS) },
+                    ),
                 )
             }
             CollectionView.RECOMMENDATIONS -> item {
@@ -898,12 +969,40 @@ fun CollectionHeader(
         }
 
         if (collection.description.isNotBlank()) {
-            // Written on the web, which renders it: printed raw, it showed the asterisks and hashes.
-            MarkdownText(
-                markdown = collection.description,
-                style = MaterialTheme.typography.bodyLarge,
-                color = colors.onSurfaceVariant
-            )
+            // A long one is a line with More, as on iOS: whole, it pushed what the trip holds
+            // down the screen. More shows it all, written on the web and so drawn as Markdown.
+            var expanded by rememberSaveable(collection.id) { mutableStateOf(false) }
+            val long = collection.description.length > 70 || collection.description.trim().contains('\n')
+            if (expanded || !long) {
+                MarkdownText(
+                    markdown = collection.description,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.onSurfaceVariant
+                )
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClickLabel = "Show the whole description") { expanded = true },
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = plainDescription(collection.description),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Text(
+                        text = "More",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.primary
+                    )
+                }
+            }
         }
 
         // Facts about the collection itself, in the same chips the rest of the app uses.
@@ -1555,4 +1654,21 @@ private fun LazyListScope.checklistItems(
             badge = if (checklist.items.isEmpty()) null else "$done / ${checklist.items.size}"
         )
     }
+}
+
+/** A description as one line of plain text: what its Markdown says, without the marks. */
+private fun plainDescription(markdown: String): String =
+    parseMarkdown(markdown).mapNotNull { block ->
+        when (block) {
+            is MarkdownBlock.Paragraph -> block.spans.joinToString("") { it.text }
+            is MarkdownBlock.ListItem -> block.spans.joinToString("") { it.text }
+            MarkdownBlock.Rule -> null
+        }
+    }.joinToString(" ")
+
+/** Today, on this phone's calendar. */
+@OptIn(kotlin.time.ExperimentalTime::class)
+@Composable
+private fun rememberToday(): kotlinx.datetime.LocalDate = remember {
+    kotlin.time.Clock.System.now().toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault()).date
 }

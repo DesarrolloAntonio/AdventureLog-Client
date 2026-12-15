@@ -50,9 +50,10 @@ struct LodgingFormView: View {
                 }
                 SectionLabel(text: "Stay").padding(.bottom, -8)
                 FormCard {
-                    DateRow(title: "Check-in", value: $checkIn)
+                    // With the time: check-in from 15:00, check-out by 12:00.
+                    DateRow(title: "Check-in", value: $checkIn, withTime: true)
                     FormDivider()
-                    DateRow(title: "Check-out", value: $checkOut)
+                    DateRow(title: "Check-out", value: $checkOut, withTime: true)
                 }
                 SectionLabel(text: "Booking").padding(.bottom, -8)
                 FormCard {

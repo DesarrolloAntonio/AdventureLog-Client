@@ -3,6 +3,7 @@ package com.desarrollodroide.adventurelog.core.domain.usecase
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.repository.ImagesRepository
+import com.desarrollodroide.adventurelog.core.model.ContentImage
 
 class UploadImageUseCase(
     private val imagesRepository: ImagesRepository
@@ -12,7 +13,7 @@ class UploadImageUseCase(
         objectId: String,
         imageBytes: ByteArray,
         fileName: String
-    ): Either<String, Unit> {
+    ): Either<String, ContentImage?> {
         if (imageBytes.isEmpty()) {
             return Either.Left("Image data is empty")
         }
@@ -31,7 +32,7 @@ class UploadImageUseCase(
                     is ApiResponse.InvalidCredentials -> Either.Left("Session expired. Please log in again.")
                 }
             }
-            is Either.Right -> Either.Right(Unit)
+            is Either.Right -> Either.Right(result.value)
         }
     }
 }

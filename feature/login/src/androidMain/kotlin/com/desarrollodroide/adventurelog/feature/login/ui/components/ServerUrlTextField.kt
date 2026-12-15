@@ -19,6 +19,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.adventurelog.feature.login.UNENCRYPTED_CONNECTION
+import com.desarrollodroide.adventurelog.feature.login.isUnencrypted
 import isValidUrl
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
@@ -38,6 +40,7 @@ fun ServerUrlTextField(
         icon = Icons.Outlined.Language,
         isError = serverErrorState,
         errorText = "Invalid server url",
+        helperText = if (isUnencrypted(serverUrl)) UNENCRYPTED_CONNECTION else null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
         modifier = Modifier.onFocusChanged { focusState ->
             if (isFocused && !focusState.isFocused && isValidUrl(serverUrl)) {

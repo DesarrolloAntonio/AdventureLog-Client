@@ -34,7 +34,6 @@ class ModelTestSuite {
         "Location",
         "Locations",
         "Lodging",
-        "LoginCredentials",
         "Note",
         "Region",
         "ReverseGeocodeResult",

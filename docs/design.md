@@ -36,6 +36,10 @@ room on a tablet becomes margin.
 Capping elements individually is the mistake this replaced. It produces a screen holding a
 full-bleed progress card, a 720dp search field and a three-column grid, each finding its own edge.
 
+The shell's title takes the width of the screen under it (`CurrentScreen.contentWidth` in
+`MainShell`): list-detail screens use the whole window, so a title capped at 1040dp stood out of
+line with the list below it. A screen that changes its cap has to change it there too.
+
 The dashboard is the exception: past 1000dp it becomes two columns, `MaxDashboardWidth` (1240dp)
 wide, with a `DataRailWidth` (348dp) rail of numbers and dates on the right. That is the
 redesign's own `minmax(0,1fr) 348px`, and it is what the empty third of a tablet is for.
@@ -55,6 +59,13 @@ redesign's own `minmax(0,1fr) 348px`, and it is what the empty third of a tablet
   content only when there is a destination.
 - **Photographs get a ratio, not a height.** A fixed 250dp against a column 380dp wide on a phone
   and 340dp on a tablet is a tall card in one place and a square in the other.
+- **Material's add menu does not survive a tablet being turned.** Navigation 3 moves the open page
+  between the two-pane scene and its own instead of rebuilding it, a few frames after the window
+  changes. The menu came through with a blank icon and crashed as it closed. Key such a piece on
+  `LocalNavAnimatedContentScope.current`, not on how many panes fit.
+- **A MapLibre map cannot be moved between panes either.** It crashed the app, every time on some
+  pages. A pane's page goes inside `PanePage`, which tells `AppMap` (`LocalPageAboutToMove`) to
+  step out for those frames; the camera keeps its place (`AppMapCamera.leftAt`).
 - **Text over a photograph disappears** whenever the photograph is a bright sky. Names go under
   the image, on `surfaceContainerLowest`.
 
@@ -162,6 +173,29 @@ Traps from this phase:
   pieces are tested on their own.
 - **A full-screen `Dialog` is a window of its own.** It needs `decorFitsSystemWindows = false` to
   reach the edges, its own background, and its own status-bar icon colour (see Settings' Legal).
+
+## A trip's itinerary (Android)
+
+Claude Design's 3a, the pair of iOS's 2a ("Android Itinerary" in the AdventureLog design project):
+one day at a time, not every day stacked.
+
+- **A bar of days:** connected `ToggleButton`s that scroll, Trip first, then a button per day. The
+  day picked rounds off and fills in `primary` with a check, not the dark ink of the other
+  groups: the owner picked teal over black for the same bar on iOS. It opens on today during
+  the trip, otherwise on day 1, and the "+" adds to the day picked, so the choice lives in the
+  screen, not the list.
+- **A day** (`dayRows`, the same rules as iOS's `DayRows`): the stay opens and closes it (Start /
+  Back to, Check-in with its time, Check-out with its deadline in the error container, All day
+  at on a day with nothing else); places are numbered stops on a cookie, with photo, category,
+  description and the visit's time; journeys, notes (sand, sea, mint in turn) and lists are cards
+  read whole. A long press takes a row off the plan, never off the trip.
+- **Between two places, a distance as the crow flies, and it says so.** The design draws drive
+  times; iOS asks MapKit, but Android has no router without a paid key, and a time made up from
+  the distance would be a guess dressed as a fact. Under 300 m there is none; a place without
+  coordinates breaks the chain.
+- **Trip** holds what belongs to no one day: the auto-build offer, trip-wide notes and lists,
+  0.14's Ideas, and "Not in the plan" (places, journeys and stays on no day), each with a button
+  that puts it on a day.
 
 ## Maps (Android)
 

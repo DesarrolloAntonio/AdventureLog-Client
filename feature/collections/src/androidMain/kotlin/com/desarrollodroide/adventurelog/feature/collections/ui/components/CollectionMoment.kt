@@ -7,6 +7,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.DirectionsBus
+import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.Hotel
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -18,6 +19,7 @@ import androidx.compose.material3.ToggleFloatingActionButton
 import androidx.compose.material3.ToggleFloatingActionButtonDefaults.animateIcon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -97,36 +99,49 @@ fun AddToCollectionMenu(
     onAddChecklist: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector = Icons.Filled.Add,
+    /** On the itinerary: put something the trip already holds on the day picked. */
+    fromTrip: (() -> Unit)? = null,
+    description: String = "Add to collection",
+    /** The navigation scene the page is in. The menu starts over, closed, when the page moves. */
+    scene: Any? = null,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    BackHandler(expanded) { expanded = false }
-    val items: List<Triple<String, ImageVector, () -> Unit>> = listOf(
-        Triple("Place", Icons.Outlined.Place, onAddPlace),
-        Triple("Transport", Icons.Outlined.DirectionsBus, onAddTransportation),
-        Triple("Lodging", Icons.Outlined.Hotel, onAddLodging),
-        Triple("Note", Icons.AutoMirrored.Outlined.Notes, onAddNote),
-        Triple("Checklist", Icons.Outlined.Checklist, onAddChecklist),
-    )
-    FloatingActionButtonMenu(
-        expanded = expanded,
-        modifier = modifier,
-        button = {
-            ToggleFloatingActionButton(
-                checked = expanded,
-                onCheckedChange = { expanded = it },
-                modifier = Modifier.semantics { contentDescription = "Add to collection" },
-            ) {
-                val face = if (checkedProgress > 0.5f) Icons.Filled.Close else icon
-                Icon(face, contentDescription = null, modifier = Modifier.animateIcon({ checkedProgress }))
+    // Turning a tablet moves the page between a scene of two panes and one of its own, and
+    // Material's menu does not survive the move: its icon goes blank, and it crashes as it closes
+    // (Compose 1.12 leaves its items half in the two-pane scaffold's lookahead). So the menu is
+    // built anew in each scene - keyed on the scene and not on how many panes fit, because
+    // Navigation 3 moves the page some frames after the window has changed.
+    key(scene) {
+        var expanded by rememberSaveable { mutableStateOf(false) }
+        BackHandler(expanded) { expanded = false }
+        val items: List<Triple<String, ImageVector, () -> Unit>> = listOfNotNull(
+            fromTrip?.let { Triple("From this trip", Icons.Outlined.EventAvailable, it) },
+            Triple("Place", Icons.Outlined.Place, onAddPlace),
+            Triple("Transport", Icons.Outlined.DirectionsBus, onAddTransportation),
+            Triple("Lodging", Icons.Outlined.Hotel, onAddLodging),
+            Triple("Note", Icons.AutoMirrored.Outlined.Notes, onAddNote),
+            Triple("Checklist", Icons.Outlined.Checklist, onAddChecklist),
+        )
+        FloatingActionButtonMenu(
+            expanded = expanded,
+            modifier = modifier,
+            button = {
+                ToggleFloatingActionButton(
+                    checked = expanded,
+                    onCheckedChange = { expanded = it },
+                    modifier = Modifier.semantics { contentDescription = description },
+                ) {
+                    val face = if (checkedProgress > 0.5f) Icons.Filled.Close else icon
+                    Icon(face, contentDescription = null, modifier = Modifier.animateIcon({ checkedProgress }))
+                }
+            },
+        ) {
+            items.forEach { (label, icon, onClick) ->
+                FloatingActionButtonMenuItem(
+                    onClick = { expanded = false; onClick() },
+                    text = { Text(label) },
+                    icon = { Icon(icon, contentDescription = null) },
+                )
             }
-        },
-    ) {
-        items.forEach { (label, icon, onClick) ->
-            FloatingActionButtonMenuItem(
-                onClick = { expanded = false; onClick() },
-                text = { Text(label) },
-                icon = { Icon(icon, contentDescription = null) },
-            )
         }
     }
 }

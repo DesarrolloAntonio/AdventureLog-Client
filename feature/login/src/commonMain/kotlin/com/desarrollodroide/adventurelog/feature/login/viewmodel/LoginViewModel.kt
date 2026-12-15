@@ -238,7 +238,14 @@ class LoginViewModel(
 
     private suspend fun finishProviderSignIn() {
         val uri = providerSignInRedirects.take() ?: return
-        if (ProviderSignInUseCase.callbackParameters(uri) == null) return
+        val params = ProviderSignInUseCase.callbackParameters(uri) ?: return
+        // An answer for another sign-in (an old tab, a planted link) is refused before the waiting
+        // attempt is taken: it used to use it up, and the real answer then found nothing waiting.
+        val waiting = savedStateHandle.get<String>(KEY_SSO_STATE)
+        if (waiting != null && params["state"] != waiting) {
+            _uiState.update { LoginUiState.Error(ProviderSignInUseCase.OTHER_SIGN_IN) }
+            return
+        }
         // Taken before the code goes anywhere: one attempt, one trade.
         val attempt = takeAttempt()
         _uiState.update { LoginUiState.Loading }

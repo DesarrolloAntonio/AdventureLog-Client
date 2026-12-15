@@ -66,6 +66,9 @@ struct PlacesMap: View {
     var locate = 0
     /// The place whose card is open: its pin stands out and is never folded into a group.
     var focused: String? = nil
+    /// Called when the user moves the map themselves (a pan, a pinch, a tap that zooms), so the
+    /// screen can stop framing it for them.
+    var onUserMove: () -> Void = {}
     let onSelect: (Location) -> Void
 
     /// A group too close together to come apart, listed for choosing one of its places.
@@ -75,7 +78,7 @@ struct PlacesMap: View {
 
     var body: some View {
         NativeMap(pins: pins, regions: regions, cities: cities, satellite: satellite, camera: camera,
-                  locate: locate, focused: focused, onSelect: onSelect, onList: { listed = $0 },
+                  locate: locate, focused: focused, onUserMove: onUserMove, onSelect: onSelect, onList: { listed = $0 },
                   onLocationOff: { locationOff = $0 })
             // Too close together to come apart (a hotel and its spa, an address saved twice):
             // zooming framed the same street again and again, so the pin seemed stuck. It lists them.
@@ -150,6 +153,7 @@ private struct NativeMap: UIViewRepresentable {
     let camera: MapCameraPosition
     let locate: Int
     let focused: String?
+    let onUserMove: () -> Void
     let onSelect: (Location) -> Void
     let onList: ([MapPin]) -> Void
     let onLocationOff: (CLAuthorizationStatus) -> Void
@@ -265,6 +269,18 @@ private struct NativeMap: UIViewRepresentable {
         /// worth of city names would cover the map.
         private var dotLabels = false
 
+        /// A move the user's fingers started: MapKit says nothing of who moved the map, but its
+        /// gesture recognizers are under way when a pan or pinch begins one.
+        func mapView(_ map: MKMapView, regionWillChangeAnimated animated: Bool) {
+            let recognizers = (map.gestureRecognizers ?? []) + map.subviews.flatMap { $0.gestureRecognizers ?? [] }
+            if recognizers.contains(where: { $0.state == .began || $0.state == .changed }) { userMoved() }
+        }
+
+        /// Told after the update in progress, where SwiftUI would drop a state change.
+        private func userMoved() {
+            DispatchQueue.main.async { [weak self] in self?.parent?.onUserMove() }
+        }
+
         func mapView(_ map: MKMapView, regionDidChangeAnimated animated: Bool) {
             let labels = map.visibleMapRect.width < MKMapRect.world.width / 64
             guard labels != dotLabels else { return }
@@ -363,6 +379,7 @@ private struct NativeMap: UIViewRepresentable {
                 let scale = map.bounds.width / fitted.width
                 let apart = max(rect.width, rect.height) * scale >= PinView.size
                 if apart, fitted.width < map.visibleMapRect.width * 0.9 {
+                    userMoved()
                     map.setVisibleMapRect(target, animated: true)
                 } else {
                     parent?.onList(members.map(\.pin))

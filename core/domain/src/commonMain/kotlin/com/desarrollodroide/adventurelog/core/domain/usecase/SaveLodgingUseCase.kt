@@ -25,10 +25,20 @@ class SaveLodgingUseCase(
         isPublic: Boolean
     ): Either<String, Lodging> {
         val result = if (lodgingId == null) {
-            collectionsRepository.createLodging(
+            val created = collectionsRepository.createLodging(
                 collectionId, name, type, description, checkIn, checkOut, timezone,
                 reservationNumber, price, priceCurrency, link, location, isPublic
             )
+            // Server 0.14 drops check_out on create and stores the day after check-in (measured
+            // twice): a three-night stay came back as one. Sent again, it keeps it.
+            if (created is Either.Right && checkOut != null && !sameDay(created.value.checkOut, checkOut)) {
+                collectionsRepository.updateLodging(
+                    created.value.id, name, type, description, checkIn, checkOut, timezone,
+                    reservationNumber, price, priceCurrency, link, location, isPublic
+                )
+            } else {
+                created
+            }
         } else {
             collectionsRepository.updateLodging(
                 lodgingId, name, type, description, checkIn, checkOut, timezone,
@@ -50,6 +60,12 @@ class DeleteLodgingUseCase(
             is Either.Right -> Either.Right(Unit)
             is Either.Left -> Either.Left(result.value.lodgingMessage())
         }
+}
+
+/** Whether the server kept [sent]: the same day for a bare date, the same minute for a time. */
+private fun sameDay(kept: String?, sent: String): Boolean {
+    val length = if (sent.length <= 10) 10 else 16
+    return kept?.take(length) == sent.take(length)
 }
 
 private fun ApiResponse.lodgingMessage(): String = when (this) {

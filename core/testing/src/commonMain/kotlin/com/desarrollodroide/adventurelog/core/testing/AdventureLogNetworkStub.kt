@@ -7,6 +7,7 @@ import com.desarrollodroide.adventurelog.core.model.RecommendationCategory
 import com.desarrollodroide.adventurelog.core.model.ItineraryItemKind
 import com.desarrollodroide.adventurelog.core.model.Transportation
 import com.desarrollodroide.adventurelog.core.model.VisitFormData
+import com.desarrollodroide.adventurelog.core.network.model.response.ContentImageDTO
 import com.desarrollodroide.adventurelog.core.network.model.response.VisitDTO
 import com.desarrollodroide.adventurelog.core.model.TrailFormData
 import com.desarrollodroide.adventurelog.core.network.model.response.TrailDTO
@@ -332,7 +333,7 @@ abstract class AdventureLogNetworkStub : AdventureLogNetwork {
         objectId: String,
         imageBytes: ByteArray,
         fileName: String
-    ): Unit = unused()
+    ): ContentImageDTO? = unused()
     override suspend fun deleteImage(imageId: String): Unit = unused()
     override suspend fun setPrimaryImage(imageId: String): Unit = unused()
     override suspend fun updateLocationCollections(locationId: String, collections: List<String>): LocationDTO = unused()

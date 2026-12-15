@@ -15,6 +15,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -173,14 +174,24 @@ fun SlimCollectionItem(
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = collection.name,
-                        style = AdventureType.display(26.sp),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+                    // The badge sits at the end of the name's line, or under the name when there is
+                    // no room for both: beside a list on a tablet it left the name so narrow that it
+                    // broke inside a word ("Lisbo / n &…").
+                    FlowRow(
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.weight(1f)
-                    )
-                    collectionBadge(collection)?.let { Badge(it, highlighted = it != "ARCHIVED") }
+                    ) {
+                        Text(
+                            text = collection.name,
+                            style = AdventureType.display(26.sp),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(end = 8.dp)
+                        )
+                        collectionBadge(collection)?.let { Badge(it, highlighted = it != "ARCHIVED") }
+                    }
                     IconButton(onClick = { showMenu = true }) {
                         Icon(Icons.Default.MoreVert, contentDescription = "More options", tint = colors.onSurfaceVariant)
                     }
@@ -245,7 +256,6 @@ private fun Badge(text: String, highlighted: Boolean) {
         letterSpacing = 0.8.sp,
         maxLines = 1,
         modifier = Modifier
-            .padding(start = 8.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(if (highlighted) colors.primaryContainer else colors.surfaceContainerHighest)
             .padding(horizontal = 8.dp, vertical = 5.dp)

@@ -614,6 +614,37 @@ class LocationsViewModelTest {
         job.cancel()
     }
 
+    @Test
+    fun theTagsPageSharesTheReadTheFiltersSheetStarted() = runTest(dispatcher) {
+        // The sheet asks for the tags as it opens and its Tags page asks again: the page waits
+        // for the sheet's read rather than cancelling it, which once showed as a failure.
+        var allCalls = 0
+        val answer = CompletableDeferred<Unit>()
+        val locations = object : LocationsRepositoryStub() {
+            override suspend fun getAllLocations(): Either<ApiResponse, List<Location>> {
+                allCalls++
+                answer.await()
+                return Either.Right(listOf(com.desarrollodroide.adventurelog.core.testing.testLocation("Plitvice", tags = listOf("waterfalls"))))
+            }
+        }
+        val vm = viewModel(locations)
+        val job = launch { vm.tags.collect { } }
+        testScheduler.advanceUntilIdle()
+
+        vm.loadTags()
+        testScheduler.advanceUntilIdle()
+        vm.loadTags()
+        testScheduler.advanceUntilIdle()
+        assertTrue(vm.tags.value is LocationsViewModel.TagsState.Loading)
+
+        answer.complete(Unit)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(TagCount("waterfalls", 1)), (vm.tags.value as LocationsViewModel.TagsState.Ready).tags)
+        assertEquals(1, allCalls)
+        job.cancel()
+    }
+
     // --- Country on 0.14 ------------------------------------------------------------------
 
     private class Countries(private val carried: Boolean) : LocationsRepositoryStub() {

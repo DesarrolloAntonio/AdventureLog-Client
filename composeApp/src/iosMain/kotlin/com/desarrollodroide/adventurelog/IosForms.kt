@@ -123,13 +123,13 @@ object IosForms {
 
     /**
      * [base] with these photos: the server's that are left (a removed one is deleted on save) and
-     * new ones to upload. The first stays the cover if the cover was removed.
+     * new ones to upload. With no cover among them, the first is the cover, as on Android.
      */
     fun withPhotos(base: LocationFormData, photos: List<ImageFormData>): LocationFormData {
         val cover = photos.any { it.isPrimary }
         return base.copy(
             images = photos.mapIndexed { i, photo ->
-                if (!cover && i == 0 && photo.serverId != null) photo.copy(isPrimary = true) else photo
+                if (!cover && i == 0) photo.copy(isPrimary = true) else photo
             },
         )
     }

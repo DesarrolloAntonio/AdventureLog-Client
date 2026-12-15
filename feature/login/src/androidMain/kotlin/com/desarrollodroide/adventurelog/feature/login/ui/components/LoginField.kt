@@ -34,6 +34,8 @@ internal fun LoginField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     trailingIcon: @Composable (() -> Unit)? = null,
+    /** Said underneath when there is no complaint: that an address is not encrypted. */
+    helperText: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     OutlinedTextField(
@@ -42,7 +44,11 @@ internal fun LoginField(
         label = { Text(label) },
         leadingIcon = { Icon(icon, contentDescription = null) },
         trailingIcon = trailingIcon,
-        supportingText = if (isError) ({ Text(errorText) }) else null,
+        supportingText = when {
+            isError -> ({ Text(errorText) })
+            helperText != null -> ({ Text(helperText) })
+            else -> null
+        },
         isError = isError,
         singleLine = true,
         shape = RoundedCornerShape(16.dp),

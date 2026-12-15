@@ -3,6 +3,7 @@ package com.desarrollodroide.adventurelog.core.network.ktor
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.adventurelog.core.network.api.VisitApi
 import com.desarrollodroide.adventurelog.core.network.ktor.api.KtorVisitApi
+import com.desarrollodroide.adventurelog.core.network.model.response.ContentImageDTO
 import com.desarrollodroide.adventurelog.core.network.model.response.VisitDTO
 import com.desarrollodroide.adventurelog.core.model.TrailFormData
 import com.desarrollodroide.adventurelog.core.network.api.TrailApi
@@ -1167,7 +1168,7 @@ class KtorAdventureLogNetwork(
         objectId: String,
         imageBytes: ByteArray,
         fileName: String
-    ) {
+    ): ContentImageDTO? {
         ensureInitialized()
         return contentDataSource.uploadImage(
             contentType = contentType,
