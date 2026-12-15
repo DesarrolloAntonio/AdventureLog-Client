@@ -329,15 +329,18 @@ func categoryTone(_ name: String) -> Theme.Tone {
 
 /// "Visited" in green, or "Planned" in coral with the next visit's date when one is booked.
 /// A visit today is not "next": the server already counts the place as visited, as the list does.
+///
+/// Without `undated` a place with no visit booked carries no tag: down a list, "Planned" on row
+/// after row said nothing that the missing "Visited" did not.
 @ViewBuilder
-func visitTag(_ place: Location) -> some View {
+func visitTag(_ place: Location, undated: Bool = true) -> some View {
     let today = Calendar.current.startOfDay(for: .now)
     let next = place.visits.compactMap { $0.startDate.flatMap(DayRange.day) }.filter { $0 > today }.min()
     if let next {
         ToneTag(text: "Planned · \(next.formatted(.dateTime.day().month(.abbreviated)))", tone: .coral)
     } else if place.isVisited {
         ToneTag(text: "Visited", tone: .green, systemImage: "checkmark")
-    } else {
+    } else if undated {
         ToneTag(text: "Planned", tone: .coral)
     }
 }
