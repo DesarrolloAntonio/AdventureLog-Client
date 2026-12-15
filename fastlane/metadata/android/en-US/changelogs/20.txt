@@ -1,6 +1,6 @@
 - A trip's itinerary one day at a time: where you stay, numbered stops and how far apart they are
 - Lodging keeps its check-in and check-out times
-- Closing the "+" menu of a trip after turning a tablet no longer closes the app
+- Turning a tablet with a trip or a map open no longer closes the app
 - A new photo marked primary is saved as the primary one
 - Tablet layout tidied up, and the status bar stays readable after turning the screen
 - Sign-in says when the server's address is not encrypted
