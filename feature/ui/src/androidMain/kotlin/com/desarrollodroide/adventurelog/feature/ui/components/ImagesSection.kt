@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -52,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.adventurelog.feature.ui.data.ImageFormData
@@ -274,6 +276,17 @@ fun ImagesSection(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         var wikipediaQuery by remember { mutableStateOf("") }
+                        val keyboard = LocalSoftwareKeyboardController.current
+                        val canSearch = wikipediaQuery.isNotBlank() &&
+                                images.size < 10 &&
+                                wikipediaImageState !is WikipediaImageResult.Loading
+                        val search = {
+                            if (canSearch) {
+                                // The photo arrives under the field, where the keyboard is.
+                                keyboard?.hide()
+                                onSearchWikipediaImage(wikipediaQuery)
+                            }
+                        }
 
                         OutlinedTextField(
                             value = wikipediaQuery,
@@ -289,24 +302,20 @@ fun ImagesSection(
                             keyboardOptions = KeyboardOptions(
                                 imeAction = ImeAction.Search
                             ),
+                            keyboardActions = KeyboardActions(onSearch = { search() }),
+                            singleLine = true,
                             // Outlined like the form's other fields (StyledTextField).
                             shape = RoundedCornerShape(14.dp),
                             colors = formFieldColors()
                         )
 
                         PrimaryButton(
-                            onClick = {
-                                if (wikipediaQuery.isNotBlank() && images.size < 10) {
-                                    onSearchWikipediaImage(wikipediaQuery)
-                                }
-                            },
+                            onClick = search,
                             text = when (wikipediaImageState) {
                                 is WikipediaImageResult.Loading -> "Searching..."
                                 else -> "Search and add image"
                             },
-                            enabled = wikipediaQuery.isNotBlank() &&
-                                    images.size < 10 &&
-                                    wikipediaImageState !is WikipediaImageResult.Loading
+                            enabled = canSearch
                         )
 
                         // Handle different states
