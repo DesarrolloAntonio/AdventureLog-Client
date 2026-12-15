@@ -26,6 +26,9 @@ class AppMapCamera internal constructor(
 ) {
     private var driver by mutableStateOf<Driver?>(null)
 
+    /** Where the map was looking when it last left the screen; one drawn again opens there. */
+    internal var leftAt: Pair<GeoPoint, Float>? = null
+
     /** Frames [bounds], keeping [padding] clear on every side. */
     suspend fun fit(bounds: GeoBounds, padding: Dp, animate: Boolean = true) =
         awaitDriver().fit(bounds, padding, animate)

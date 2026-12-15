@@ -167,8 +167,8 @@ internal fun MapLibreMap(spec: AppMapSpec, modifier: Modifier) {
     val mapState = rememberMapState(
         baseStyle = baseStyle,
         initialCameraPosition = CameraPosition(
-            center = spec.camera.initialCenter.toPosition(),
-            zoom = spec.camera.initialZoom.toMapLibreZoom(),
+            center = (spec.camera.leftAt?.first ?: spec.camera.initialCenter).toPosition(),
+            zoom = (spec.camera.leftAt?.second ?: spec.camera.initialZoom).toMapLibreZoom(),
         ),
     ) {
         spec.polylines.forEachIndexed { index, line ->
@@ -283,7 +283,11 @@ internal fun MapLibreMap(spec: AppMapSpec, modifier: Modifier) {
     DisposableEffect(spec.camera, mapState) {
         val driver = MapLibreCameraDriver(mapState)
         spec.camera.attach(driver)
-        onDispose { spec.camera.detach(driver) }
+        onDispose {
+            val seen = mapState.cameraPosition
+            spec.camera.leftAt = GeoPoint(seen.center.latitude, normalizeLongitude(seen.center.longitude)) to seen.zoom.toGoogleZoom()
+            spec.camera.detach(driver)
+        }
     }
 
     spec.onVisibleBoundsChanged?.let { report -> VisibleBoundsReporter(mapState, spec, report) }
@@ -470,6 +474,9 @@ private fun GeoPoint.toPosition() = Position(longitude = longitude, latitude = l
 
 /** MapLibre's tiles are 512 wide where Google's are 256, so its zoom levels sit one lower. */
 private fun Float.toMapLibreZoom(): Double = (this - 1f).toDouble().coerceAtLeast(0.0)
+
+/** Back to Google's levels, as [AppMapCamera] speaks them. */
+private fun Double.toGoogleZoom(): Float = (this + 1.0).toFloat()
 
 private fun normalizeLongitude(longitude: Double): Double = ((longitude + 540.0) % 360.0) - 180.0
 

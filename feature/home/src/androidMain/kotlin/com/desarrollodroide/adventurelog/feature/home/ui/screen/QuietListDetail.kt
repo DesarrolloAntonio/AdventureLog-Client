@@ -20,6 +20,7 @@ import com.desarrollodroide.adventurelog.feature.ui.components.HoldShellChrome
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.NavKey
@@ -32,6 +33,7 @@ import com.desarrollodroide.adventurelog.feature.ui.components.LocalShellActionH
 import com.desarrollodroide.adventurelog.feature.ui.components.LocalShellChromeHiddenByPane
 import com.desarrollodroide.adventurelog.feature.ui.components.LocalShellTitleOverlap
 import com.desarrollodroide.adventurelog.feature.ui.components.bleedUp
+import com.desarrollodroide.adventurelog.feature.ui.map.LocalPageAboutToMove
 import com.desarrollodroide.adventurelog.feature.ui.navigation.NavigationAnimations
 
 /**
@@ -107,17 +109,23 @@ internal fun PaneHidesShellChrome(detailShown: Boolean, content: @Composable () 
  */
 @Composable
 internal fun PanePage(twoPanes: Boolean, content: @Composable () -> Unit) {
-    Box(
-        modifier = Modifier
-            .then(
-                if (twoPanes) Modifier
-                // Up over the shell's title as it fades, so the page is where it will stay.
-                else Modifier
-                    .bleedUp(LocalShellTitleOverlap.current)
-                    .background(MaterialTheme.colorScheme.surface)
-            )
-            .fillMaxSize()
-    ) { content() }
+    // Navigation 3 moves the page to its new scene some frames after the window has changed. Until
+    // then the page is still in the scene it was drawn for, and knows it is about to leave it.
+    val scene = LocalNavAnimatedContentScope.current
+    val drawnForTwoPanes = remember(scene) { twoPanes }
+    CompositionLocalProvider(LocalPageAboutToMove provides (drawnForTwoPanes != twoPanes)) {
+        Box(
+            modifier = Modifier
+                .then(
+                    if (twoPanes) Modifier
+                    // Up over the shell's title as it fades, so the page is where it will stay.
+                    else Modifier
+                        .bleedUp(LocalShellTitleOverlap.current)
+                        .background(MaterialTheme.colorScheme.surface)
+                )
+                .fillMaxSize()
+        ) { content() }
+    }
 }
 
 /**

@@ -63,6 +63,9 @@ redesign's own `minmax(0,1fr) 348px`, and it is what the empty third of a tablet
   between the two-pane scene and its own instead of rebuilding it, a few frames after the window
   changes. The menu came through with a blank icon and crashed as it closed. Key such a piece on
   `LocalNavAnimatedContentScope.current`, not on how many panes fit.
+- **A MapLibre map cannot be moved between panes either.** It crashed the app, every time on some
+  pages. A pane's page goes inside `PanePage`, which tells `AppMap` (`LocalPageAboutToMove`) to
+  step out for those frames; the camera keeps its place (`AppMapCamera.leftAt`).
 - **Text over a photograph disappears** whenever the photograph is a bright sky. Names go under
   the image, on `surfaceContainerLowest`.
 
