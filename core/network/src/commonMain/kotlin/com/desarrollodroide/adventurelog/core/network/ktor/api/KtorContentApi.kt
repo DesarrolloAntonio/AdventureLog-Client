@@ -6,6 +6,7 @@ import co.touchlab.kermit.Logger
 import com.desarrollodroide.adventurelog.core.network.api.ContentApi
 import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
 import com.desarrollodroide.adventurelog.core.network.ktor.SessionInfo
+import com.desarrollodroide.adventurelog.core.network.model.response.ContentImageDTO
 import com.desarrollodroide.adventurelog.core.network.model.response.WikipediaDescriptionResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -19,6 +20,8 @@ import io.ktor.client.request.setBody
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
+import io.ktor.serialization.ContentConvertException
+import kotlinx.serialization.SerializationException
 
 class KtorContentApi(
     private val httpClient: HttpClient,
@@ -59,7 +62,7 @@ class KtorContentApi(
         objectId: String,
         imageBytes: ByteArray,
         fileName: String
-    ) {
+    ): ContentImageDTO? {
         val sessionInfo = sessionProvider()
         val url = "${sessionInfo.baseUrl}/api/images/"
         logger.d { "Uploading image for $contentType: $objectId" }
@@ -87,6 +90,16 @@ class KtorContentApi(
                 response.status.value,
                 "Failed to upload image with status: ${response.status}"
             )
+        }
+        // The photo is saved by now: failing over its description would have it sent again.
+        return try {
+            response.body<ContentImageDTO>()
+        } catch (e: SerializationException) {
+            logger.e(e) { "The image was uploaded, but the answer could not be read" }
+            null
+        } catch (e: ContentConvertException) {
+            logger.e(e) { "The image was uploaded, but the answer could not be read" }
+            null
         }
     }
 

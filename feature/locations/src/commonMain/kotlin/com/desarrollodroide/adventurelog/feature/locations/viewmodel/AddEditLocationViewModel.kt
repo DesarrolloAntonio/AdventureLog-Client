@@ -16,6 +16,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
+import com.desarrollodroide.adventurelog.core.model.ContentImage
 import com.desarrollodroide.adventurelog.core.model.Category
 import com.desarrollodroide.adventurelog.core.domain.repository.UserRepository
 import com.desarrollodroide.adventurelog.core.model.Currencies
@@ -320,7 +321,7 @@ class AddEditAdventureViewModel(
                 ImageType.URL, ImageType.WIKIPEDIA -> webPhotoFileName(image.uri)
             }
             
-            when (uploadImageUseCase(
+            when (val upload = uploadImageUseCase(
                 contentType = "location",
                 objectId = locationId,
                 imageBytes = imageBytes,
@@ -339,6 +340,7 @@ class AddEditAdventureViewModel(
                     _uiState.value = _uiState.value.copy(
                         uploadingImagesCount = uploadedCount
                     )
+                    if (image.isPrimary) makePrimary(upload.value)
                 }
             }
         }
@@ -353,6 +355,14 @@ class AddEditAdventureViewModel(
         }
     }
     
+    /** The server saves every new photo as an ordinary one, so the one badged "Primary" is asked for. */
+    private suspend fun makePrimary(saved: ContentImage?) {
+        val result = if (saved == null) Either.Left("The place was saved, but the primary photo could not be changed.")
+        else syncLocationImagesUseCase(existing = listOf(saved), keptIds = listOf(saved.id), primaryId = saved.id)
+        // The place and the photo are saved: a warning, as for the visits.
+        if (result is Either.Left) _uiState.value = _uiState.value.copy(errorMessage = result.value)
+    }
+
     fun clearSavedState() {
         _uiState.value = _uiState.value.copy(isSaved = false)
     }

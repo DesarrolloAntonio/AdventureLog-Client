@@ -3,6 +3,7 @@ package com.desarrollodroide.adventurelog.core.network.datasource
 import com.desarrollodroide.adventurelog.core.model.Category
 import com.desarrollodroide.adventurelog.core.model.Transportation
 import com.desarrollodroide.adventurelog.core.model.VisitFormData
+import com.desarrollodroide.adventurelog.core.network.model.response.ContentImageDTO
 import com.desarrollodroide.adventurelog.core.network.model.response.VisitDTO
 import com.desarrollodroide.adventurelog.core.model.TrailFormData
 import com.desarrollodroide.adventurelog.core.network.model.response.TrailDTO
@@ -621,14 +622,15 @@ interface AdventureLogNetwork {
     suspend fun deleteTransportation(transportationId: String)
     
     /**
-     * Upload an image for a specific object
+     * Upload an image for a specific object. Answers the image as the server saved it, or null when
+     * it was saved but the answer could not be read.
      */
     suspend fun uploadImage(
         contentType: String,
         objectId: String,
         imageBytes: ByteArray,
         fileName: String
-    )
+    ): ContentImageDTO?
 
     suspend fun deleteImage(imageId: String)
 

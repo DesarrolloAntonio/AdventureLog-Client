@@ -5,6 +5,7 @@ import com.desarrollodroide.adventurelog.core.common.Either
 // The interface's own package, wholesale: some of these declare their error types beside
 // themselves rather than in core:model.
 import com.desarrollodroide.adventurelog.core.domain.repository.*
+import com.desarrollodroide.adventurelog.core.model.ContentImage
 
 /**
  * Everything a ImagesRepository has to answer, refusing by default.
@@ -18,7 +19,7 @@ abstract class ImagesRepositoryStub : ImagesRepository {
         objectId: String,
         imageBytes: ByteArray,
         fileName: String
-    ): Either<ApiResponse, Unit> = unused()
+    ): Either<ApiResponse, ContentImage?> = unused()
     override suspend fun deleteImage(imageId: String): Either<ApiResponse, Unit> = unused()
     override suspend fun setPrimaryImage(imageId: String): Either<ApiResponse, Unit> = unused()
 }

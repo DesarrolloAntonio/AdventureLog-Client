@@ -4,7 +4,9 @@ import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.repository.ImagesRepository
 import com.desarrollodroide.adventurelog.core.network.datasource.AdventureLogNetwork
+import com.desarrollodroide.adventurelog.core.model.ContentImage
 import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
+import com.desarrollodroide.adventurelog.core.network.model.response.toDomainModel
 import kotlinx.io.IOException
 
 class ImagesRepositoryImpl(
@@ -16,15 +18,15 @@ class ImagesRepositoryImpl(
         objectId: String,
         imageBytes: ByteArray,
         fileName: String
-    ): Either<ApiResponse, Unit> {
+    ): Either<ApiResponse, ContentImage?> {
         return try {
-            networkDataSource.uploadImage(
+            val saved = networkDataSource.uploadImage(
                 contentType = contentType,
                 objectId = objectId,
                 imageBytes = imageBytes,
                 fileName = fileName
             )
-            Either.Right(Unit)
+            Either.Right(saved?.toDomainModel())
         } catch (e: IOException) {
             Either.Left(ApiResponse.IOException)
         } catch (e: HttpException) {
