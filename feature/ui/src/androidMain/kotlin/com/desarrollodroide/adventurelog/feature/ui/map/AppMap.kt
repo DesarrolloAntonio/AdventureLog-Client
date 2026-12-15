@@ -2,8 +2,10 @@ package com.desarrollodroide.adventurelog.feature.ui.map
 
 import android.content.Context
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -75,6 +77,14 @@ interface GoogleMapBackend {
 }
 
 /**
+ * True for the few frames in which the page around a map is about to move between one pane and
+ * two. MapLibre's map cannot be moved: it keeps a composition of its own that updates with the
+ * page's, and Compose 1.12 then draws the page a second time instead of moving it, which crashed
+ * the app ("Key … was used multiple times"). So it steps out, and is drawn again on arrival.
+ */
+val LocalPageAboutToMove = compositionLocalOf { false }
+
+/**
  * The app's map. Google Maps or MapLibre draws it, depending on the "Map engine" setting and on
  * whether Google can run here at all; the screen never knows which.
  */
@@ -109,6 +119,8 @@ fun AppMap(
     val mapModifier = modifier.keepsDragsFromPage()
     if (choice.renderer == MapRenderer.GOOGLE && google != null) {
         google.Map(spec, mapModifier)
+    } else if (LocalPageAboutToMove.current) {
+        Box(mapModifier)
     } else {
         MapLibreMap(spec, mapModifier)
     }
