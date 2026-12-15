@@ -36,6 +36,10 @@ room on a tablet becomes margin.
 Capping elements individually is the mistake this replaced. It produces a screen holding a
 full-bleed progress card, a 720dp search field and a three-column grid, each finding its own edge.
 
+The shell's title takes the width of the screen under it (`CurrentScreen.contentWidth` in
+`MainShell`): list-detail screens use the whole window, so a title capped at 1040dp stood out of
+line with the list below it. A screen that changes its cap has to change it there too.
+
 The dashboard is the exception: past 1000dp it becomes two columns, `MaxDashboardWidth` (1240dp)
 wide, with a `DataRailWidth` (348dp) rail of numbers and dates on the right. That is the
 redesign's own `minmax(0,1fr) 348px`, and it is what the empty third of a tablet is for.

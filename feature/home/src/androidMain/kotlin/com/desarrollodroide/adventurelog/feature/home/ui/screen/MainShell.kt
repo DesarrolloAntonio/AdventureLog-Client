@@ -53,6 +53,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -127,6 +128,7 @@ import androidx.compose.material.icons.filled.Search
 import com.desarrollodroide.adventurelog.feature.home.ui.components.GlobalSearchSheet
 import androidx.compose.foundation.layout.BoxWithConstraints
 import com.desarrollodroide.adventurelog.feature.ui.components.MaxContentWidth
+import com.desarrollodroide.adventurelog.feature.ui.components.MaxDashboardWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.size
@@ -441,7 +443,7 @@ fun HomeScreenContent(
                     // actions onto the same left and right edge as the content below. Without
                     // this the greeting starts at the window edge while everything under it
                     // starts 120dp further in, which is one width too many for one screen.
-                    val gutter = ((appBarWidth - MaxContentWidth) / 2).coerceAtLeast(0.dp)
+                    val gutter = ((appBarWidth - currentScreen.contentWidth) / 2).coerceAtLeast(0.dp)
                     // While it comes and goes the bar folds down to the status bar's height, which
                     // is what an empty slot pads the content by: no jump at either end.
                     val statusBarTop = WindowInsets.statusBars.getTop(LocalDensity.current)
@@ -1338,6 +1340,17 @@ private fun MapSearchPill(
     }
 }
 
+/**
+ * How wide the screen under the bar lets itself get, so the title starts where its content does.
+ * List-detail screens use the whole window; the two-column ones go as wide as the dashboard.
+ */
+private val CurrentScreen.contentWidth: Dp
+    get() = when (this) {
+        CurrentScreen.PLACES, CurrentScreen.COLLECTIONS, CurrentScreen.TRAVEL -> Dp.Infinity
+        CurrentScreen.HOME, CurrentScreen.SETTINGS -> MaxDashboardWidth
+        else -> MaxContentWidth
+    }
+
 /** A screen's main action at the head of the rail: the canvas's square teal button. */
 @Composable
 private fun RailAction(action: ShellAction) {
@@ -1345,7 +1358,9 @@ private fun RailAction(action: ShellAction) {
         onClick = action.onClick,
         containerColor = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary,
-        modifier = Modifier.padding(vertical = 8.dp)
+        // The rail puts its header at its very edge and leaves the inset to us: 20dp centres the
+        // 56dp button in the 96dp rail, over the destinations.
+        modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 8.dp)
     ) {
         Icon(action.icon, contentDescription = action.description)
     }
