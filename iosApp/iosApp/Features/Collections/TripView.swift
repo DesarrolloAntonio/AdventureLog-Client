@@ -222,7 +222,9 @@ struct TripView: View {
         let dates = state.collection.map(Self.subtitle) ?? subtitle
         return VStack(alignment: .leading, spacing: 2) {
             Text(title)
-                .font(.largeTitle.bold())
+                .font(Theme.title())
+                // The bar's large titles are pulled in by the same amount (`iOSApp`).
+                .tracking(-0.6)
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
