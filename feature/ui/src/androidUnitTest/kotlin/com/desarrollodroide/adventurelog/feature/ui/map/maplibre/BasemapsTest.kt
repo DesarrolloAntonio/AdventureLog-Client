@@ -82,10 +82,23 @@ class BasemapsTest {
         val labels = assertIs<Basemap.Raster>(basemapFor("satellite-labels", dark = false))
         val style = Json.parseToJsonElement(labels.toStyleJson()).jsonObject
         assertEquals("8", style.getValue("version").jsonPrimitive.content)
-        val layers = style.getValue("layers").jsonArray.map { it.jsonObject.getValue("source").jsonPrimitive.content }
+        val layers = style.getValue("layers").jsonArray.mapNotNull { it.jsonObject["source"]?.jsonPrimitive?.content }
         // Underlay first, so the labels draw over the imagery.
         assertEquals(listOf("base-tiles", "raster-tiles"), layers)
         val source = style.getValue("sources").jsonObject.getValue("raster-tiles").jsonObject
         assertEquals(labels.attribution, source.getValue("attribution").jsonPrimitive.content)
+    }
+
+    // Tiles stop at 85° north. With nothing under them the rest was black, right behind the clock.
+    @Test
+    fun `every raster style has a colour under its tiles`() {
+        MapStyles.options.forEach { option ->
+            val basemap = basemapFor(option.code, dark = false) as? Basemap.Raster ?: return@forEach
+            val first = Json.parseToJsonElement(basemap.toStyleJson()).jsonObject
+                .getValue("layers").jsonArray.first().jsonObject
+            assertEquals("background", first.getValue("type").jsonPrimitive.content, option.code)
+            val colour = first.getValue("paint").jsonObject.getValue("background-color").jsonPrimitive.content
+            assertTrue(Regex("#[0-9A-F]{6}").matches(colour), "${option.code} -> $colour")
+        }
     }
 }
