@@ -55,6 +55,10 @@ redesign's own `minmax(0,1fr) 348px`, and it is what the empty third of a tablet
   content only when there is a destination.
 - **Photographs get a ratio, not a height.** A fixed 250dp against a column 380dp wide on a phone
   and 340dp on a tablet is a tall card in one place and a square in the other.
+- **Material's add menu does not survive a tablet being turned.** Navigation 3 moves the open page
+  between the two-pane scene and its own instead of rebuilding it, a few frames after the window
+  changes. The menu came through with a blank icon and crashed as it closed. Key such a piece on
+  `LocalNavAnimatedContentScope.current`, not on how many panes fit.
 - **Text over a photograph disappears** whenever the photograph is a bright sky. Names go under
   the image, on `surfaceContainerLowest`.
 
