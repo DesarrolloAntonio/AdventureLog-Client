@@ -26,13 +26,18 @@ class MainActivity : ComponentActivity(), KoinComponent {
     
     private val settingsRepository: SettingsRepository by inject()
     private val userRepository: UserRepository by inject()
-    
+
+    /** The theme on screen, kept for the status bar's icons. */
+    private var darkTheme = true
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         
-        // Initial setup with transparent system bars
+        // Transparent system bars. The style set here is applied again at every configuration
+        // change, whatever a later call asked for, so it has to look the theme up: fixed at dark,
+        // turning the phone left white status-bar icons on a light page.
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme },
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
 
@@ -53,16 +58,7 @@ class MainActivity : ComponentActivity(), KoinComponent {
             
             // Update status bar based on theme changes
             LaunchedEffect(isDarkTheme) {
-                // Update the status bar appearance
-                enableEdgeToEdge(
-                    statusBarStyle = if (isDarkTheme) {
-                        SystemBarStyle.dark(Color.TRANSPARENT)
-                    } else {
-                        SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-                    },
-                    navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
-                )
-                
+                darkTheme = isDarkTheme
                 // Update the status bar icon color (light icons on dark background or vice versa)
                 WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !isDarkTheme
             }

@@ -148,6 +148,8 @@ fun CollectionDetailScreen(
     showTitle: Boolean = false,
     /** False in a pane beside the collections list: Back there would point at a list still on screen. */
     showBack: Boolean = true,
+    /** The navigation scene this page is in, where it can move between two: the add menu needs it. */
+    scene: Any? = null,
     /** Opens the collection's editor from the header. */
     onEditCollection: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -338,6 +340,7 @@ fun CollectionDetailScreen(
                 // No Back means the collection sits beside the list, under a rail whose "+" is
                 // "New collection": this one adds to the collection, and says so.
                 icon = if (showBack) Icons.Default.Add else Icons.AutoMirrored.Filled.PlaylistAdd,
+                scene = scene,
             )
         }
         // On the itinerary the "+" adds to the day picked: something the trip already holds, or
@@ -352,6 +355,7 @@ fun CollectionDetailScreen(
                 modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding(),
                 fromTrip = addToItineraryDay,
                 description = "Add to ${addLabel(itinerary.days.firstOrNull { it.dayNumber == itineraryDay })}",
+                scene = scene,
             )
         }
 

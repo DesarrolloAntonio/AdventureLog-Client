@@ -12,7 +12,10 @@ import androidx.compose.ui.unit.Dp
 fun Modifier.bleedHorizontally(bleed: Dp): Modifier = layout { measurable, constraints ->
     val extra = bleed.roundToPx()
     val wide = if (constraints.hasBoundedWidth) constraints.maxWidth + 2 * extra else constraints.maxWidth
-    val placeable = measurable.measure(constraints.copy(minWidth = constraints.minWidth, maxWidth = wide))
+    // A row told to fill the page has to fill the margins too. Left at the page's width, one whose
+    // items all fit came out narrower than its minimum, and Compose centred it: 16dp to the right.
+    val least = if (constraints.minWidth > 0) constraints.minWidth + 2 * extra else 0
+    val placeable = measurable.measure(constraints.copy(minWidth = least, maxWidth = wide))
     layout((placeable.width - 2 * extra).coerceAtLeast(0), placeable.height) { placeable.place(-extra, 0) }
 }
 

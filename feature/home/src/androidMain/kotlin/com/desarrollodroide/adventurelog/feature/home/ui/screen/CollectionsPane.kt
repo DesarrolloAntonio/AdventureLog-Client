@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
 import com.desarrollodroide.adventurelog.core.model.Location
@@ -164,6 +165,7 @@ fun CollectionsPane(
                             onEditLodging = onEditLodging,
                             showTitle = true,
                             showBack = !twoPanes,
+                            scene = LocalNavAnimatedContentScope.current,
                             onEditCollection = { onEditCollectionById(key.collectionId) }
                         )
                     }
