@@ -40,7 +40,7 @@ SwiftUI app in Liquid Glass, with the same screens, not distributed yet.
   </tr>
   <tr>
     <td align="center" width="33%"><img src="docs/screenshots/collections.png" width="235" alt="Collections"/><br/><sub><b>Collections</b><br/>trips, each gathering its own places</sub></td>
-    <td align="center" width="33%"><img src="docs/screenshots/collection_detail.png" width="235" alt="Inside a collection"/><br/><sub><b>Inside a collection</b><br/>places, transport, lodging and a daily plan</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/collection_detail.png" width="235" alt="Inside a collection"/><br/><sub><b>Inside a collection</b><br/>the trip a day at a time: stays, journeys and stops</sub></td>
     <td align="center" width="33%"><img src="docs/screenshots/calendar.png" width="235" alt="Calendar"/><br/><sub><b>Calendar</b><br/>the journal by date</sub></td>
   </tr>
   <tr>
@@ -50,8 +50,21 @@ SwiftUI app in Liquid Glass, with the same screens, not distributed yet.
   </tr>
 </table>
 
-<sub>Android, on a Pixel 6a, light and dark theme. Photos come from Wikimedia Commons through the
-server's own image search.</sub>
+On a tablet the destinations move to a rail, and the list stays beside what you opened.
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/tablet-trip.png" width="400" alt="A trip on a tablet"/><br/><sub><b>A trip</b><br/>your collections, and the day's plan beside them</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/tablet-home.png" width="400" alt="Home on a tablet"/><br/><sub><b>Home</b><br/>the next trip, with your map and what is coming up at its side</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/tablet-places.png" width="400" alt="Places on a tablet"/><br/><sub><b>Places</b><br/>the list and the place you picked</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/tablet-world.png" width="400" alt="World on a tablet"/><br/><sub><b>World</b><br/>your countries, and one of them region by region</sub></td>
+  </tr>
+</table>
+
+<sub>Android, on a Pixel 6a (the tablet ones at a tablet's screen size), light and dark theme. Photos
+come from Wikimedia Commons.</sub>
 
 ### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dark/h-ios.png"><img src="docs/readme/light/h-ios.png" alt="iOS - under construction" width="100%"></picture>
 
