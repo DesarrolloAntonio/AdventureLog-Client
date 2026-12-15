@@ -16,6 +16,11 @@ sealed interface Basemap {
     data class Raster(
         val tiles: List<String>,
         val attribution: String,
+        /**
+         * The tiles' own colour along their northern edge, "#RRGGBB". Tiles stop at 85° north, and
+         * a map zoomed out shows what is past them: with nothing there it was black, behind the clock.
+         */
+        val background: String,
         /** The deepest zoom the provider serves; MapLibre stretches those tiles past it. */
         val maxZoom: Int = 19,
         val underlay: List<String>? = null,
@@ -40,45 +45,51 @@ fun basemapFor(code: String?, dark: Boolean): Basemap = when (code) {
     "osm-standard" -> xyz(
         "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         "© OpenStreetMap contributors",
+        background = "#AAD3DF",
     )
     "osm-humanitarian" -> xyz(
         "https://tile-{s}.openstreetmap.fr/hot/{z}/{x}/{y}.png",
         "© OpenStreetMap contributors, Humanitarian OSM Team",
+        background = "#90CCCB",
     )
     "osm-france" -> xyz(
         "https://tile-{s}.openstreetmap.fr/osmfr/{z}/{x}/{y}.png",
         "© OpenStreetMap France",
+        background = "#B5D0D0",
         maxZoom = 20,
     )
     "opentopomap" -> Basemap.Raster(
         tiles = listOf("a", "b", "c").map { "https://$it.tile.opentopomap.org/{z}/{x}/{y}.png" },
         attribution = "© OpenTopoMap (CC-BY-SA), © OpenStreetMap contributors",
+        background = "#025394",
         maxZoom = 17,
     )
-    "satellite", "satellite-terrain-3d" -> esri("World_Imagery", "© Esri, Maxar, Earthstar Geographics, USGS")
-    "satellite-labels" -> esri("Reference/World_Boundaries_and_Places", "© Esri")
+    "satellite", "satellite-terrain-3d" -> esri("World_Imagery", "© Esri, Maxar, Earthstar Geographics, USGS", ImageryEdge)
+    "satellite-labels" -> esri("Reference/World_Boundaries_and_Places", "© Esri", ImageryEdge)
         .copy(underlay = listOf(esriUrl("World_Imagery")))
-    "elevation" -> esri("Elevation/World_Hillshade", "© Esri, USGS, NOAA", maxZoom = 16)
-    "esri-topo", "topo-terrain-3d" -> esri("World_Topo_Map", "© Esri, HERE, Garmin, USGS, FAO, NOAA")
-    "esri-streets" -> esri("World_Street_Map", "© Esri, HERE, Garmin, USGS, EPA")
+    "elevation" -> esri("Elevation/World_Hillshade", "© Esri, USGS, NOAA", "#FEFEFE", maxZoom = 16)
+    "esri-topo", "topo-terrain-3d" -> esri("World_Topo_Map", "© Esri, HERE, Garmin, USGS, FAO, NOAA", "#B8E6FE")
+    "esri-streets" -> esri("World_Street_Map", "© Esri, HERE, Garmin, USGS, EPA", "#99D9F2")
     "esri-national-geographic" -> esri(
         "NatGeo_World_Map",
         "© Esri, National Geographic, Garmin, HERE, UNEP-WCMC",
+        "#7DB0DA",
         maxZoom = 16,
     )
     "esri-oceans" -> esri(
         "Ocean/World_Ocean_Base",
         "© Esri, GEBCO, NOAA, National Geographic, Garmin, HERE",
+        "#8DB1DC",
         maxZoom = 13,
     )
-    "esri-gray" -> esri("Canvas/World_Light_Gray_Base", "© Esri, HERE, Garmin, USGS, EPA", maxZoom = 16)
-    "usgs-topo" -> usgs("USGSTopo")
-    "usgs-imagery" -> usgs("USGSImageryOnly")
-    "usgs-imagery-topo" -> usgs("USGSImageryTopo")
+    "esri-gray" -> esri("Canvas/World_Light_Gray_Base", "© Esri, HERE, Garmin, USGS, EPA", "#D0CFD4", maxZoom = 16)
+    "usgs-topo" -> usgs("USGSTopo", "#A0C9F3")
+    "usgs-imagery" -> usgs("USGSImageryOnly", "#162F59")
+    "usgs-imagery-topo" -> usgs("USGSImageryTopo", "#162F59")
     else -> if (dark) OpenFreeMap.Dark else OpenFreeMap.Liberty
 }
 
-/** The raster style as a MapLibre style document: the underlay first, so it draws below. */
+/** The raster style as a MapLibre style document: the background and the underlay first, so they draw below. */
 fun Basemap.Raster.toStyleJson(): String = buildJsonObject {
     put("version", 8)
     putJsonObject("sources") {
@@ -99,6 +110,11 @@ fun Basemap.Raster.toStyleJson(): String = buildJsonObject {
         }
     }
     putJsonArray("layers") {
+        addJsonObject {
+            put("id", "background")
+            put("type", "background")
+            putJsonObject("paint") { put("background-color", background) }
+        }
         if (underlay != null) addJsonObject {
             put("id", "base-layer")
             put("type", "raster")
@@ -115,6 +131,9 @@ fun Basemap.Raster.toStyleJson(): String = buildJsonObject {
 private const val RasterSource = "raster-tiles"
 private const val BaseSource = "base-tiles"
 
+/** The Arctic in Esri's imagery. */
+private const val ImageryEdge = "#0F4E60"
+
 private object OpenFreeMap {
     val Liberty = Basemap.StyleUrl("https://tiles.openfreemap.org/styles/liberty")
     val Positron = Basemap.StyleUrl("https://tiles.openfreemap.org/styles/positron")
@@ -122,20 +141,22 @@ private object OpenFreeMap {
 }
 
 /** One tile URL, with a Leaflet-style `{s}` expanded to the a, b and c servers as the web does. */
-private fun xyz(template: String, attribution: String, maxZoom: Int = 19) = Basemap.Raster(
+private fun xyz(template: String, attribution: String, background: String, maxZoom: Int = 19) = Basemap.Raster(
     tiles = if ("{s}" in template) listOf("a", "b", "c").map { template.replace("{s}", it) } else listOf(template),
     attribution = attribution,
+    background = background,
     maxZoom = maxZoom,
 )
 
 private fun esriUrl(service: String) =
     "https://server.arcgisonline.com/ArcGIS/rest/services/$service/MapServer/tile/{z}/{y}/{x}"
 
-private fun esri(service: String, attribution: String, maxZoom: Int = 19) =
-    Basemap.Raster(listOf(esriUrl(service)), attribution, maxZoom)
+private fun esri(service: String, attribution: String, background: String, maxZoom: Int = 19) =
+    Basemap.Raster(listOf(esriUrl(service)), attribution, background, maxZoom)
 
-private fun usgs(service: String) = Basemap.Raster(
+private fun usgs(service: String, background: String) = Basemap.Raster(
     tiles = listOf("https://basemap.nationalmap.gov/arcgis/rest/services/$service/MapServer/tile/{z}/{y}/{x}"),
     attribution = "© USGS",
+    background = background,
     maxZoom = 16,
 )
