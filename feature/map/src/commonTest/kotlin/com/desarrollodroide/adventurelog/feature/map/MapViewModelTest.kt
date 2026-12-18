@@ -288,6 +288,50 @@ class MapViewModelTest {
         assertTrue(filters.showPlanned)
     }
 
+    // --- arriving from World ----------------------------------------------------------
+
+    @Test
+    fun arrivingFromWorldTurnsTheRegionsOnAndKeepsThemOn() = runTest(dispatcher) {
+        val vm = viewModel()
+        testScheduler.advanceUntilIdle()
+
+        vm.showVisitedRegions()
+        assertTrue(vm.uiState.value.filters.showRegions)
+
+        // A second visit must not switch them back off, as a toggle would.
+        vm.showVisitedRegions()
+        assertTrue(vm.uiState.value.filters.showRegions)
+    }
+
+    @Test
+    fun arrivingFromWorldShowsARegionTickedSinceTheMapLoaded() = runTest(dispatcher) {
+        // The Map tab keeps its view model, so a map opened before World still held the old list.
+        var regions = listOf(region("Madrid"))
+        val countries = object : CountriesRepositoryStub() {
+            override suspend fun getVisitedRegions(): Either<ApiResponse, List<VisitedRegion>> =
+                Either.Right(regions)
+            override suspend fun getVisitedCities(): Either<ApiResponse, List<VisitedCity>> =
+                Either.Right(emptyList())
+        }
+        val locations = object : LocationsRepositoryStub() {
+            override suspend fun getAllLocations(): Either<ApiResponse, List<Location>> =
+                Either.Right(emptyList())
+        }
+        val vm = MapViewModel(
+            getAllLocationsUseCase = GetAllLocationsUseCase(locations),
+            getVisitedRegionsUseCase = GetVisitedRegionsUseCase(countries),
+            getVisitedCitiesUseCase = GetVisitedCitiesUseCase(countries)
+        )
+        testScheduler.advanceUntilIdle()
+
+        regions = listOf(region("Madrid"), region("Tokyo"))
+        vm.showVisitedRegions()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("Madrid", "Tokyo"), vm.uiState.value.visitedRegions.map { it.name })
+        assertEquals(2, vm.uiState.value.filters.regionCount)
+    }
+
     // --- failure ----------------------------------------------------------------------
 
     @Test
