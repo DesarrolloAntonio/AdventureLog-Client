@@ -9,11 +9,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.adventurelog.core.constants.ThemeMode
 import com.desarrollodroide.adventurelog.core.domain.repository.SettingsRepository
 import com.desarrollodroide.adventurelog.core.domain.repository.UserRepository
@@ -22,48 +21,42 @@ import com.desarrollodroide.adventurelog.theme.AppTheme
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
+private val DefaultLightScrim = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
+private val DefaultDarkScrim = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
+
 class MainActivity : ComponentActivity(), KoinComponent {
-    
+
     private val settingsRepository: SettingsRepository by inject()
     private val userRepository: UserRepository by inject()
 
-    /** The theme on screen, kept for the status bar's icons. */
-    private var darkTheme = true
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
-        // Transparent system bars. The style set here is applied again at every configuration
-        // change, whatever a later call asked for, so it has to look the theme up: fixed at dark,
-        // turning the phone left white status-bar icons on a light page.
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme },
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
-        )
+
+        applyEdgeToEdge(darkTheme = resolveInitialDarkTheme())
 
         setContent {
-            // Observe the theme mode
-            val themeMode by settingsRepository.getThemeMode().collectAsState()
+            val themeMode by settingsRepository.getThemeMode().collectAsStateWithLifecycle()
+            val useDynamicColors by settingsRepository.getUseDynamicColors().collectAsStateWithLifecycle()
 
             // isSystemInDarkTheme, not resources.configuration: the manifest keeps uiMode changes
             // from recreating the activity, so only Compose's observed configuration notices the
-            // phone switching to dark while the app is open. Reading the resources left dark
-            // status-bar icons on a dark screen (measured).
+            // phone switching to dark while the app is open.
             val systemDark = isSystemInDarkTheme()
             val isDarkTheme = when (themeMode) {
                 ThemeMode.DARK -> true
                 ThemeMode.LIGHT -> false
                 ThemeMode.AUTO -> systemDark
             }
-            
-            // Update status bar based on theme changes
-            LaunchedEffect(isDarkTheme) {
-                darkTheme = isDarkTheme
-                // Update the status bar icon color (light icons on dark background or vice versa)
-                WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !isDarkTheme
+
+            DisposableEffect(isDarkTheme) {
+                applyEdgeToEdge(darkTheme = isDarkTheme)
+                onDispose {}
             }
-            
-            AppTheme {
+
+            AppTheme(
+                darkTheme = isDarkTheme,
+                useDynamicColors = useDynamicColors,
+            ) {
                 // Before anything asks the server who is signed in: on Android 17 a server on the
                 // local network does not answer until the user has allowed the app onto it.
                 LocalNetworkGate(storedServerUrl = { userRepository.getUserSessionOnce()?.serverUrl }) {
@@ -71,6 +64,26 @@ class MainActivity : ComponentActivity(), KoinComponent {
                 }
             }
         }
+    }
+
+    private fun resolveInitialDarkTheme(): Boolean = when (settingsRepository.getThemeMode().value) {
+        ThemeMode.DARK -> true
+        ThemeMode.LIGHT -> false
+        ThemeMode.AUTO ->
+            (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    }
+
+    private fun applyEdgeToEdge(darkTheme: Boolean) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(
+                lightScrim = Color.TRANSPARENT,
+                darkScrim = Color.TRANSPARENT,
+            ) { darkTheme },
+            navigationBarStyle = SystemBarStyle.auto(
+                lightScrim = DefaultLightScrim,
+                darkScrim = DefaultDarkScrim,
+            ) { darkTheme },
+        )
     }
 }
 
