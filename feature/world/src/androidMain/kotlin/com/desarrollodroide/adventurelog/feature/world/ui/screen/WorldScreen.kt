@@ -39,6 +39,7 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -113,6 +114,22 @@ private fun WorldScreenContent(
     modifier: Modifier = Modifier,
     selectedCountryCode: String? = null,
 ) {
+    var showGlobe by remember { mutableStateOf(false) }
+    var globeUnavailable by remember { mutableStateOf(false) }
+    if (showGlobe && uiState.countries.isNotEmpty()) {
+        TravelGlobe(
+            countries = uiState.countries,
+            close = { showGlobe = false },
+            onCountryClick = { code ->
+                showGlobe = false
+                onCountryClick(code)
+            },
+            onUnavailable = {
+                showGlobe = false
+                globeUnavailable = true
+            }
+        )
+    }
     val pullToRefreshState = rememberPullToRefreshState()
     val hasActiveFilters = uiState.filterMode != FilterMode.ALL
 
@@ -181,6 +198,17 @@ private fun WorldScreenContent(
                                 contentDescription = "Map view",
                                 onClick = onMapClick
                             )
+                        }
+                    }
+
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        if (globeUnavailable) {
+                            Text("Globe unavailable on this device. Choose a country below.")
+                        } else if (uiState.countries.isNotEmpty()) {
+                            FilledTonalButton(
+                                onClick = { showGlobe = true },
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                            ) { Text("Explore my globe") }
                         }
                     }
 
