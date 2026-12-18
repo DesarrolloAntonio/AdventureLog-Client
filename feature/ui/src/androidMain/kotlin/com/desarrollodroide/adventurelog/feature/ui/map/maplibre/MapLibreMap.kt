@@ -65,13 +65,16 @@ import org.maplibre.compose.camera.CameraFit
 import org.maplibre.compose.camera.CameraMoveReason
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraUpdate
+import org.maplibre.compose.expressions.dsl.asBoolean
 import org.maplibre.compose.expressions.dsl.asString
+import org.maplibre.compose.expressions.dsl.condition
 import org.maplibre.compose.expressions.dsl.const
 import org.maplibre.compose.expressions.dsl.convertToString
 import org.maplibre.compose.expressions.dsl.feature
 import org.maplibre.compose.expressions.dsl.image
 import org.maplibre.compose.expressions.dsl.not
 import org.maplibre.compose.expressions.dsl.plus
+import org.maplibre.compose.expressions.dsl.switch
 import org.maplibre.compose.expressions.value.LineCap
 import org.maplibre.compose.expressions.value.LineJoin
 import org.maplibre.compose.expressions.value.SymbolAnchor
@@ -191,7 +194,10 @@ internal fun MapLibreMap(spec: AppMapSpec, modifier: Modifier) {
                 id = "app-markers",
                 source = source,
                 iconImage = image(feature["icon"].asString()),
-                iconAnchor = const(SymbolAnchor.Bottom),
+                iconAnchor = switch(
+                    condition(feature["centered"].asBoolean(), const(SymbolAnchor.Center)),
+                    fallback = const(SymbolAnchor.Bottom),
+                ),
                 // Every marker is drawn, as Google draws them, rather than hidden where two touch.
                 iconAllowOverlap = const(true),
                 iconIgnorePlacement = const(true),
@@ -376,6 +382,7 @@ private class MarkerImages(spec: AppMapSpec, private val theme: String) {
                 properties = buildJsonObject {
                     put("key", JsonPrimitive(marker.key))
                     put("icon", JsonPrimitive(idOf(marker)))
+                    put("centered", JsonPrimitive(marker.centered))
                 },
             )
         },

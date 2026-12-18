@@ -53,10 +53,19 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun MapScreen(
     onAdventureClick: (adventureId: String) -> Unit,
-    onAddAdventureClick: () -> Unit
+    onAddAdventureClick: () -> Unit,
+    /** Opened from World: show the visited regions, once, and say so with [onRegionsShown]. */
+    showRegions: Boolean = false,
+    onRegionsShown: () -> Unit = { }
 ) {
     val viewModel: MapViewModel = koinViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(showRegions) {
+        if (showRegions) {
+            viewModel.showVisitedRegions()
+            onRegionsShown()
+        }
+    }
     var showFilterSheet by remember { mutableStateOf(false) }
     
     val filteredAdventures = remember(uiState.locations, uiState.filters) {

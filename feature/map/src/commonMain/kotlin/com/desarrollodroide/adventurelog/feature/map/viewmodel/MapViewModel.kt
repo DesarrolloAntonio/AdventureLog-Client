@@ -10,6 +10,7 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.GetAllLocationsUseC
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetVisitedCitiesUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetVisitedRegionsUseCase
 import com.desarrollodroide.adventurelog.feature.map.ui.state.MapUiState
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -93,8 +94,10 @@ class MapViewModel(
 
     fun toggleShowCities() = updateFilters { it.copy(showCities = !it.showCities) }
 
+    private var regionsLoad: Job? = null
+
     private fun loadVisitedRegions() {
-        viewModelScope.launch {
+        regionsLoad = viewModelScope.launch {
             logger.d { "📍 Loading visited regions for map..." }
             
             when (val result = getVisitedRegionsUseCase()) {
@@ -200,6 +203,17 @@ class MapViewModel(
     fun togglePlannedFilter() = updateFilters { it.copy(showPlanned = !it.showPlanned) }
     
     fun toggleShowRegions() = updateFilters { it.copy(showRegions = !it.showRegions) }
+
+    /**
+     * Turns the visited regions on for someone arriving from World, which is all about them.
+     *
+     * They are asked for again because this view model outlives the tab: a region ticked in World
+     * after the map had loaded was missing from it. A load still running is recent enough.
+     */
+    fun showVisitedRegions() {
+        updateFilters { it.copy(showRegions = true) }
+        if (regionsLoad?.isActive != true) loadVisitedRegions()
+    }
 
     fun toggleCategory(category: String) = updateFilters { filters ->
         filters.copy(

@@ -211,6 +211,11 @@ Google Play Services, and in the `fdroid` build, MapLibre draws everything. The 
   `MarkerComposable`: shadows do not draw, and `iconKey` must change whenever the look does. The
   picture goes into the style before the point does: one that arrives after its tile was laid out
   stays blank until the camera moves, which on a place's page it never does.
+- **A dot sits on its point, a pin stands on it.** Markers hang from their bottom edge unless
+  `MapMarker.centered` is set: a visited region's dot was drawn 18 dp north of its region, which
+  zoomed out put Austria's in Germany.
+- **World's map button turns "Visited regions" on** and reads them again, since the Map tab keeps
+  what it had loaded. Opened from the toolbar, the map leaves the filter as it was (off at first).
 - **No CARTO.** Its tiles need an API key since 2026 and come back watermarked; `default` and the
   CARTO styles use OpenFreeMap.
 - **The attribution folds.** It opens with the map and folds to its (i) button after five seconds,

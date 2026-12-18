@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -133,6 +134,7 @@ internal fun GoogleMapContent(spec: AppMapSpec, modifier: Modifier) {
                     MarkerComposable(
                         keys = arrayOf(marker.iconKey, theme),
                         state = state,
+                        anchor = if (marker.centered) Offset(0.5f, 0.5f) else Offset(0.5f, 1f),
                         title = marker.title,
                         snippet = marker.snippet,
                         onClick = onClick,
