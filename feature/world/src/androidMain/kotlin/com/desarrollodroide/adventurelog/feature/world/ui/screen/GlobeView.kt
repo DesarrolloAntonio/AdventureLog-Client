@@ -36,7 +36,14 @@ internal class GlobeView(
         if (!isHardwareAccelerated) post { if (isAttachedToWindow) unavailable() }
     }
 
-    fun pick(u: Float, v: Float, camera: Camera) = scene?.pick(u, v, camera)
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        // Superclass construction may call this before fields are initialized.
+        if (visibility == VISIBLE && worker != null) render(camera)
+    }
+
+    fun pick(u: Float, v: Float, width: Float, height: Float, camera: Camera) =
+        scene?.pick(u, v, width, height, camera)
 
     fun render(next: Camera) {
         camera = next
@@ -129,9 +136,9 @@ private class Earth(
     @Volatile private var indices: ByteArray? = null
 
     // Invert the exact camera used by the fragment shader. Screen y grows downward.
-    fun pick(u: Float, v: Float, c: Camera): String? {
+    fun pick(u: Float, v: Float, width: Float, height: Float, c: Camera): String? {
         val map = indices ?: return null
-        val index = c.pixel(u, v) ?: return null
+        val index = c.pixel(u, v, width, height) ?: return null
         return names[map[index].toInt() and 255]
     }
     private val quad = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
@@ -165,6 +172,9 @@ private class Earth(
         tint("bg", colors.background)
         tint("visited", colors.visited)
         tint("other", colors.other)
+        tint("ocean", colors.ocean)
+        tint("border", colors.border)
+        tint("rim", colors.rim)
         glEnableVertexAttribArray(0)
         glVertexAttribPointer(0, 2, GL_FLOAT, false, 0, quad)
 
@@ -202,6 +212,8 @@ private class Earth(
         check(eglQuerySurface(display, surface, EGL_WIDTH, size, 0))
         check(eglQuerySurface(display, surface, EGL_HEIGHT, size, 1))
         glViewport(0, 0, size[0], size[1])
+        val short = minOf(size[0], size[1]).coerceAtLeast(1).toFloat()
+        glUniform2f(glGetUniformLocation(program, "area"), size[0] / short, size[1] / short)
         val tilt = c.lat * PI / 180
         glUniform4f(glGetUniformLocation(program, "eye"), c.lon/360f, sin(tilt).toFloat(), cos(tilt).toFloat(), c.scale)
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
@@ -213,14 +225,15 @@ private class Earth(
 private const val fragment = """
 precision highp float;
 varying vec2 uv;
+uniform vec2 area;
 uniform vec4 eye;
-uniform vec3 bg, visited, other;
+uniform vec3 bg, visited, other, ocean, border, rim;
 uniform sampler2D earth;
 void main(){
-    vec2 p = uv / (0.916 * eye.w);
+    vec2 p = uv * area / (0.916 * eye.w);
     float r = length(p);
     if(r > 1.0){
-        gl_FragColor = vec4(bg + vec3(0.02,0.23,0.32)*exp(-55.0*(r-1.0)),1.);
+        gl_FragColor = vec4(mix(bg, rim, 0.35 * exp(-55.0*(r-1.0))), 1.);
         return;
     }
     float z = sqrt(max(0.,1.-r*r));
@@ -228,13 +241,12 @@ void main(){
     float lon = atan(p.x,z*eye.z-p.y*eye.y);
     vec2 st = vec2(0.5+eye.x+lon/6.2831853,0.5-asin(clamp(y,-1.,1.))/3.14159265);
     float v = texture2D(earth,st).r;
-    vec3 ocean = vec3(0.045,0.19,0.30);
     vec3 land = mix(other,visited,smoothstep(0.55,0.90,v));
     vec3 color = mix(ocean,land,smoothstep(0.06,0.42,v));
-    color *= 1.0 - 0.36*(1.0-smoothstep(0.0,0.16,min(abs(v-0.322),abs(v-0.82))));
+    color = mix(color, border, 0.5 * (1.0 - smoothstep(0.0,0.16,min(abs(v-0.322),abs(v-0.82)))));
     float light = dot(vec3(p,z),vec3(-0.4,0.42,0.81));
     color *= 0.74 + 0.32*light;
-    color += vec3(0.16,0.39,0.48)*pow(1.-z,3.);
+    color = mix(color, rim, 0.35*pow(1.-z,3.));
     gl_FragColor = vec4(color,1.);
 }
 """

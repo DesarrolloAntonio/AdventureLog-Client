@@ -1,6 +1,9 @@
 # Android World globe
 
 The globe reads the full country list, including countries hidden by list filters.
+It fills the available area (fitting the short side at scale 1), uses the active
+Material 3 Expressive colour scheme, supports one-finger flick decay and spring-animated
+Reset, and preserves its camera when returning from a country on both phones and tablets.
 A tap resolves a two-letter code against the current server response and opens
 the same detail screen as the list. Water and unmatched codes do nothing.
 
@@ -38,7 +41,9 @@ and leaves Siachen Glacier (??) and water (--) unselectable.
 
 ## Device checks
 
-- Try light and dark themes, rotate, pinch and reset. Test a phone and a wide window.
+- Try light and dark themes, rotate, pinch, flick and reset. Test a phone (portrait and landscape) and a wide window (two-pane tablet).
+- Background and foreground the app while the globe is open to verify it re-renders instead of showing blank.
+- Tap a country on the globe and press Back (including predictive back on a phone) to verify it returns to the globe at the same camera.
 - Tap a country, change its first or last visit and reopen the globe from World.
 - Check that the existing map and filtered country list still work.
 - On devices without hardware acceleration, OpenGL ES 2, high precision fragment

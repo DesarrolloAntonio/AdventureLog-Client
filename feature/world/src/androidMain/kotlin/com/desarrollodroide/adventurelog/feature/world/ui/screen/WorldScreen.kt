@@ -30,6 +30,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -41,6 +43,7 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -67,6 +70,8 @@ fun WorldScreen(
     onCountryClick: (String) -> Unit,
     onMapClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onGlobeClick: (() -> Unit)? = null,
+    globeUnavailable: Boolean = false,
     /** The country open beside the list on a wide window, marked in the list. */
     selectedCountryCode: String? = null,
     /** Once the countries are in: the one to open first when there is a pane for it. */
@@ -94,6 +99,8 @@ fun WorldScreen(
         onRegionSelected = viewModel::onRegionSelected,
         onCountryClick = onCountryClick,
         onMapClick = onMapClick,
+        onGlobeClick = onGlobeClick,
+        globeUnavailable = globeUnavailable,
         onRefresh = viewModel::onRefresh,
         selectedCountryCode = selectedCountryCode,
         modifier = modifier
@@ -110,26 +117,12 @@ private fun WorldScreenContent(
     onRegionSelected: (WorldRegion) -> Unit,
     onCountryClick: (String) -> Unit,
     onMapClick: () -> Unit,
+    onGlobeClick: (() -> Unit)?,
+    globeUnavailable: Boolean,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
     selectedCountryCode: String? = null,
 ) {
-    var showGlobe by remember { mutableStateOf(false) }
-    var globeUnavailable by remember { mutableStateOf(false) }
-    if (showGlobe && uiState.countries.isNotEmpty()) {
-        TravelGlobe(
-            countries = uiState.countries,
-            close = { showGlobe = false },
-            onCountryClick = { code ->
-                showGlobe = false
-                onCountryClick(code)
-            },
-            onUnavailable = {
-                showGlobe = false
-                globeUnavailable = true
-            }
-        )
-    }
     val pullToRefreshState = rememberPullToRefreshState()
     val hasActiveFilters = uiState.filterMode != FilterMode.ALL
 
@@ -203,12 +196,43 @@ private fun WorldScreenContent(
 
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         if (globeUnavailable) {
-                            Text("Globe unavailable on this device. Choose a country below.")
-                        } else if (uiState.countries.isNotEmpty()) {
+                            Surface(
+                                shape = RoundedCornerShape(26.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 8.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Public,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        text = "Globe unavailable on this device. Choose a country below.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        } else if (onGlobeClick != null && uiState.countries.isNotEmpty()) {
                             FilledTonalButton(
-                                onClick = { showGlobe = true },
-                                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-                            ) { Text("Explore my globe") }
+                                onClick = onGlobeClick,
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Public,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(ButtonDefaults.IconSize),
+                                )
+                                Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+                                Text("Explore my globe")
+                            }
                         }
                     }
 
