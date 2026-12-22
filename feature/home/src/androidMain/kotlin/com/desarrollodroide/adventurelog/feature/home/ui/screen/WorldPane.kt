@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.feature.home.ui.screen
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -9,7 +10,11 @@ import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -21,6 +26,7 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
 import androidx.window.core.layout.WindowWidthSizeClass
 import com.desarrollodroide.adventurelog.feature.world.ui.screen.CountryDetailScreen
+import com.desarrollodroide.adventurelog.feature.world.ui.screen.WorldGlobeDialog
 import com.desarrollodroide.adventurelog.feature.world.ui.screen.WorldScreen
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.modules.SerializersModule
@@ -61,11 +67,32 @@ fun WorldPane(
     val twoPanes = rememberShowsTwoPanes()
     val selected = (backStack.lastOrNull() as? CountryDetail)?.countryCode
 
+    var globeOpen by rememberSaveable { mutableStateOf(false) }
+    var countryFromGlobe by rememberSaveable { mutableStateOf(false) }
+    var globeUnavailable by remember { mutableStateOf(false) }
+
     fun open(code: String) {
         // Replace rather than stack, so Back leaves World instead of retracing every country.
         if (backStack.lastOrNull() is CountryDetail) backStack.removeLastOrNull()
         backStack.add(CountryDetail(code))
     }
+
+    WorldGlobeDialog(
+        visible = globeOpen && !countryFromGlobe,
+        onDismiss = {
+            globeOpen = false
+            countryFromGlobe = false
+        },
+        onCountryClick = { code ->
+            countryFromGlobe = true
+            open(code)
+        },
+        onUnavailable = {
+            globeOpen = false
+            countryFromGlobe = false
+            globeUnavailable = true
+        },
+    )
 
     val listOnShow = remember { PaneListOnShow() }
     PaneHidesShellChrome(
@@ -77,7 +104,12 @@ fun WorldPane(
             // One pane is a scene per page, so the slides above run between them; the list-detail
             // scene would keep both in one scene and fade its panes itself.
             sceneStrategies = if (twoPanes) listOf(listDetail) else emptyList(),
-            onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+            onBack = {
+                if (backStack.size > 1) {
+                    backStack.removeLastOrNull()
+                    countryFromGlobe = false
+                }
+            },
             transitionSpec = paneTransition(twoPanes),
             popTransitionSpec = panePopTransition(twoPanes),
             predictivePopTransitionSpec = panePredictivePopTransition(twoPanes),
@@ -89,8 +121,18 @@ fun WorldPane(
                 ) {
                     listOnShow.Mark()
                     WorldScreen(
-                        onCountryClick = ::open,
+                        onCountryClick = { code ->
+                            globeOpen = false
+                            countryFromGlobe = false
+                            open(code)
+                        },
                         onMapClick = onMapClick,
+                        onGlobeClick = {
+                            // On two panes this button stays on show beside a country opened from the globe.
+                            countryFromGlobe = false
+                            globeOpen = true
+                        },
+                        globeUnavailable = globeUnavailable,
                         selectedCountryCode = if (twoPanes) selected else null,
                         onFirstLoaded = { code -> if (twoPanes && backStack.size == 1) open(code) }
                     )
@@ -100,13 +142,18 @@ fun WorldPane(
                     PanePage(twoPanes) {
                         CountryDetailScreen(
                             countryCode = key.countryCode,
-                            onNavigateBack = { backStack.removeLastOrNull() },
+                            onNavigateBack = {
+                                backStack.removeLastOrNull()
+                                countryFromGlobe = false
+                            },
                             showBack = !twoPanes
                         )
                     }
                 }
             }
         )
+        // Compose after NavDisplay so this wins over its own Back handling.
+        if (twoPanes && countryFromGlobe) BackHandler { countryFromGlobe = false }
     }
 }
 
