@@ -2,6 +2,7 @@ package com.desarrollodroide.adventurelog.feature.collections
 
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
+import com.desarrollodroide.adventurelog.core.domain.repository.CollectionUpdateFailure
 import com.desarrollodroide.adventurelog.core.domain.usecase.CreateCollectionUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetCollectionDetailUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.UpdateCollectionUseCase
@@ -48,11 +49,12 @@ class AddEditCollectionViewModelTest {
         override suspend fun getCollection(collectionId: String): Either<ApiResponse, Collection> = reading.await()
 
         val updated = mutableListOf<String>()
+        var refusal: CollectionUpdateFailure = CollectionUpdateFailure.Other(ApiResponse.HttpError)
         override suspend fun updateCollection(
             collectionId: String, name: String, description: String, isPublic: Boolean, startDate: String?, endDate: String?, link: String?
-        ): Either<ApiResponse, Collection> {
+        ): Either<CollectionUpdateFailure, Collection> {
             updated += name
-            return Either.Left(ApiResponse.HttpError)
+            return Either.Left(refusal)
         }
     }
 
@@ -156,5 +158,18 @@ class AddEditCollectionViewModelTest {
         vm.saveCollection(CollectionFormData(name = "Peru"))
         advanceUntilIdle()
         assertEquals(listOf("Peru"), repo.updated)
+    }
+
+    @Test
+    fun daysWithPlansThatWouldBeCutAreExplained() = runTest(dispatcher) {
+        val repo = Repo().apply { refusal = CollectionUpdateFailure.PlannedDays }
+        val vm = viewModel(repo, id = "c1")
+        repo.reading.complete(Either.Right(testCollection("Peru", id = "c1", startDate = "2027-05-01", endDate = "2027-05-05")))
+        advanceUntilIdle()
+
+        vm.saveCollection(CollectionFormData(name = "Peru", startDate = "2027-05-01", endDate = "2027-05-03"))
+        advanceUntilIdle()
+
+        assertEquals("The days you're taking off still have plans. Move or remove those first.", vm.uiState.value.errorMessage)
     }
 }

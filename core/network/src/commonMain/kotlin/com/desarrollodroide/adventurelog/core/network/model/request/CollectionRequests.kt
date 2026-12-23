@@ -29,5 +29,8 @@ data class UpdateCollectionRequest(
     val startDate: JsonElement? = null,
     @SerialName("end_date")
     val endDate: JsonElement? = null,
-    val link: JsonElement? = null
+    val link: JsonElement? = null,
+    /** How many days the trip has. Only for a server that asked for it - see KtorCollectionApi. */
+    @SerialName("day_count")
+    val dayCount: Int? = null
 )

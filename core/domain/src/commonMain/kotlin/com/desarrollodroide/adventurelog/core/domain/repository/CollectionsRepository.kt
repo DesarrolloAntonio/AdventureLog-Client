@@ -160,6 +160,13 @@ interface CollectionsRepository {
         startDate: String?,
         endDate: String?,
         link: String?
-    ): Either<ApiResponse, Collection>
+    ): Either<CollectionUpdateFailure, Collection>
 
+}
+
+/** Why a collection's changes were not saved. */
+sealed interface CollectionUpdateFailure {
+    /** The days a shorter trip would lose have plans on them, and the server keeps them. */
+    data object PlannedDays : CollectionUpdateFailure
+    data class Other(val response: ApiResponse) : CollectionUpdateFailure
 }
