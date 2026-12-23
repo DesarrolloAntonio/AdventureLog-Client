@@ -1,8 +1,6 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation.data
 
 import com.desarrollodroide.adventurelog.core.model.Transportation
-import com.desarrollodroide.adventurelog.feature.ui.data.ImageFormData
-import com.desarrollodroide.adventurelog.feature.ui.data.ImageType
 import kotlinx.datetime.TimeZone
 
 // The server's timezone choices don't include the bare "UTC" the app used to default to
@@ -32,7 +30,6 @@ data class TransportationFormData(
     val destinationLatitude: String? = null,
     val destinationLongitude: String? = null,
     val isPublic: Boolean = false,
-    val images: List<ImageFormData> = emptyList(),
     val attachments: List<String> = emptyList()
 ) {
     companion object {
@@ -46,7 +43,8 @@ data class TransportationFormData(
                 fromLocation = transportation.fromLocation ?: "",
                 toLocation = transportation.toLocation ?: "",
                 departureDate = transportation.date ?: "",
-                arrivalDate = transportation.endDate ?: transportation.date ?: "",
+                // Not the departure's when there is none: the next save stored it as the arrival.
+                arrivalDate = transportation.endDate ?: "",
                 departureTimezone = transportation.startTimezone ?: deviceTimezone,
                 arrivalTimezone = transportation.endTimezone ?: deviceTimezone,
                 // Read from the value, as the web does. It was always true, which showed a timed
@@ -60,13 +58,6 @@ data class TransportationFormData(
                 destinationLatitude = transportation.destinationLatitude,
                 destinationLongitude = transportation.destinationLongitude,
                 isPublic = transportation.isPublic,
-                images = transportation.images?.map { image ->
-                    ImageFormData(
-                        uri = image.image,
-                        type = ImageType.URL,
-                        isPrimary = false
-                    )
-                } ?: emptyList(),
                 attachments = transportation.attachments?.map { it.file } ?: emptyList()
             )
         }

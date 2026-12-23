@@ -10,22 +10,20 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.UpdateTransportatio
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetTransportationUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GenerateDescriptionUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.SearchLocationsUseCase
-import com.desarrollodroide.adventurelog.core.domain.usecase.SearchWikipediaImageUseCase
-import com.desarrollodroide.adventurelog.core.domain.usecase.WikipediaImageResult
 import com.desarrollodroide.adventurelog.core.model.GeocodeSearchResult
 import com.desarrollodroide.adventurelog.core.model.Transportation
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation.data.TransportationFormData
-import com.desarrollodroide.adventurelog.feature.ui.data.ImageType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 data class AddEditTransportationUiState(
     val isLoading: Boolean = false,
+    /** Sending it. [isLoading] is up as well, which is what the iOS form reads. */
+    val isSaving: Boolean = false,
     val isSaved: Boolean = false,
     val errorMessage: String? = null,
     val existingTransportation: Transportation? = null,
@@ -33,7 +31,6 @@ data class AddEditTransportationUiState(
     val isGeneratingDescription: Boolean = false,
     val locationSearchResults: List<GeocodeSearchResult> = emptyList(),
     val isSearchingLocation: Boolean = false,
-    val wikipediaImageState: WikipediaImageResult = WikipediaImageResult.Idle,
     /** The collection's own dates, for "Constrain to collection dates"; null when it has none. */
     val collectionStart: String? = null,
     val collectionEnd: String? = null
@@ -45,7 +42,6 @@ class AddEditTransportationViewModel(
     private val getTransportationUseCase: GetTransportationUseCase,
     private val generateDescriptionUseCase: GenerateDescriptionUseCase,
     private val searchLocationsUseCase: SearchLocationsUseCase,
-    private val searchWikipediaImageUseCase: SearchWikipediaImageUseCase,
     private val getCollectionDetailUseCase: GetCollectionDetailUseCase,
     private val transportationId: String? = null,
     private val existingTransportation: Transportation? = null,
@@ -110,26 +106,15 @@ class AddEditTransportationViewModel(
     }
     
     fun saveTransportation(formData: TransportationFormData) {
+        // One save at a time, and none once it is saved and the form is on its way out.
+        if (_uiState.value.isSaving || _uiState.value.isSaved) return
         // The form let an arrival before the departure through, and the server kept it.
         if (TransportDates.arrivesBeforeDeparting(formData.departureDate, formData.arrivalDate)) {
             _uiState.value = _uiState.value.copy(errorMessage = "The arrival can't be before the departure.")
             return
         }
+        _uiState.value = _uiState.value.copy(isLoading = true, isSaving = true, errorMessage = null)
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
-            
-            // Convert ImageFormData to List<String> (only URLs)
-            val imageUrls = formData.images
-                .filter { it.type == ImageType.URL }
-                .map { it.uri }
-            
-            if (formData.images.any { it.type == ImageType.LOCAL_FILE }) {
-                // Note: Local images are not yet supported
-                _uiState.value = _uiState.value.copy(
-                    errorMessage = "Note: Local image uploads are not yet supported. Only URL and Wikipedia images were saved."
-                )
-            }
-            
             val result = if (transportationId != null) {
                 updateTransportationUseCase(
                     transportationId = transportationId,
@@ -151,7 +136,7 @@ class AddEditTransportationViewModel(
                     destinationLatitude = formData.destinationLatitude,
                     destinationLongitude = formData.destinationLongitude,
                     isPublic = formData.isPublic,
-                    images = imageUrls,
+                    images = emptyList(),
                     attachments = formData.attachments
                 )
             } else {
@@ -174,7 +159,7 @@ class AddEditTransportationViewModel(
                     destinationLatitude = formData.destinationLatitude,
                     destinationLongitude = formData.destinationLongitude,
                     isPublic = formData.isPublic,
-                    images = imageUrls,
+                    images = emptyList(),
                     attachments = formData.attachments,
                     collectionId = collectionId
                 )
@@ -184,12 +169,14 @@ class AddEditTransportationViewModel(
                 is Either.Left -> {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
+                        isSaving = false,
                         errorMessage = result.value
                     )
                 }
                 is Either.Right -> {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
+                        isSaving = false,
                         isSaved = true
                     )
                 }
@@ -278,22 +265,6 @@ class AddEditTransportationViewModel(
         _uiState.value = _uiState.value.copy(
             locationSearchResults = emptyList(),
             isSearchingLocation = false
-        )
-    }
-    
-    fun searchWikipediaImage(query: String) {
-        viewModelScope.launch {
-            searchWikipediaImageUseCase(query).collectLatest { result ->
-                _uiState.value = _uiState.value.copy(
-                    wikipediaImageState = result
-                )
-            }
-        }
-    }
-    
-    fun resetWikipediaImageState() {
-        _uiState.value = _uiState.value.copy(
-            wikipediaImageState = WikipediaImageResult.Idle
         )
     }
     

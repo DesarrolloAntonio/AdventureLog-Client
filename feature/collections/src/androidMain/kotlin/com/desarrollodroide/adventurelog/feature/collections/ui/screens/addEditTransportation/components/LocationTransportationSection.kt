@@ -65,7 +65,11 @@ fun LocationTransportationSection(
                 StyledTextField(
                     value = formData.fromLocation,
                     onValueChange = { 
-                        onFormDataChange(formData.copy(fromLocation = it))
+                        // Emptied, its point goes too: the map kept a route to nowhere named.
+                        onFormDataChange(
+                            if (it.isBlank()) formData.copy(fromLocation = it, originLatitude = null, originLongitude = null)
+                            else formData.copy(fromLocation = it)
+                        )
                     },
                     label = "From location",
                     icon = Icons.Outlined.FlightTakeoff,
@@ -91,7 +95,10 @@ fun LocationTransportationSection(
                 StyledTextField(
                     value = formData.toLocation,
                     onValueChange = { 
-                        onFormDataChange(formData.copy(toLocation = it))
+                        onFormDataChange(
+                            if (it.isBlank()) formData.copy(toLocation = it, destinationLatitude = null, destinationLongitude = null)
+                            else formData.copy(toLocation = it)
+                        )
                     },
                     label = "To location",
                     icon = Icons.Outlined.FlightLand,

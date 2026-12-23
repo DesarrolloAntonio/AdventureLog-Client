@@ -135,4 +135,22 @@ class AddEditCollectionViewModelTest {
         advanceUntilIdle()
         assertEquals(listOf("Peru 2027"), repo.updated)
     }
+
+    @Test
+    fun aTripsDatesAreClearedTogether() = runTest(dispatcher) {
+        // A trip has both or neither: the server refuses one alone, and only said it had failed.
+        val repo = Repo()
+        val vm = viewModel(repo, id = "c1")
+        repo.reading.complete(Either.Right(testCollection("Peru", id = "c1", startDate = "2027-05-01", endDate = "2027-05-03")))
+        advanceUntilIdle()
+
+        vm.saveCollection(CollectionFormData(name = "Peru", startDate = "2027-05-01", endDate = ""))
+        advanceUntilIdle()
+        assertEquals(emptyList(), repo.updated)
+        assertEquals("Keep both dates, or clear both.", vm.uiState.value.errorMessage)
+
+        vm.saveCollection(CollectionFormData(name = "Peru"))
+        advanceUntilIdle()
+        assertEquals(listOf("Peru"), repo.updated)
+    }
 }

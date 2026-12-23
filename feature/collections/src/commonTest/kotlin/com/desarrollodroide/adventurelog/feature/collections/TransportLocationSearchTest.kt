@@ -5,13 +5,11 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.GenerateDescription
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetCollectionDetailUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetTransportationUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.SearchLocationsUseCase
-import com.desarrollodroide.adventurelog.core.domain.usecase.SearchWikipediaImageUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.UpdateTransportationUseCase
 import com.desarrollodroide.adventurelog.core.testing.CollectionsRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.HeldGeocodeRepository
 import com.desarrollodroide.adventurelog.core.testing.LocationsRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.TransportationRepositoryStub
-import com.desarrollodroide.adventurelog.core.testing.WikipediaRepositoryStub
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.AddEditTransportationViewModel
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.LOCATION_SEARCH_DEBOUNCE_MS
 import kotlinx.coroutines.Dispatchers
@@ -44,7 +42,6 @@ class TransportLocationSearchTest {
             getTransportationUseCase = GetTransportationUseCase(transports),
             generateDescriptionUseCase = GenerateDescriptionUseCase(object : LocationsRepositoryStub() {}),
             searchLocationsUseCase = SearchLocationsUseCase(geocoder),
-            searchWikipediaImageUseCase = SearchWikipediaImageUseCase(object : WikipediaRepositoryStub() {}),
             getCollectionDetailUseCase = GetCollectionDetailUseCase(object : CollectionsRepositoryStub() {})
         )
     }
