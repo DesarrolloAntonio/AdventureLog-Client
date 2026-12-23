@@ -5,6 +5,7 @@ import io.ktor.http.HeadersBuilder
 import io.ktor.http.HttpHeaders
 import io.ktor.http.Url
 import io.ktor.http.encodedPath
+import io.ktor.util.AttributeKey
 import kotlinx.serialization.json.Json
 
 data class SessionInfo(
@@ -101,6 +102,15 @@ internal fun HttpRequestBuilder.attachProxiedSession(sessionToken: String?) {
     if (path.length > 1 && path.endsWith("/")) {
         url.encodedPath = path.trimEnd('/')
     }
+}
+
+/** The host a request set out for with the session on it. Kept across the redirects it follows. */
+internal val SessionHost = AttributeKey<String>("SessionHost")
+
+/** Takes off everything the functions above and [commonHeaders] put on for the user's own server. */
+internal fun HttpRequestBuilder.dropSession() {
+    listOf(SESSION_TOKEN_HEADER, HttpHeaders.Cookie, CSRF_HEADER, HttpHeaders.Referrer, HttpHeaders.Origin)
+        .forEach(headers::remove)
 }
 
 internal fun HeadersBuilder.commonHeaders(sessionToken: String?) {
