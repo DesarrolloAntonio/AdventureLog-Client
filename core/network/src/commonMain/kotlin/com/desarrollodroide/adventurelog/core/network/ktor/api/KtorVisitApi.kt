@@ -43,8 +43,7 @@ class KtorVisitApi(
         }
 
         if (!response.status.isSuccess()) {
-            val body = runCatching { response.body<String>() }.getOrDefault("")
-            logger.e { "Failed to create visit: ${response.status} $body" }
+            logger.e { "Failed to create visit: ${response.status}" }
             throw HttpException(response.status.value, "Failed to create visit: ${response.status}")
         }
 
@@ -70,8 +69,7 @@ class KtorVisitApi(
         }
 
         if (!response.status.isSuccess()) {
-            val body = runCatching { response.body<String>() }.getOrDefault("")
-            logger.e { "Failed to update visit: ${response.status} $body" }
+            logger.e { "Failed to update visit: ${response.status}" }
             throw HttpException(response.status.value, "Failed to update visit: ${response.status}")
         }
 

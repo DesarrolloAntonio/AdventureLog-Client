@@ -50,7 +50,6 @@ internal class KtorCategoryApi(
         }
 
         val responseText = response.body<String>()
-        logger.d { "Categories response: $responseText" }
         
         return json.decodeFromString<List<CategoryDTO>>(responseText)
     }
