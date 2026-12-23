@@ -27,6 +27,7 @@ import org.koin.mp.KoinPlatformTools
  * @param title shown when the marker is tapped and [onClick] is null (Google shows it as an info
  *   window whenever it is set).
  * @param content the pin, as a composable; null for the engine's standard pin.
+ * @param centered true for a dot, which sits over its point; false for a pin, whose tip touches it.
  */
 data class MapMarker(
     val key: String,
@@ -36,6 +37,7 @@ data class MapMarker(
     val iconKey: Any = key,
     val onClick: (() -> Unit)? = null,
     val content: (@Composable () -> Unit)? = null,
+    val centered: Boolean = false,
 )
 
 /**

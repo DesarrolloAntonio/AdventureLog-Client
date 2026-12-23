@@ -1,0 +1,3 @@
+- A globe of the countries you have visited, in World: turn it, zoom in and tap a country to open it
+- The map button in World shows the regions you have visited, and their dots sit where they belong
+- World's counts stay right after "Update visited regions" in Settings and after pulling to refresh

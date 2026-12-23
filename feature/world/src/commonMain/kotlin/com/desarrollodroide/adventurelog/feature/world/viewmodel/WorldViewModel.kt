@@ -73,17 +73,9 @@ class WorldViewModel(
             _uiState.update { it.copy(isLoading = true) }
             
             when (val result = refreshCountriesUseCase()) {
-                is Either.Right -> {
-                    _uiState.update { currentState ->
-                        currentState.copy(
-                            countries = result.value,
-                            isLoading = false,
-                            error = null
-                        )
-                    }
-                    calculateStatistics(result.value)
-                    filterCountries()
-                }
+                // The rows arrive through observeCountries. This answer can be older than a region
+                // ticked while the pull was finishing, so writing it here would undo that count.
+                is Either.Right -> _uiState.update { it.copy(isLoading = false, error = null) }
                 is Either.Left -> {
                     _uiState.update { 
                         it.copy(

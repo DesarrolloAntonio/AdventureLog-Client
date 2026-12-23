@@ -1,6 +1,7 @@
 package com.desarrollodroide.adventurelog.core.data
 
 import com.desarrollodroide.adventurelog.core.network.model.response.CountryDTO
+import com.desarrollodroide.adventurelog.core.network.model.response.VisitedCityDTO
 import com.desarrollodroide.adventurelog.core.network.model.response.VisitedRegionDTO
 import com.desarrollodroide.adventurelog.core.testing.AdventureLogNetworkStub
 import kotlinx.coroutines.test.runTest
@@ -46,5 +47,32 @@ class RegionTickCountsTest {
         repository.markRegionVisited("JP-23")
 
         assertEquals(4, visits(repository)["JP"])
+    }
+
+    /** The sweep adds visits on the server, so the counts have to be read again with them. */
+    @Test
+    fun aSettingsSweepBringsTheCountsAlongWithTheVisits() = runTest {
+        var swept = false
+        val repository = CountriesRepositoryImpl(object : AdventureLogNetworkStub() {
+            override suspend fun getCountries() = listOf(
+                CountryDTO(
+                    id = 1, name = "Japan", countryCode = "JP", flagUrl = "",
+                    numRegions = "47", numVisits = if (swept) "1" else "0"
+                )
+            )
+            override suspend fun getVisitedRegions() =
+                if (swept) listOf(VisitedRegionDTO(id = 9, region = "JP-23", name = "Aichi")) else emptyList()
+            override suspend fun getVisitedCities() = emptyList<VisitedCityDTO>()
+            override suspend fun refreshVisitedRegions(): Pair<Int, Int> {
+                swept = true
+                return 1 to 0
+            }
+        })
+        repository.getCountries()
+
+        repository.refreshVisitedRegions()
+
+        assertEquals(listOf("JP-23"), repository.visitedRegionsFlow.value.map { it.regionId })
+        assertEquals(1, visits(repository)["JP"])
     }
 }

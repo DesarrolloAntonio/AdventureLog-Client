@@ -11,14 +11,18 @@ import com.desarrollodroide.adventurelog.feature.map.ui.screen.MapScreen
  */
 fun NavGraphBuilder.mapScreen(
     navController: NavController,
-    onAdventureClick: (adventureId: String) -> Unit
+    onAdventureClick: (adventureId: String) -> Unit,
+    showRegions: () -> Boolean = { false },
+    onRegionsShown: () -> Unit = { }
 ) {
     composable(route = NavigationRoutes.Map.route) {
         MapScreen(
             onAdventureClick = onAdventureClick,
             onAddAdventureClick = {
                 navController.navigate(NavigationRoutes.Locations.add)
-            }
+            },
+            showRegions = showRegions(),
+            onRegionsShown = onRegionsShown
         )
     }
 }

@@ -83,6 +83,7 @@ fun AdventureMapView(
                 snippet = label.snippet,
                 iconKey = "region",
                 content = { RegionMarker() },
+                centered = true,
             )
         }
     }
@@ -175,13 +176,8 @@ private fun RegionMarker(modifier: Modifier = Modifier) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val centerOffset = Offset(x = size.width / 2f, y = size.height / 2f)
 
-            // Subtle shadow
-            drawCircle(
-                color = Color.Black.copy(alpha = 0.15f),
-                radius = size.minDimension / 2f,
-                center = Offset(x = centerOffset.x + 1.dp.toPx(), y = centerOffset.y + 2.dp.toPx())
-            )
-            // Main circle with lighter fill
+            // Main circle with lighter fill. No shadow: the map draws this as an image of this
+            // exact size, which cut the shadow flat on two sides.
             drawCircle(color = regionColor.copy(alpha = 0.25f), radius = size.minDimension / 2f, center = centerOffset)
             // Inner circle (filled)
             drawCircle(color = regionColor.copy(alpha = 0.6f), radius = 5.dp.toPx(), center = centerOffset)

@@ -85,6 +85,25 @@ class WorldViewModelTest {
         assertFalse(vm.isRefreshing.value)
     }
 
+    /** The pull also waits for regions and cities, so its own answer can be older than a tick. */
+    @Test
+    fun aRegionTickedWhileAPullFinishesKeepsItsCount() = runTest(dispatcher) {
+        val repo = Repo().apply { refresh = CompletableDeferred() }
+        val vm = viewModel(repo)
+        advanceUntilIdle()
+
+        vm.onRefresh()
+        advanceUntilIdle()
+        repo.flow.value = listOf(japan(4))
+        advanceUntilIdle()
+        repo.refresh.complete(Either.Right(listOf(japan(3))))
+        advanceUntilIdle()
+
+        assertEquals(4, vm.uiState.value.countries.single().numVisits)
+        assertEquals(4, vm.uiState.value.filteredCountries.single().numVisits)
+        assertFalse(vm.uiState.value.isLoading)
+    }
+
     @Test
     fun aTickThatCannotReachTheServerSaysSoInTheAppsOwnWords() = runTest(dispatcher) {
         assertEquals(

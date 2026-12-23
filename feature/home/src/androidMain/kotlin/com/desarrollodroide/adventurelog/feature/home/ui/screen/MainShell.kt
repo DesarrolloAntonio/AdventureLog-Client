@@ -300,6 +300,8 @@ fun HomeScreenContent(
     // Function to navigate to any screen in the app
     // Set by Home's invitation banner and cleared once Collections has opened on Invites.
     var openCollectionInvites by rememberSaveable { mutableStateOf(false) }
+    // Set by World's map button and cleared once the map has turned the visited regions on.
+    var showRegionsOnMap by rememberSaveable { mutableStateOf(false) }
 
     // The screen on show hands its main action to the phone's toolbar. Moving to another
     // destination takes it back at once: left to the old screen, the "+" lingered for the whole
@@ -1132,14 +1134,21 @@ fun HomeScreenContent(
 
                         // The World tab is the country list and a country side by side on a tablet.
                         worldGraph(navController, worldTab = {
-                            WorldPane(onMapClick = { navigateTo(CurrentScreen.MAP) })
+                            WorldPane(
+                                onMapClick = {
+                                    showRegionsOnMap = true
+                                    navigateTo(CurrentScreen.MAP)
+                                }
+                            )
                         })
 
                         mapScreen(
                             navController = navController,
                             // The map only knows an id, which is what onOpenLocationById is for -
                             // the same route the web's pin popup offers behind "Ver detalles".
-                            onAdventureClick = onOpenLocationById
+                            onAdventureClick = onOpenLocationById,
+                            showRegions = { showRegionsOnMap },
+                            onRegionsShown = { showRegionsOnMap = false }
                         )
 
                         calendarScreen(

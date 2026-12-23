@@ -240,8 +240,8 @@ class CountriesRepositoryImpl(
     override suspend fun refreshVisitedRegions(): Either<ApiResponse, Pair<Int, Int>> {
         return try {
             val found = networkDataSource.refreshVisitedRegions()
-            // The sweep may have added records, so the cached list is stale either way.
-            getVisitedRegions()
+            // The sweep may have added records, so the visits and the counts are both stale.
+            refreshCountries()
             Either.Right(found)
         } catch (e: HttpException) {
             logger.e { "HTTP Error refreshing visited regions: ${e.code}" }
