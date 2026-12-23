@@ -112,7 +112,7 @@ all, in Apple's idiom. It is not distributed yet.
 - **Itinerary**: a day-by-day plan inside each collection
 - **Map**: everything with coordinates, clustered and filterable; on a tablet, the places in view beside it
 - **Calendar**: everything with a date on it, as an agenda or a month
-- **World**: countries, regions and cities visited, with statistics and a stamp per country
+- **World**: countries, regions and cities visited, with statistics, a stamp per country and a globe to explore (Android)
 - **Search**: one box for places, collections, cities and countries
 - **Sharing**: invite someone with a public profile to a collection, or remove them again
 - **Markdown descriptions**: rendered as written on the web
