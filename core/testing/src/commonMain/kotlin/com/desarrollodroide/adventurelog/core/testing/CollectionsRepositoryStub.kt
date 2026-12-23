@@ -130,5 +130,5 @@ abstract class CollectionsRepositoryStub : CollectionsRepository {
         startDate: String?,
         endDate: String?,
         link: String?
-    ): Either<ApiResponse, Collection> = unused()
+    ): Either<CollectionUpdateFailure, Collection> = unused()
 }

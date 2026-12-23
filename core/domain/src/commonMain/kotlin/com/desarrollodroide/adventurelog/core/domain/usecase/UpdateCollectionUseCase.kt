@@ -2,6 +2,7 @@ package com.desarrollodroide.adventurelog.core.domain.usecase
 
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
+import com.desarrollodroide.adventurelog.core.domain.repository.CollectionUpdateFailure
 import com.desarrollodroide.adventurelog.core.domain.repository.CollectionsRepository
 import com.desarrollodroide.adventurelog.core.model.Collection
 
@@ -27,12 +28,17 @@ class UpdateCollectionUseCase(
             link = link
         )) {
             is Either.Left -> {
-                when (result.value) {
-                    is ApiResponse.IOException -> Either.Left(CANT_REACH_SERVER)
-                    is ApiResponse.HttpError -> Either.Left("Failed to update collection. Please try again.")
-                    is ApiResponse.Forbidden -> Either.Left("That collection belongs to someone else, so only its owner can change it.")
-                    is ApiResponse.InvalidCredentials -> Either.Left("Session expired. Please log in again.")
+                val message = when (val failure = result.value) {
+                    is CollectionUpdateFailure.PlannedDays ->
+                        "The days you're taking off still have plans. Move or remove those first."
+                    is CollectionUpdateFailure.Other -> when (failure.response) {
+                        is ApiResponse.IOException -> CANT_REACH_SERVER
+                        is ApiResponse.HttpError -> "Failed to update collection. Please try again."
+                        is ApiResponse.Forbidden -> "That collection belongs to someone else, so only its owner can change it."
+                        is ApiResponse.InvalidCredentials -> "Session expired. Please log in again."
+                    }
                 }
+                Either.Left(message)
             }
             is Either.Right -> Either.Right(result.value)
         }
