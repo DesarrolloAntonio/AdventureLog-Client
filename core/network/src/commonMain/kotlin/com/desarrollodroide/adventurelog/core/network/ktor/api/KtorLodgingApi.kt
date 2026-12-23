@@ -6,6 +6,7 @@ import com.desarrollodroide.adventurelog.core.network.api.LodgingApi
 import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
 import com.desarrollodroide.adventurelog.core.network.ktor.SessionInfo
 import com.desarrollodroide.adventurelog.core.network.ktor.commonHeaders
+import com.desarrollodroide.adventurelog.core.network.model.request.orCleared
 import com.desarrollodroide.adventurelog.core.network.model.request.LodgingRequest
 import com.desarrollodroide.adventurelog.core.network.model.response.LodgingDTO
 import com.desarrollodroide.adventurelog.core.network.model.response.toDomainModel
@@ -40,17 +41,19 @@ class KtorLodgingApi(
         link: String,
         location: String,
         isPublic: Boolean,
-        collectionId: String?
+        collectionId: String?,
+        clearing: Boolean
     ) = LodgingRequest(
         name = name,
         type = type,
         description = description,
-        checkIn = checkIn?.takeIf { it.isNotBlank() },
-        checkOut = checkOut?.takeIf { it.isNotBlank() },
+        checkIn = checkIn.orCleared(clearing),
+        checkOut = checkOut.orCleared(clearing),
         timezone = timezone?.takeIf { it.isNotBlank() },
         reservationNumber = reservationNumber,
-        price = price?.takeIf { it.isNotBlank() },
-        priceCurrency = priceCurrency?.takeIf { it.isNotBlank() },
+        price = price.orCleared(clearing),
+        // Without a price there is no currency to keep, as the web sends it.
+        priceCurrency = priceCurrency.takeUnless { price.isNullOrBlank() }.orCleared(clearing && price.isNullOrBlank()),
         link = link,
         location = location,
         isPublic = isPublic,
@@ -82,7 +85,7 @@ class KtorLodgingApi(
             setBody(
                 body(
                     name, type, description, checkIn, checkOut, timezone,
-                    reservationNumber, price, priceCurrency, link, location, isPublic, collectionId
+                    reservationNumber, price, priceCurrency, link, location, isPublic, collectionId, clearing = false
                 )
             )
         }
@@ -122,7 +125,7 @@ class KtorLodgingApi(
             setBody(
                 body(
                     name, type, description, checkIn, checkOut, timezone,
-                    reservationNumber, price, priceCurrency, link, location, isPublic, null
+                    reservationNumber, price, priceCurrency, link, location, isPublic, null, clearing = true
                 )
             )
         }

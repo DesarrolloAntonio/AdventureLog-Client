@@ -2,6 +2,7 @@ package com.desarrollodroide.adventurelog.core.network.model.request
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 @Serializable
 data class CreateCollectionRequest(
@@ -25,8 +26,8 @@ data class UpdateCollectionRequest(
     @SerialName("is_public")
     val isPublic: Boolean? = null,
     @SerialName("start_date")
-    val startDate: String? = null,
+    val startDate: JsonElement? = null,
     @SerialName("end_date")
-    val endDate: String? = null,
-    val link: String? = null
+    val endDate: JsonElement? = null,
+    val link: JsonElement? = null
 )

@@ -7,6 +7,7 @@ import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
 import com.desarrollodroide.adventurelog.core.network.ktor.SessionInfo
 import com.desarrollodroide.adventurelog.core.network.ktor.commonHeaders
 import com.desarrollodroide.adventurelog.core.network.ktor.defaultJson
+import com.desarrollodroide.adventurelog.core.network.model.request.orCleared
 import com.desarrollodroide.adventurelog.core.network.model.request.TransportationRequest
 import com.desarrollodroide.adventurelog.core.network.model.response.TransportationDTO
 import com.desarrollodroide.adventurelog.core.network.model.response.toDomainModel
@@ -85,7 +86,8 @@ class KtorTransportationApi(
                     destinationLatitude = destinationLatitude,
                     destinationLongitude = destinationLongitude,
                     isPublic = isPublic,
-                    collectionId = collectionId
+                    collectionId = collectionId,
+                    clearing = false
                 )
             )
         }
@@ -142,7 +144,8 @@ class KtorTransportationApi(
                     destinationLatitude = destinationLatitude,
                     destinationLongitude = destinationLongitude,
                     isPublic = isPublic,
-                    collectionId = collectionId
+                    collectionId = collectionId,
+                    clearing = true
                 )
             )
         }
@@ -199,7 +202,8 @@ class KtorTransportationApi(
         destinationLatitude: String?,
         destinationLongitude: String?,
         isPublic: Boolean,
-        collectionId: String?
+        collectionId: String?,
+        clearing: Boolean
     ) = TransportationRequest(
         type = type,
         name = name,
@@ -207,17 +211,17 @@ class KtorTransportationApi(
         description = description,
         rating = rating.takeIf { it > 0 },
         link = link,
-        date = departureDate.ifBlank { null },
-        endDate = arrivalDate.ifBlank { null },
+        date = departureDate.orCleared(clearing),
+        endDate = arrivalDate.orCleared(clearing),
         startTimezone = departureTimezone.ifBlank { null },
         endTimezone = arrivalTimezone.ifBlank { null },
         flightNumber = flightNumber,
         fromLocation = fromLocation,
         toLocation = toLocation,
-        originLatitude = originLatitude?.toDoubleOrNull(),
-        originLongitude = originLongitude?.toDoubleOrNull(),
-        destinationLatitude = destinationLatitude?.toDoubleOrNull(),
-        destinationLongitude = destinationLongitude?.toDoubleOrNull(),
+        originLatitude = originLatitude?.toDoubleOrNull().orCleared(clearing),
+        originLongitude = originLongitude?.toDoubleOrNull().orCleared(clearing),
+        destinationLatitude = destinationLatitude?.toDoubleOrNull().orCleared(clearing),
+        destinationLongitude = destinationLongitude?.toDoubleOrNull().orCleared(clearing),
         isPublic = isPublic,
         collection = collectionId?.ifBlank { null }
     )
@@ -228,7 +232,7 @@ class KtorTransportationApi(
         val responseText = body<String>()
 
         if (!status.isSuccess()) {
-            logger.e { "Failed to $action with status: $status. Body: $responseText" }
+            logger.e { "Failed to $action with status: $status" }
             throw HttpException(status.value, "Failed to $action with status: $status")
         }
 
