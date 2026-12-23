@@ -29,10 +29,14 @@ class MainActivity : ComponentActivity(), KoinComponent {
     private val settingsRepository: SettingsRepository by inject()
     private val userRepository: UserRepository by inject()
 
+    /** The theme on screen, looked up by the system bars' styles. */
+    private var darkTheme = true
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        applyEdgeToEdge(darkTheme = resolveInitialDarkTheme())
+        darkTheme = resolveInitialDarkTheme()
+        applyEdgeToEdge()
 
         setContent {
             val themeMode by settingsRepository.getThemeMode().collectAsStateWithLifecycle()
@@ -49,7 +53,8 @@ class MainActivity : ComponentActivity(), KoinComponent {
             }
 
             DisposableEffect(isDarkTheme) {
-                applyEdgeToEdge(darkTheme = isDarkTheme)
+                darkTheme = isDarkTheme
+                applyEdgeToEdge()
                 onDispose {}
             }
 
@@ -73,7 +78,12 @@ class MainActivity : ComponentActivity(), KoinComponent {
             (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     }
 
-    private fun applyEdgeToEdge(darkTheme: Boolean) {
+    /**
+     * The styles of the first call are applied again at every configuration change, whatever a
+     * later call asked for, so they have to look [darkTheme] up: holding the value they were built
+     * with, turning the phone after a theme change left dark status-bar icons on a dark page.
+     */
+    private fun applyEdgeToEdge() {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(
                 lightScrim = Color.TRANSPARENT,
