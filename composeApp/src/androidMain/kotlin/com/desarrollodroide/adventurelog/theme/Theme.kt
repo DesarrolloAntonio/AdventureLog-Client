@@ -7,11 +7,6 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import com.desarrollodroide.adventurelog.core.constants.ThemeMode
-import com.desarrollodroide.adventurelog.core.domain.repository.SettingsRepository
-import org.koin.compose.koinInject
 
 private val lightScheme = lightColorScheme(
     primary = primaryLight,
@@ -92,25 +87,15 @@ private val darkScheme = darkColorScheme(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppTheme(
-    content: @Composable () -> Unit
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    useDynamicColors: Boolean = false,
+    content: @Composable () -> Unit,
 ) {
-    val settingsRepository: SettingsRepository = koinInject()
-    val themeMode by settingsRepository.getThemeMode().collectAsState()
-    val useDynamicColors by settingsRepository.getUseDynamicColors().collectAsState()
-    
-    // Determine if dark mode should be used based on the theme mode
-    val isDarkTheme = when (themeMode) {
-        ThemeMode.DARK -> true
-        ThemeMode.LIGHT -> false
-        ThemeMode.AUTO -> isSystemInDarkTheme()
-    }
-    
-    // Determine the color scheme to use
     val colorScheme = when {
         useDynamicColors && isDynamicColorSupported -> {
-            getDynamicColorScheme(isDarkTheme) ?: if (isDarkTheme) darkScheme else lightScheme
+            getDynamicColorScheme(darkTheme) ?: if (darkTheme) darkScheme else lightScheme
         }
-        isDarkTheme -> darkScheme
+        darkTheme -> darkScheme
         else -> lightScheme
     }
 
