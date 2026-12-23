@@ -7,6 +7,7 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.GetCollectionDetail
 import com.desarrollodroide.adventurelog.core.domain.usecase.UpdateCollectionUseCase
 import com.desarrollodroide.adventurelog.core.model.Collection
 import com.desarrollodroide.adventurelog.core.testing.CollectionsRepositoryStub
+import com.desarrollodroide.adventurelog.core.testing.testCollection
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEdit.data.CollectionFormData
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.AddEditCollectionViewModel
 import kotlinx.coroutines.CompletableDeferred
@@ -21,6 +22,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The collection form's save. */
@@ -34,7 +36,7 @@ class AddEditCollectionViewModelTest {
     private class Repo : CollectionsRepositoryStub() {
         val answer = CompletableDeferred<Either<ApiResponse, Collection>>()
         var sentLink: String? = "never sent"
-        val reading = CompletableDeferred<Either<ApiResponse, Collection>>()
+        var reading = CompletableDeferred<Either<ApiResponse, Collection>>()
 
         override suspend fun createCollection(
             name: String, description: String, isPublic: Boolean, startDate: String?, endDate: String?, link: String?
@@ -44,6 +46,14 @@ class AddEditCollectionViewModelTest {
         }
 
         override suspend fun getCollection(collectionId: String): Either<ApiResponse, Collection> = reading.await()
+
+        val updated = mutableListOf<String>()
+        override suspend fun updateCollection(
+            collectionId: String, name: String, description: String, isPublic: Boolean, startDate: String?, endDate: String?, link: String?
+        ): Either<ApiResponse, Collection> {
+            updated += name
+            return Either.Left(ApiResponse.HttpError)
+        }
     }
 
     private fun viewModel(repo: Repo, id: String? = null) = AddEditCollectionViewModel(
@@ -89,5 +99,40 @@ class AddEditCollectionViewModelTest {
         advanceUntilIdle()
 
         assertEquals("https://example.org/peru", repo.sentLink)
+    }
+
+    @Test
+    fun aCollectionThatCouldNotBeReadIsNeverSavedOver() = runTest(dispatcher) {
+        // The form came up empty, and saving it renamed the trip, dropped its description and made
+        // it private.
+        val repo = Repo()
+        val vm = viewModel(repo, id = "c1")
+        repo.reading.complete(Either.Left(ApiResponse.IOException))
+        advanceUntilIdle()
+
+        vm.saveCollection(CollectionFormData(name = "Typed into an empty form"))
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), repo.updated)
+    }
+
+    @Test
+    fun aCollectionThatCouldNotBeReadCanBeReadAgain() = runTest(dispatcher) {
+        val repo = Repo()
+        val vm = viewModel(repo, id = "c1")
+        repo.reading.complete(Either.Left(ApiResponse.IOException))
+        advanceUntilIdle()
+        assertEquals("Can't reach the server. Check your connection.", vm.uiState.value.loadError)
+        assertNull(vm.uiState.value.initialData)
+
+        repo.reading = CompletableDeferred(Either.Right(testCollection("Peru", id = "c1")))
+        vm.retryLoad()
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.loadError)
+        assertEquals("Peru", vm.uiState.value.initialData?.name)
+
+        vm.saveCollection(CollectionFormData(name = "Peru 2027"))
+        advanceUntilIdle()
+        assertEquals(listOf("Peru 2027"), repo.updated)
     }
 }

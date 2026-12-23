@@ -24,19 +24,25 @@ class SyncLocationVisitsUseCase(
      * @param original the form's visits as they were loaded; one left as it was is not sent.
      *   Sending every visit on every save rewrote ones nobody touched - their seconds dropped, a
      *   missing timezone filled in (measured).
+     * @param onCreated each visit the server took, as the form holds it and as the server returned
+     *   it, and [onDeleted] each id it let go. Told as they happen, so a caller that has to save
+     *   again after a failure knows what was already done.
      * @return the first failure, or Unit when every change went through.
      */
     suspend operator fun invoke(
         locationId: String,
         existing: List<Visit>,
         edited: List<VisitFormData>,
-        original: List<VisitFormData> = emptyList()
+        original: List<VisitFormData> = emptyList(),
+        onCreated: (VisitFormData, Visit) -> Unit = { _, _ -> },
+        onDeleted: (String) -> Unit = {}
     ): Either<String, Unit> {
         val keptIds = edited.mapNotNull { it.id }.toSet()
 
         for (visit in existing) {
             if (visit.id !in keptIds) {
                 visitsRepository.deleteVisit(visit.id).onFailure { return failure("removed", it) }
+                onDeleted(visit.id)
             }
         }
 
@@ -46,7 +52,9 @@ class SyncLocationVisitsUseCase(
             val visitId = visit.id
             if (visitId != null && original.any { it.id == visitId && it == visit }) continue
             val result = if (visitId == null) {
-                visitsRepository.createVisit(locationId, visit)
+                visitsRepository.createVisit(locationId, visit).also {
+                    if (it is Either.Right) onCreated(visit, it.value)
+                }
             } else {
                 visitsRepository.updateVisit(visitId, locationId, visit)
             }

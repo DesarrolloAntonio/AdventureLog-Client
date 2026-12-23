@@ -23,7 +23,9 @@ data class AddEditCollectionUiState(
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,
     val errorMessage: String? = null,
-    val initialData: CollectionFormData? = null
+    val initialData: CollectionFormData? = null,
+    /** Editing: the collection could not be read, so there is no form to show. */
+    val loadError: String? = null
 )
 
 class AddEditCollectionViewModel(
@@ -42,14 +44,19 @@ class AddEditCollectionViewModel(
         }
     }
     
+    fun retryLoad() {
+        if (collectionId != null && !_uiState.value.isLoading) loadCollection()
+    }
+
     private fun loadCollection() {
+        // Set before the coroutine starts, so the screen never shows an empty form in between.
+        _uiState.value = _uiState.value.copy(isLoading = true, loadError = null)
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
             when (val result = getCollectionDetailUseCase(collectionId!!)) {
                 is Either.Left -> {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        errorMessage = result.value.toString()
+                        loadError = result.value
                     )
                 }
                 is Either.Right -> {
@@ -71,6 +78,9 @@ class AddEditCollectionViewModel(
     }
     
     fun saveCollection(formData: CollectionFormData) {
+        // Not read yet, so the form can only be an empty one: saved, it renamed the trip, dropped
+        // its description and made it private.
+        if (collectionId != null && _uiState.value.initialData == null) return
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSaving = true, errorMessage = null)
             try {

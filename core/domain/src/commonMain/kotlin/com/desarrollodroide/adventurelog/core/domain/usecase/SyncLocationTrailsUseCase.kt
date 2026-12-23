@@ -13,10 +13,13 @@ class SyncLocationTrailsUseCase(
     private val trailsRepository: TrailsRepository
 ) {
 
+    /** [onCreated] and [onDeleted]: what went through, told as it happens - see [SyncLocationVisitsUseCase]. */
     suspend operator fun invoke(
         locationId: String,
         existing: List<Trail>,
-        edited: List<TrailFormData>
+        edited: List<TrailFormData>,
+        onCreated: (TrailFormData, Trail) -> Unit = { _, _ -> },
+        onDeleted: (String) -> Unit = {}
     ): Either<String, Unit> {
         val keptIds = edited.mapNotNull { it.id }.toSet()
 
@@ -25,6 +28,7 @@ class SyncLocationTrailsUseCase(
                 trailsRepository.deleteTrail(trail.id).onFailure {
                     return failure("removed", it)
                 }
+                onDeleted(trail.id)
             }
         }
 
@@ -35,7 +39,9 @@ class SyncLocationTrailsUseCase(
 
             val trailId = trail.id
             val result = if (trailId == null) {
-                trailsRepository.createTrail(locationId, trail)
+                trailsRepository.createTrail(locationId, trail).also {
+                    if (it is Either.Right) onCreated(trail, it.value)
+                }
             } else {
                 trailsRepository.updateTrail(trailId, locationId, trail)
             }

@@ -21,6 +21,10 @@ import com.desarrollodroide.adventurelog.core.model.Category
 import com.desarrollodroide.adventurelog.core.domain.repository.UserRepository
 import com.desarrollodroide.adventurelog.core.model.Currencies
 import com.desarrollodroide.adventurelog.core.model.Location
+import com.desarrollodroide.adventurelog.core.model.Trail
+import com.desarrollodroide.adventurelog.core.model.TrailFormData
+import com.desarrollodroide.adventurelog.core.model.Visit
+import com.desarrollodroide.adventurelog.core.model.VisitFormData
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetCategoriesUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GenerateDescriptionUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.SearchLocationsUseCase
@@ -147,6 +151,15 @@ class AddEditAdventureViewModel(
     private val uploadedImageUris = mutableSetOf<String>()
 
     /**
+     * What an earlier Save of this form already did, for the Save after a photo failed. The form
+     * still holds the visits and trails it added without an id, so each Save created them again,
+     * and it asked for the deleted ones to be deleted twice.
+     */
+    private val createdVisits = mutableListOf<Pair<VisitFormData, Visit>>()
+    private val createdTrails = mutableListOf<Pair<TrailFormData, Trail>>()
+    private val deletedIds = mutableSetOf<String>()
+
+    /**
      * [intoCollectionId]: the trip a new place was started from. The trip card's "Add a place"
      * opened a blank form and the place landed in no trip at all.
      */
@@ -169,7 +182,6 @@ class AddEditAdventureViewModel(
 
     private suspend fun save(formData: LocationFormData, intoCollectionId: String?) {
             val targetId = adventureId ?: createdLocationId
-            val retryOfCreate = adventureId == null && createdLocationId != null
             val result = if (targetId != null) {
                 updateLocationUseCase(
                     locationId = targetId,
@@ -228,13 +240,18 @@ class AddEditAdventureViewModel(
                     // Visits cannot ride along with the location: each one needs the id of a
                     // location that does not exist yet while it is being created. They are
                     // reconciled here, once there is an id, exactly as the web client does.
-                    // A retried Create already sent its visits and trails the first time.
-                    val existingVisits = _uiState.value.existingLocation?.visits.orEmpty()
-                    val visitsResult = if (retryOfCreate) Either.Right(Unit) else syncLocationVisitsUseCase(
+                    val loadedVisits = _uiState.value.existingLocation?.visits.orEmpty()
+                    val savedVisits = createdVisits.map { (typed, saved) -> typed.copy(id = saved.id) }
+                    val visitsResult = syncLocationVisitsUseCase(
                         locationId = createdLocation.id,
-                        existing = existingVisits,
-                        edited = formData.visits,
-                        original = existingVisits.map(::visitFormOf)
+                        existing = loadedVisits.filter { it.id !in deletedIds } + createdVisits.map { it.second },
+                        edited = formData.visits.withSavedIds(savedVisits, { it.id }, { visit, id -> visit.copy(id = id) }),
+                        original = loadedVisits.map(::visitFormOf) + savedVisits,
+                        onCreated = { typed, saved -> createdVisits += typed to saved },
+                        onDeleted = { id ->
+                            deletedIds += id
+                            createdVisits.removeAll { it.second.id == id }
+                        }
                     )
                     if (visitsResult is Either.Left) {
                         // The location itself saved, so this is a warning rather than a failure -
@@ -243,23 +260,34 @@ class AddEditAdventureViewModel(
                     }
 
                     // Trails carry a location id too, so they follow the same after-the-fact path.
-                    val trailsResult = if (retryOfCreate) Either.Right(Unit) else syncLocationTrailsUseCase(
+                    val loadedTrails = _uiState.value.existingLocation?.trails.orEmpty()
+                    val savedTrails = createdTrails.map { (typed, saved) -> typed.copy(id = saved.id) }
+                    val trailsResult = syncLocationTrailsUseCase(
                         locationId = createdLocation.id,
-                        existing = _uiState.value.existingLocation?.trails.orEmpty(),
-                        edited = formData.trails
+                        existing = loadedTrails.filter { it.id !in deletedIds } + createdTrails.map { it.second },
+                        edited = formData.trails.withSavedIds(savedTrails, { it.id }, { trail, id -> trail.copy(id = id) }),
+                        onCreated = { typed, saved -> createdTrails += typed to saved },
+                        onDeleted = { id ->
+                            deletedIds += id
+                            createdTrails.removeAll { it.second.id == id }
+                        }
                     )
                     if (trailsResult is Either.Left) {
                         _uiState.value = _uiState.value.copy(errorMessage = trailsResult.value)
                     }
 
                     if (adventureId != null) {
+                        val images = _uiState.value.existingLocation?.images.orEmpty().filter { it.id !in deletedIds }
+                        val keptIds = formData.images.mapNotNull { it.serverId }
                         val imagesResult = syncLocationImagesUseCase(
-                            existing = _uiState.value.existingLocation?.images.orEmpty(),
-                            keptIds = formData.images.mapNotNull { it.serverId },
+                            existing = images,
+                            keptIds = keptIds,
                             primaryId = formData.images.firstOrNull { it.isPrimary }?.serverId
                         )
                         if (imagesResult is Either.Left) {
                             _uiState.value = _uiState.value.copy(errorMessage = imagesResult.value)
+                        } else {
+                            deletedIds += images.map { it.id }.filter { it !in keptIds }
                         }
                     }
 
@@ -522,6 +550,20 @@ class AddEditAdventureViewModel(
 }
 
 internal const val LOCATION_SEARCH_DEBOUNCE_MS = 300L
+
+/**
+ * The form's rows, the ones an earlier save created now with the id they got. A row is recognised
+ * by its content, and each saved one is given out once: two equal rows are two records. One edited
+ * since is not recognised, so it is created and the version saved before it is deleted.
+ */
+private fun <T> List<T>.withSavedIds(saved: List<T>, idOf: (T) -> String?, withId: (T, String?) -> T): List<T> {
+    val left = saved.toMutableList()
+    return map { row ->
+        val match = left.firstOrNull { idOf(row) == null && withId(it, null) == row } ?: return@map row
+        left.remove(match)
+        match
+    }
+}
 
 /**
  * The name a photo from a link is uploaded under: the link's last segment without its query or
