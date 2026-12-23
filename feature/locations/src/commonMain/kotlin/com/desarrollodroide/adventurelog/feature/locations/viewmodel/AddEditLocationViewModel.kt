@@ -39,6 +39,7 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.SyncLocationVisitsU
 import com.desarrollodroide.adventurelog.core.domain.usecase.SyncLocationImagesUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.UploadImageUseCase
 import com.desarrollodroide.adventurelog.feature.ui.util.ImageBytesProvider
+import com.desarrollodroide.adventurelog.feature.ui.data.ImageFormData
 import com.desarrollodroide.adventurelog.feature.ui.data.ImageType
 
 data class AddEditAdventureUiState(
@@ -148,7 +149,10 @@ class AddEditAdventureViewModel(
      * failed to upload left the form open, and Create again would have posted a second place.
      */
     private var createdLocationId: String? = null
-    private val uploadedImageUris = mutableSetOf<String>()
+    /** The photos added in this form that are up, by the uri the form knows them by. */
+    private val uploadedImages = mutableMapOf<String, ContentImage?>()
+    /** The one of them the server was already asked to make the primary photo. */
+    private var primaryUri: String? = null
 
     /**
      * What an earlier Save of this form already did, for the Save after a photo failed. The form
@@ -235,6 +239,10 @@ class AddEditAdventureViewModel(
                 }
                 is Either.Right -> {
                     val createdLocation = result.value
+                    // The place is saved from here on. What does not get through after it keeps
+                    // the form open with the reason: it used to close as if all was well, and the
+                    // visit typed in it was gone. A second Save sends only what is missing.
+                    var warning: String? = null
                     if (adventureId == null) createdLocationId = createdLocation.id
 
                     // Visits cannot ride along with the location: each one needs the id of a
@@ -253,11 +261,7 @@ class AddEditAdventureViewModel(
                             createdVisits.removeAll { it.second.id == id }
                         }
                     )
-                    if (visitsResult is Either.Left) {
-                        // The location itself saved, so this is a warning rather than a failure -
-                        // silently dropping the dates would be worse than saying so.
-                        _uiState.value = _uiState.value.copy(errorMessage = visitsResult.value)
-                    }
+                    if (visitsResult is Either.Left) warning = visitsResult.value
 
                     // Trails carry a location id too, so they follow the same after-the-fact path.
                     val loadedTrails = _uiState.value.existingLocation?.trails.orEmpty()
@@ -272,60 +276,51 @@ class AddEditAdventureViewModel(
                             createdTrails.removeAll { it.second.id == id }
                         }
                     )
-                    if (trailsResult is Either.Left) {
-                        _uiState.value = _uiState.value.copy(errorMessage = trailsResult.value)
-                    }
+                    if (trailsResult is Either.Left) warning = warning ?: trailsResult.value
 
                     if (adventureId != null) {
-                        val images = _uiState.value.existingLocation?.images.orEmpty().filter { it.id !in deletedIds }
-                        val keptIds = formData.images.mapNotNull { it.serverId }
                         val imagesResult = syncLocationImagesUseCase(
-                            existing = images,
-                            keptIds = keptIds,
-                            primaryId = formData.images.firstOrNull { it.isPrimary }?.serverId
+                            existing = _uiState.value.existingLocation?.images.orEmpty().filter { it.id !in deletedIds },
+                            keptIds = formData.images.mapNotNull { it.serverId },
+                            primaryId = formData.images.firstOrNull { it.isPrimary }?.serverId,
+                            onDeleted = { deletedIds += it }
                         )
-                        if (imagesResult is Either.Left) {
-                            _uiState.value = _uiState.value.copy(errorMessage = imagesResult.value)
-                        } else {
-                            deletedIds += images.map { it.id }.filter { it !in keptIds }
-                        }
+                        if (imagesResult is Either.Left) warning = warning ?: imagesResult.value
                     }
 
                     // Only photos added in this form are uploaded. Uploading the ones already on
                     // the server again doubled every photo of a public place on each save, and on
                     // a private one the download was refused, holding the form open with "Failed to
                     // read image file" after the place had already saved (measured).
-                    val newImages = formData.images.filter { it.serverId == null && it.uri !in uploadedImageUris }
+                    val newImages = formData.images.filter { it.serverId == null && it.uri !in uploadedImages }
                     if (newImages.isNotEmpty()) {
                         _uiState.value = _uiState.value.copy(
                             totalImagesToUpload = newImages.size,
                             uploadingImagesCount = 0
                         )
                         
-                        uploadImages(
-                            locationId = createdLocation.id,
-                            images = newImages
-                        )
-                    } else {
-                        _uiState.value = _uiState.value.copy(
-                            isLoading = false,
-                            isSaved = true
-                        )
+                        if (!uploadImages(locationId = createdLocation.id, images = newImages)) return
                     }
+                    warning = warning ?: makePrimary(formData.images)
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        isSaved = warning == null,
+                        errorMessage = warning,
+                        uploadingImagesCount = 0,
+                        totalImagesToUpload = 0
+                    )
                 }
             }
     }
     
+    /** Whether all of them are up. When one fails the form is left open with the reason. */
     private suspend fun uploadImages(
         locationId: String,
-        images: List<com.desarrollodroide.adventurelog.feature.ui.data.ImageFormData>
-    ) {
+        images: List<ImageFormData>
+    ): Boolean {
         var uploadedCount = 0
-        var hasError = false
         
         for (image in images) {
-            if (hasError) break
-            
             val imageBytes = when (image.type) {
                 ImageType.LOCAL_FILE -> {
                     imageBytesProvider.getImageBytes(image.uri)
@@ -340,8 +335,7 @@ class AddEditAdventureViewModel(
                     isLoading = false,
                     errorMessage = "Failed to read image file"
                 )
-                hasError = true
-                break
+                return false
             }
             
             val fileName = when (image.type) {
@@ -360,35 +354,38 @@ class AddEditAdventureViewModel(
                         isLoading = false,
                         errorMessage = "Failed to upload image: $fileName"
                     )
-                    hasError = true
+                    return false
                 }
                 is Either.Right -> {
-                    uploadedImageUris += image.uri
+                    uploadedImages[image.uri] = upload.value
                     uploadedCount++
                     _uiState.value = _uiState.value.copy(
                         uploadingImagesCount = uploadedCount
                     )
-                    if (image.isPrimary) makePrimary(upload.value)
                 }
             }
         }
         
-        if (!hasError) {
-            _uiState.value = _uiState.value.copy(
-                isLoading = false,
-                isSaved = true,
-                uploadingImagesCount = 0,
-                totalImagesToUpload = 0
-            )
-        }
+        return true
     }
     
-    /** The server saves every new photo as an ordinary one, so the one badged "Primary" is asked for. */
-    private suspend fun makePrimary(saved: ContentImage?) {
-        val result = if (saved == null) Either.Left("The place was saved, but the primary photo could not be changed.")
-        else syncLocationImagesUseCase(existing = listOf(saved), keptIds = listOf(saved.id), primaryId = saved.id)
-        // The place and the photo are saved: a warning, as for the visits.
-        if (result is Either.Left) _uiState.value = _uiState.value.copy(errorMessage = result.value)
+    /**
+     * The server saves every new photo as an ordinary one, so the one badged "Primary" is asked for.
+     * Returns the reason when it could not be done.
+     */
+    private suspend fun makePrimary(images: List<ImageFormData>): String? {
+        val uri = images.firstOrNull { it.isPrimary && it.serverId == null }?.uri ?: return null
+        if (uri == primaryUri || uri !in uploadedImages) return null
+        val saved = uploadedImages[uri]
+        if (saved == null) {
+            // Its id is not known, so there is nothing to ask for: told once, not on every Save.
+            primaryUri = uri
+            return "The place was saved, but the primary photo could not be changed."
+        }
+        val result = syncLocationImagesUseCase(existing = listOf(saved), keptIds = listOf(saved.id), primaryId = saved.id)
+        if (result is Either.Left) return result.value
+        primaryUri = uri
+        return null
     }
 
     fun clearSavedState() {
@@ -494,8 +491,14 @@ class AddEditAdventureViewModel(
         )
     }
     
+    private var reverseGeocodeJob: Job? = null
+
+    /** The address of the last spot asked for: one asked before it no longer matters. */
     fun reverseGeocode(latitude: Double, longitude: Double) {
-        viewModelScope.launch {
+        reverseGeocodeJob?.cancel()
+        // Emptied, so the same address twice in a row is still news to the form.
+        _uiState.value = _uiState.value.copy(reverseGeocodeResult = null)
+        reverseGeocodeJob = viewModelScope.launch {
             when (val result = reverseGeocodeUseCase(latitude, longitude)) {
                 is Either.Left -> {
                     _uiState.value = _uiState.value.copy(

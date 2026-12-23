@@ -204,6 +204,7 @@ fun NavGraphBuilder.collectionsScreen(
         LaunchedEffect(uiState.errorMessage) {
             uiState.errorMessage?.let { message ->
                 snackbarHostState.showSnackbar(message)
+                viewModel.clearError()
             }
         }
         
@@ -262,6 +263,7 @@ fun NavGraphBuilder.collectionsScreen(
         LaunchedEffect(uiState.errorMessage) {
             uiState.errorMessage?.let { message ->
                 snackbarHostState.showSnackbar(message)
+                viewModel.clearError()
             }
         }
         

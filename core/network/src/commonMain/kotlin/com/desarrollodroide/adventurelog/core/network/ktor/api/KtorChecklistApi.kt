@@ -6,6 +6,7 @@ import com.desarrollodroide.adventurelog.core.network.api.ChecklistApi
 import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
 import com.desarrollodroide.adventurelog.core.network.ktor.SessionInfo
 import com.desarrollodroide.adventurelog.core.network.ktor.commonHeaders
+import com.desarrollodroide.adventurelog.core.network.model.request.orCleared
 import com.desarrollodroide.adventurelog.core.network.model.request.ChecklistItemRequest
 import com.desarrollodroide.adventurelog.core.network.model.request.ChecklistRequest
 import com.desarrollodroide.adventurelog.core.network.model.response.ChecklistDTO
@@ -46,7 +47,7 @@ class KtorChecklistApi(
                 ChecklistRequest(
                     name = name,
                     items = items.map { ChecklistItemRequest(it.first, it.second) },
-                    date = date?.takeIf { it.isNotBlank() },
+                    date = date.orCleared(false),
                     isPublic = isPublic,
                     collection = collectionId
                 )
@@ -81,7 +82,7 @@ class KtorChecklistApi(
                 ChecklistRequest(
                     name = name,
                     items = items.map { ChecklistItemRequest(it.first, it.second) },
-                    date = date?.takeIf { it.isNotBlank() },
+                    date = date.orCleared(true),
                     isPublic = isPublic
                 )
             )

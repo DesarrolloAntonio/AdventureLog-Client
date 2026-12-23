@@ -2,12 +2,14 @@ package com.desarrollodroide.adventurelog.core.network.model.request
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 /**
  * Body for POST/PATCH /api/transportations/.
  *
  * Optional fields are nullable and omitted when null - the server rejects empty strings for
- * `date`, `end_date` and the timezone choices, and treats a missing key as "leave unset".
+ * `date`, `end_date` and the timezone choices, and treats a missing key as "leave as it is", so
+ * an emptied date or place goes out as [orCleared] leaves it.
  */
 @Serializable
 data class TransportationRequest(
@@ -27,10 +29,10 @@ data class TransportationRequest(
     val link: String? = null,
 
     @SerialName("date")
-    val date: String? = null,
+    val date: JsonElement? = null,
 
     @SerialName("end_date")
-    val endDate: String? = null,
+    val endDate: JsonElement? = null,
 
     @SerialName("start_timezone")
     val startTimezone: String? = null,
@@ -48,16 +50,16 @@ data class TransportationRequest(
     val toLocation: String? = null,
 
     @SerialName("origin_latitude")
-    val originLatitude: Double? = null,
+    val originLatitude: JsonElement? = null,
 
     @SerialName("origin_longitude")
-    val originLongitude: Double? = null,
+    val originLongitude: JsonElement? = null,
 
     @SerialName("destination_latitude")
-    val destinationLatitude: Double? = null,
+    val destinationLatitude: JsonElement? = null,
 
     @SerialName("destination_longitude")
-    val destinationLongitude: Double? = null,
+    val destinationLongitude: JsonElement? = null,
 
     // No default - see NoteRequest.
     @SerialName("is_public")

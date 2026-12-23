@@ -3,6 +3,7 @@ package com.desarrollodroide.adventurelog
 import android.app.Application
 import android.content.pm.ApplicationInfo
 import android.os.StrictMode
+import com.desarrollodroide.adventurelog.core.common.keepUserDataOutOfLogs
 import com.desarrollodroide.adventurelog.di.androidUiModule
 import com.desarrollodroide.adventurelog.di.appModule
 import com.desarrollodroide.adventurelog.di.flavorModule
@@ -16,6 +17,7 @@ class AdventureLogApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        if (!isDebuggable()) keepUserDataOutOfLogs()
         setStrictModePolicy()
 
         PlatformActionsProvider.setPlatformActions(AndroidPlatformActions(this))

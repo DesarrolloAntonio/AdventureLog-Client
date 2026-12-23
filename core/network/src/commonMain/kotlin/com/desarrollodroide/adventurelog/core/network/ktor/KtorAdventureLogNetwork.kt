@@ -167,9 +167,17 @@ class KtorAdventureLogNetwork(
             if (request.attributes.contains(ProbeRequest)) {
                 return@intercept execute(request)
             }
+            // Ktor follows a redirect with every header it was sent, and each hop comes through
+            // here: one that leaves the server the session belongs to goes on without it.
+            val sessionHost = request.attributes.getOrNull(SessionHost)
+            if (sessionHost != null && sessionHost != request.url.host) {
+                request.dropSession()
+                return@intercept execute(request)
+            }
             val requestSession = request.headers[SESSION_TOKEN_HEADER]
             val toOwnServer = baseUrl?.let { Url(it).origin() == request.url.build().origin() } == true
             if (requestSession != null || toOwnServer) {
+                request.attributes.put(SessionHost, request.url.host)
                 val profile = profileOf(request.url.build().origin())
                 when {
                     profile.api == ServerApi.V014 -> {

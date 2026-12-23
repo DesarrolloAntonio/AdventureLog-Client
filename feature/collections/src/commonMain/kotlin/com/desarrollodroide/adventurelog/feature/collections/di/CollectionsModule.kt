@@ -78,7 +78,6 @@ val collectionsModule = module {
             getTransportationUseCase = get(),
             generateDescriptionUseCase = get(),
             searchLocationsUseCase = get(),
-            searchWikipediaImageUseCase = get(),
             getCollectionDetailUseCase = get(),
             transportationId = params.get(0),
             existingTransportation = params.getOrNull(),

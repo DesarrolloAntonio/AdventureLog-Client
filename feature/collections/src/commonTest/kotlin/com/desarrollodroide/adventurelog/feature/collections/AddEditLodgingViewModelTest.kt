@@ -299,6 +299,20 @@ class AddEditLodgingViewModelTest {
 
         assertEquals(0, repo.updates)
     }
+
+    @Test
+    fun aPriceTypedWithACommaIsSentWithAPoint() = runTest(dispatcher) {
+        // The decimal pad of a Spanish iPhone only has the comma, and the server answers 400 to it.
+        val repo = FakeRepo()
+        val vm = viewModel(repo)
+        vm.onNameChange("Hotel")
+        vm.onPriceChange(" 85,50 ")
+
+        vm.save("c1")
+        testScheduler.advanceUntilIdle()
+
+        assertEquals("85.50", repo.price)
+    }
 }
 
 private fun emptyCollection(vararg stays: Lodging) = Collection(

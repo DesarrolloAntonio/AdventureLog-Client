@@ -37,7 +37,7 @@ struct CollectionFormView: View {
             title: collectionId == nil ? "New Collection" : "Edit Collection",
             canSave: hasForm && !name.trimmingCharacters(in: .whitespaces).isEmpty && !(end < start && !end.isEmpty),
             saving: state.isSaving, dirty: dirty,
-            error: state.errorMessage, clearError: { vm.clearSavedState() }, save: { vm.saveCollection(formData: form) }
+            error: state.errorMessage, clearError: { vm.clearError() }, save: { vm.saveCollection(formData: form) }
         ) {
             if let error = state.loadError {
                 ContentUnavailableView("Couldn't load the collection", systemImage: "wifi.exclamationmark", description: Text(error))

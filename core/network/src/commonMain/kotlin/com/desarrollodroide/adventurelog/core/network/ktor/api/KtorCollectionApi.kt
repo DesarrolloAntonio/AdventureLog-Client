@@ -7,6 +7,7 @@ import com.desarrollodroide.adventurelog.core.network.ktor.SessionInfo
 import com.desarrollodroide.adventurelog.core.network.ktor.commonHeaders
 import com.desarrollodroide.adventurelog.core.network.ktor.defaultJson
 import com.desarrollodroide.adventurelog.core.network.ktor.jsonParseError
+import com.desarrollodroide.adventurelog.core.network.model.request.orCleared
 import com.desarrollodroide.adventurelog.core.network.model.request.CreateCollectionRequest
 import com.desarrollodroide.adventurelog.core.network.model.request.UpdateCollectionRequest
 import com.desarrollodroide.adventurelog.core.network.model.response.CollectionDTO
@@ -194,9 +195,9 @@ internal class KtorCollectionApi(
             name = name,
             description = description,
             isPublic = isPublic,
-            startDate = startDate,
-            endDate = endDate,
-            link = link
+            startDate = startDate.orCleared(true),
+            endDate = endDate.orCleared(true),
+            link = link.orCleared(true)
         )
 
         val response = httpClient.patch(url) {
@@ -255,8 +256,7 @@ internal class KtorCollectionApi(
         }
 
         if (!response.status.isSuccess()) {
-            val body = runCatching { response.body<String>() }.getOrDefault("")
-            logger.e { "Failed to duplicate collection: ${response.status} $body" }
+            logger.e { "Failed to duplicate collection: ${response.status}" }
             throw HttpException(
                 response.status.value,
                 "Failed to duplicate collection: ${response.status}"

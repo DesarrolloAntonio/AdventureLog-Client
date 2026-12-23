@@ -148,7 +148,7 @@ fun BasicInfoTransportationSection(
                 }
             }
 
-            if (formData.type == "Plane") {
+            if (formData.type == "plane") {
                 StyledTextField(
                     value = formData.flightNumber,
                     onValueChange = { onFormDataChange(formData.copy(flightNumber = it)) },

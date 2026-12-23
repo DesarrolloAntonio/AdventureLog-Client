@@ -134,7 +134,8 @@ class AddEditLodgingViewModel(
                 checkOut = form.checkOut.toStored(timezone),
                 timezone = timezone.takeIf { form.checkIn.isNotBlank() || form.checkOut.isNotBlank() },
                 reservationNumber = form.reservationNumber.trim(),
-                price = form.price.takeIf { it.isNotBlank() },
+                // The server reads only a point, and a Spanish iPhone's decimal pad only has a comma.
+                price = form.price.trim().replace(',', '.').takeIf { it.isNotEmpty() },
                 priceCurrency = form.priceCurrency.takeIf { it.isNotBlank() },
                 link = form.link.trim(),
                 location = form.location.trim(),

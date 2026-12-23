@@ -38,8 +38,6 @@ import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditT
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation.components.LocationTransportationSection
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation.data.TransportationFormData
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.AddEditTransportationViewModel
-import com.desarrollodroide.adventurelog.core.domain.usecase.WikipediaImageResult
-import com.desarrollodroide.adventurelog.feature.ui.components.ImagesSection
 import com.desarrollodroide.adventurelog.feature.ui.components.PrimaryButton
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -78,7 +76,7 @@ fun AddEditTransportationScreen(
             isEditMode = transportationId != null,
             existingTransportation = uiState.existingTransportation,
             transportationTypes = uiState.transportationTypes,
-            isLoading = uiState.isLoading,
+            isSaving = uiState.isSaving,
             onNavigateBack = onNavigateBack,
             onSave = { formData ->
                 viewModel.saveTransportation(formData)
@@ -95,15 +93,8 @@ fun AddEditTransportationScreen(
             onClearLocationSearch = {
                 viewModel.clearLocationSearch()
             },
-            wikipediaImageState = uiState.wikipediaImageState,
             collectionStart = uiState.collectionStart,
-            collectionEnd = uiState.collectionEnd,
-            onSearchWikipediaImage = { query ->
-                viewModel.searchWikipediaImage(query)
-            },
-            onResetWikipediaState = {
-                viewModel.resetWikipediaImageState()
-            }
+            collectionEnd = uiState.collectionEnd
         )
 
         SnackbarHost(
@@ -118,7 +109,7 @@ fun AddEditTransportationContent(
     isEditMode: Boolean = false,
     existingTransportation: Transportation? = null,
     transportationTypes: List<String>,
-    isLoading: Boolean = false,
+    isSaving: Boolean = false,
     onNavigateBack: () -> Unit,
     onSave: (TransportationFormData) -> Unit,
     onGenerateDescription: (name: String, onDescriptionGenerated: (String) -> Unit) -> Unit,
@@ -127,9 +118,6 @@ fun AddEditTransportationContent(
     isSearchingLocation: Boolean = false,
     onSearchLocation: (String) -> Unit = {},
     onClearLocationSearch: () -> Unit = {},
-    wikipediaImageState: WikipediaImageResult = WikipediaImageResult.Idle,
-    onSearchWikipediaImage: (String) -> Unit = {},
-    onResetWikipediaState: () -> Unit = {},
     collectionStart: String? = null,
     collectionEnd: String? = null,
     modifier: Modifier = Modifier
@@ -209,22 +197,19 @@ fun AddEditTransportationContent(
                 onClearLocationSearch = onClearLocationSearch
             )
 
-            ImagesSection(
-                images = formData.images,
-                onImagesChange = { updatedImages ->
-                    formData = formData.copy(images = updatedImages)
-                },
-                wikipediaImageState = wikipediaImageState,
-                onSearchWikipediaImage = onSearchWikipediaImage,
-                onResetWikipediaState = onResetWikipediaState
-            )
-
             Spacer(modifier = Modifier.height(32.dp))
         }
         // Save and Cancel pinned under the form, as the canvas draws it.
         FormActionBar(
             onClick = { onSave(formData) },
-            text = if (isEditMode) "Update Transportation" else "Create Transportation",
+            text = when {
+                isSaving -> "Saving…"
+                isEditMode -> "Update Transportation"
+                else -> "Create Transportation"
+            },
+            // Nothing on the screen said it was being saved, so it was tapped again and the trip
+            // got the same transport twice.
+            enabled = !isSaving,
             onCancel = leave
         )
     }

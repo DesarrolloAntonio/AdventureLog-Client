@@ -6,6 +6,7 @@ import com.desarrollodroide.adventurelog.core.network.api.NoteApi
 import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
 import com.desarrollodroide.adventurelog.core.network.ktor.SessionInfo
 import com.desarrollodroide.adventurelog.core.network.ktor.commonHeaders
+import com.desarrollodroide.adventurelog.core.network.model.request.orCleared
 import com.desarrollodroide.adventurelog.core.network.model.request.NoteRequest
 import com.desarrollodroide.adventurelog.core.network.model.response.NoteDTO
 import com.desarrollodroide.adventurelog.core.network.model.response.toDomainModel
@@ -45,7 +46,7 @@ class KtorNoteApi(
                 NoteRequest(
                     name = name,
                     content = content,
-                    date = date?.takeIf { it.isNotBlank() },
+                    date = date.orCleared(false),
                     isPublic = isPublic,
                     collection = collectionId
                 )
@@ -77,7 +78,7 @@ class KtorNoteApi(
                 NoteRequest(
                     name = name,
                     content = content,
-                    date = date?.takeIf { it.isNotBlank() },
+                    date = date.orCleared(true),
                     isPublic = isPublic
                 )
             )

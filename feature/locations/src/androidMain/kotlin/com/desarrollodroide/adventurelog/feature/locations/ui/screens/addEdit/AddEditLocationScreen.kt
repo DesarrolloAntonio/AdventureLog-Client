@@ -226,12 +226,13 @@ fun AddEditLocationContent(
         mutableStateOf(locationFormOf(existingLocation, defaultCurrency))
     }
 
+    // Whether the address shown was typed in this form, and not loaded or picked.
+    var locationTyped by rememberSaveable(existingLocation?.id) { mutableStateOf(false) }
+
     // Update location when reverse geocode completes
     LaunchedEffect(reverseGeocodeResult) {
         reverseGeocodeResult?.displayName?.let { displayName ->
-            if (formData.location?.isEmpty() == true) {
-                formData = formData.copy(location = displayName)
-            }
+            formData = formData.withPinAddress(displayName, typedByHand = locationTyped)
         }
     }
 
@@ -318,7 +319,14 @@ fun AddEditLocationContent(
 
             LocationSection(
                 formData = formData,
-                onFormDataChange = { formData = it },
+                onFormDataChange = {
+                    if (it.location != formData.location) locationTyped = false
+                    formData = it
+                },
+                onLocationTyped = {
+                    formData = formData.copy(location = it)
+                    locationTyped = true
+                },
                 locationSearchResults = locationSearchResults,
                 isSearchingLocation = isSearchingLocation,
                 onSearchLocation = onSearchLocation,

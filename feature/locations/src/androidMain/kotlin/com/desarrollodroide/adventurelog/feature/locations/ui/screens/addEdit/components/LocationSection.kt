@@ -28,6 +28,8 @@ import com.desarrollodroide.adventurelog.feature.ui.components.StyledTextField
 fun LocationSection(
     formData: LocationFormData,
     onFormDataChange: (LocationFormData) -> Unit,
+    /** The address, as it is typed by hand; the other changes come through [onFormDataChange]. */
+    onLocationTyped: (String) -> Unit,
     locationSearchResults: List<GeocodeSearchResult> = emptyList(),
     isSearchingLocation: Boolean = false,
     onSearchLocation: (String) -> Unit = {},
@@ -63,9 +65,7 @@ fun LocationSection(
             // Location display field
             StyledTextField(
                 value = formData.location,
-                onValueChange = {
-                    onFormDataChange(formData.copy(location = it))
-                },
+                onValueChange = onLocationTyped,
                 label = "Location",
                 icon = Icons.Default.LocationOn,
                 singleLine = true

@@ -80,7 +80,14 @@ class AddEditCollectionViewModel(
     fun saveCollection(formData: CollectionFormData) {
         // Not read yet, so the form can only be an empty one: saved, it renamed the trip, dropped
         // its description and made it private.
-        if (collectionId != null && _uiState.value.initialData == null) return
+        val loaded = _uiState.value.initialData
+        if (collectionId != null && loaded == null) return
+        // The server keeps both dates of a trip or neither, and refuses one alone.
+        val hadDates = loaded != null && loaded.startDate.isNotBlank() && loaded.endDate.isNotBlank()
+        if (hadDates && formData.startDate.isBlank() != formData.endDate.isBlank()) {
+            _uiState.value = _uiState.value.copy(errorMessage = "Keep both dates, or clear both.")
+            return
+        }
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSaving = true, errorMessage = null)
             try {
@@ -130,6 +137,10 @@ class AddEditCollectionViewModel(
         }
     }
     
+    fun clearError() {
+        _uiState.value = _uiState.value.copy(errorMessage = null)
+    }
+
     fun clearSavedState() {
         _uiState.value = _uiState.value.copy(isSaved = false)
     }
