@@ -100,4 +100,28 @@ class EditIdentityTest {
 
         assertEquals(1, account.saves)
     }
+
+    @Test
+    fun `a switch that never reached the server goes back`() = runTest(dispatcher) {
+        // "Public profile" stayed off with no connection, and the profile was still public.
+        val vm = viewModel(Either.Left(AccountError("Can't reach the server.", serverRefused = false)))
+        testScheduler.advanceUntilIdle()
+        val held = vm.profile.value.form.publicProfile
+
+        vm.updateProfile { it.copy(publicProfile = !held) }
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(held, vm.profile.value.form.publicProfile)
+    }
+
+    @Test
+    fun `a name that never reached the server is kept in the dialog`() = runTest(dispatcher) {
+        val vm = viewModel(Either.Left(AccountError("Can't reach the server.", serverRefused = false)))
+        testScheduler.advanceUntilIdle()
+
+        vm.saveIdentity("claude", "Johnny", "Doe") {}
+        testScheduler.advanceUntilIdle()
+
+        assertEquals("Johnny", vm.profile.value.form.firstName)
+    }
 }

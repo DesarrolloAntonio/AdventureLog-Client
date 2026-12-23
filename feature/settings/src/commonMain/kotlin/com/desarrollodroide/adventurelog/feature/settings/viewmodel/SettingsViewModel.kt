@@ -159,7 +159,7 @@ class SettingsViewModel(
      * Apply one change and send it immediately.
      *
      * Every control on the screen now applies on the spot, so there is no Update button to forget
-     * and nothing half-saved to leave behind. If the server refuses, the form goes back to what
+     * and nothing half-saved to leave behind. If it does not get through, the form goes back to what
      * the server holds and the switch or row visibly returns - which is the only honest way to
      * report it.
      */
@@ -224,9 +224,11 @@ class SettingsViewModel(
             if (result is Either.Left) {
                 // A refusal is the server's verdict on this value - "that username is taken" -
                 // so the form goes back to what the server holds. Not having reached the server
-                // is not a verdict on anything: keep what was typed, or the message telling them
-                // to try again is asking them to type it a second time first.
-                if (result.value.serverRefused) {
+                // is not a verdict on anything: keep the name typed in the dialog, or the message
+                // telling them to try again is asking them to type it a second time first. A
+                // switch goes back all the same: "Public profile" left off with no connection
+                // said private over a profile that was still public.
+                if (result.value.serverRefused || onResult == null) {
                     _profile.update { it.copy(form = it.saved) }
                 }
                 if (onResult != null) onResult(result.value.message) else _messages.send(result.value.message)
