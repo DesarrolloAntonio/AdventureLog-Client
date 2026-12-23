@@ -149,6 +149,10 @@ class AddEditCollectionViewModelTest {
         assertEquals(emptyList(), repo.updated)
         assertEquals("Keep both dates, or clear both.", vm.uiState.value.errorMessage)
 
+        // Dismissed, it is news again: the second Save said nothing on iOS.
+        vm.clearError()
+        assertNull(vm.uiState.value.errorMessage)
+
         vm.saveCollection(CollectionFormData(name = "Peru"))
         advanceUntilIdle()
         assertEquals(listOf("Peru"), repo.updated)

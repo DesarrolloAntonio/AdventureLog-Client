@@ -137,6 +137,10 @@ class AddEditCollectionViewModel(
         }
     }
     
+    fun clearError() {
+        _uiState.value = _uiState.value.copy(errorMessage = null)
+    }
+
     fun clearSavedState() {
         _uiState.value = _uiState.value.copy(isSaved = false)
     }
