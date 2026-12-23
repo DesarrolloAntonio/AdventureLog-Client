@@ -34,7 +34,7 @@ class ReleaseLogsTest {
     fun `what was asked in a URL is cut`() {
         logger.e { "IO Error: Request timeout has expired [url=https://qa.test/api/search/?query=Albarracín&lat=40.4, request_timeout=30000 ms]" }
 
-        assertEquals(listOf("IO Error: Request timeout has expired [url=https://qa.test/api/search/?…, request_timeout=30000 ms]"), lines)
+        assertEquals(listOf("IO Error: Request timeout has expired [url=https://…/api/search/?…, request_timeout=30000 ms]"), lines)
     }
 
     @Test
@@ -49,5 +49,47 @@ class ReleaseLogsTest {
         logger.e(IllegalStateException("Albarracín")) { "Unexpected error" }
 
         assertEquals(listOf("Unexpected error (IllegalStateException)"), lines)
+    }
+
+    @Test
+    fun `the server's address is cut`() {
+        logger.w { "Session check failed: UnknownHostException: Unable to resolve host \"log.qa.test\": No address associated with hostname" }
+        logger.w { "Session check failed: ConnectException: Failed to connect to log.qa.test/100.64.0.7:3447" }
+        logger.e { "failed to connect to /192.168.1.5 (port 3447) from /192.168.1.9 (port 40112) after 10000ms" }
+
+        assertEquals(
+            listOf(
+                "Session check failed: UnknownHostException: Unable to resolve host \"…\": No address associated with hostname",
+                "Session check failed: ConnectException: Failed to connect to …",
+                "failed to connect to … (port 3447) from /… (port 40112) after 10000ms",
+            ),
+            lines,
+        )
+    }
+
+    @Test
+    fun `a server named without dots is cut too`() {
+        logger.w { "Unable to resolve host \"nas\"" }
+        logger.w { "Failed to connect to nas/[fd7a::7]:3447" }
+        logger.w { "Request timeout has expired [url=http://nas:3447/api/stats/]" }
+
+        assertEquals(
+            listOf(
+                "Unable to resolve host \"…\"",
+                "Failed to connect to …",
+                "Request timeout has expired [url=http://…/api/stats/]",
+            ),
+            lines,
+        )
+    }
+
+    @Test
+    fun `a class the error names is kept`() {
+        logger.e { "Field 'id' is required for type with serial name 'com.desarrollodroide.adventurelog.core.network.model.Trip'" }
+
+        assertEquals(
+            listOf("Field 'id' is required for type with serial name 'com.desarrollodroide.adventurelog.core.network.model.Trip'"),
+            lines,
+        )
     }
 }
