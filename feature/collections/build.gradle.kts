@@ -42,6 +42,7 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
         }
         androidInstrumentedTest.dependencies {
+            implementation(projects.core.testing)
             implementation(compose.uiTest)
             implementation(libs.androidx.test.runner)
             implementation(libs.junit)

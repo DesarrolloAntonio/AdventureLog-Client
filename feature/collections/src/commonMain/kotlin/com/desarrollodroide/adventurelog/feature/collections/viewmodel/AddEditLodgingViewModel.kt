@@ -1,6 +1,8 @@
 package com.desarrollodroide.adventurelog.feature.collections.viewmodel
 
+import kotlinx.serialization.Serializable
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation.data.TransportDates
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.desarrollodroide.adventurelog.core.common.Either
@@ -20,6 +22,7 @@ val LodgingTypes = listOf(
     "motel", "other"
 )
 
+@Serializable
 data class LodgingFormState(
     val name: String = "",
     val type: String = "hotel",
@@ -46,10 +49,13 @@ data class LodgingFormState(
 
 class AddEditLodgingViewModel(
     private val saveLodgingUseCase: SaveLodgingUseCase,
-    private val getCollectionItemUseCase: GetCollectionItemUseCase
+    private val getCollectionItemUseCase: GetCollectionItemUseCase,
+    savedStateHandle: SavedStateHandle = SavedStateHandle()
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(LodgingFormState())
+    private val draft = FormDraft(savedStateHandle, LodgingFormState.serializer())
+
+    private val _state = MutableStateFlow(draft.restore() ?: LodgingFormState())
     val state: StateFlow<LodgingFormState> = _state.asStateFlow()
 
     private var lodgingId: String? = null
@@ -78,6 +84,17 @@ class AddEditLodgingViewModel(
         }
     }
 
+    /** What to show of a stay just read: itself, or the changes made to it before the system closed the app. */
+    private fun opened(read: LodgingFormState): LodgingFormState {
+        asLoaded = read
+        return draft.restore() ?: read
+    }
+
+    private fun type(change: (LodgingFormState) -> LodgingFormState) {
+        _state.update(change)
+        draft.keep(_state.value.typed())
+    }
+
     fun retryLoad(collectionId: String) {
         val id = lodgingId ?: return
         lodgingId = null
@@ -101,19 +118,19 @@ class AddEditLodgingViewModel(
             link = lodging.link.orEmpty(),
             location = lodging.location.orEmpty(),
             isPublic = lodging.isPublic
-        ).also { asLoaded = it }
+        ).let(::opened)
     }
 
-    fun onNameChange(v: String) = _state.update { it.copy(name = v) }
-    fun onTypeChange(v: String) = _state.update { it.copy(type = v) }
-    fun onDescriptionChange(v: String) = _state.update { it.copy(description = v) }
-    fun onCheckInChange(v: String) = _state.update { it.copy(checkIn = v) }
-    fun onCheckOutChange(v: String) = _state.update { it.copy(checkOut = v) }
-    fun onReservationChange(v: String) = _state.update { it.copy(reservationNumber = v) }
-    fun onPriceChange(v: String) = _state.update { it.copy(price = v) }
-    fun onLinkChange(v: String) = _state.update { it.copy(link = v) }
-    fun onLocationChange(v: String) = _state.update { it.copy(location = v) }
-    fun onPublicChange(v: Boolean) = _state.update { it.copy(isPublic = v) }
+    fun onNameChange(v: String) = type { it.copy(name = v) }
+    fun onTypeChange(v: String) = type { it.copy(type = v) }
+    fun onDescriptionChange(v: String) = type { it.copy(description = v) }
+    fun onCheckInChange(v: String) = type { it.copy(checkIn = v) }
+    fun onCheckOutChange(v: String) = type { it.copy(checkOut = v) }
+    fun onReservationChange(v: String) = type { it.copy(reservationNumber = v) }
+    fun onPriceChange(v: String) = type { it.copy(price = v) }
+    fun onLinkChange(v: String) = type { it.copy(link = v) }
+    fun onLocationChange(v: String) = type { it.copy(location = v) }
+    fun onPublicChange(v: Boolean) = type { it.copy(isPublic = v) }
     fun clearError() = _state.update { it.copy(error = null) }
 
     fun save(collectionId: String) {
