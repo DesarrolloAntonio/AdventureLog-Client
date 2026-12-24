@@ -9,6 +9,7 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.RefreshCountriesUse
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetVisitedRegionsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetVisitedCitiesUseCase
 import com.desarrollodroide.adventurelog.core.model.Country
+import com.desarrollodroide.adventurelog.feature.world.matchingCountries
 import com.desarrollodroide.adventurelog.feature.world.ui.state.WorldUiState
 import com.desarrollodroide.adventurelog.feature.world.ui.state.FilterMode
 import com.desarrollodroide.adventurelog.feature.world.ui.state.WorldRegion
@@ -164,12 +165,7 @@ class WorldViewModel(
         }
         
         // Filter by search query
-        if (currentState.searchQuery.isNotEmpty()) {
-            filtered = filtered.filter { country ->
-                country.name.contains(currentState.searchQuery, ignoreCase = true) ||
-                country.capital?.contains(currentState.searchQuery, ignoreCase = true) == true
-            }
-        }
+        filtered = filtered.matchingCountries(currentState.searchQuery)
         
         _uiState.update {
             it.copy(filteredCountries = filtered)
