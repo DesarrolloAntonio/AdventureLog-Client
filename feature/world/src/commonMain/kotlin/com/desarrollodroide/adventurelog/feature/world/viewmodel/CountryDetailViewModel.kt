@@ -44,6 +44,9 @@ class CountryDetailViewModel(
 
     private var loadedFor: String? = null
 
+    /** Regions whose tick is on its way to the server. */
+    private val saving = mutableSetOf<String>()
+
     fun load(countryCode: String) {
         if (loadedFor == countryCode) return
         loadedFor = countryCode
@@ -64,7 +67,11 @@ class CountryDetailViewModel(
                 is Either.Right -> {
                     val visitedIds = when (val visited = getVisitedRegionsUseCase()) {
                         is Either.Right -> visited.value.map { v -> v.regionId }.toSet()
-                        is Either.Left -> emptySet()
+                        // Not the same as none visited, which is what a list with no ticks says.
+                        is Either.Left -> {
+                            _uiState.update { it.copy(isLoading = false, error = visited.value, country = country) }
+                            return@launch
+                        }
                     }
                     _uiState.update {
                         it.copy(
@@ -87,9 +94,13 @@ class CountryDetailViewModel(
      * The tick follows the finger and is put back if the server refuses. Waiting for the round
      * trip on a list where someone is about to tick fifteen provinces in a row would make every
      * one of them feel broken.
+     *
+     * A second tap on the same region is ignored until the first is answered. Two requests for one
+     * region can finish in either order, and each refusal undoes only its own tap.
      */
     fun onRegionToggled(regionId: String) {
         val current = _uiState.value.regions.firstOrNull { it.region.id == regionId } ?: return
+        if (!saving.add(regionId)) return
         val target = !current.visited
         setVisitedLocally(regionId, target)
 
@@ -101,6 +112,7 @@ class CountryDetailViewModel(
                     _uiState.update { it.copy(message = result.value) }
                 }
             }
+            saving -= regionId
         }
     }
 

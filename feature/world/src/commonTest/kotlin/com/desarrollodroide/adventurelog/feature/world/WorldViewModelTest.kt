@@ -42,7 +42,11 @@ class WorldViewModelTest {
         var refresh = CompletableDeferred<Either<ApiResponse, List<Country>>>(Either.Right(listOf(japan(3))))
         override suspend fun getCountries(): Either<ApiResponse, List<Country>> = Either.Right(flow.value)
         override suspend fun refreshCountries(): Either<ApiResponse, List<Country>> = refresh.await()
-        override suspend fun getVisitedRegions(): Either<ApiResponse, List<VisitedRegion>> = Either.Right(emptyList())
+        var visitsRead = 0
+        override suspend fun getVisitedRegions(): Either<ApiResponse, List<VisitedRegion>> {
+            visitsRead++
+            return Either.Right(emptyList())
+        }
         override suspend fun getVisitedCities(): Either<ApiResponse, List<VisitedCity>> = Either.Right(emptyList())
         override suspend fun markRegionVisited(regionId: String): Either<ApiResponse, VisitedRegion> =
             Either.Left(ApiResponse.IOException)
@@ -102,6 +106,21 @@ class WorldViewModelTest {
         assertEquals(4, vm.uiState.value.countries.single().numVisits)
         assertEquals(4, vm.uiState.value.filteredCountries.single().numVisits)
         assertFalse(vm.uiState.value.isLoading)
+    }
+
+    /** A place saved elsewhere can have marked its region on the server since World was last seen. */
+    @Test
+    fun theVisitsAreReadEveryTimeWorldIsShown() = runTest(dispatcher) {
+        val repo = Repo()
+        val vm = viewModel(repo)
+
+        vm.onShown()
+        advanceUntilIdle()
+        assertEquals(1, repo.visitsRead)
+
+        vm.onShown()
+        advanceUntilIdle()
+        assertEquals(2, repo.visitsRead)
     }
 
     @Test

@@ -50,6 +50,7 @@ import com.desarrollodroide.adventurelog.feature.ui.components.SectionCard
 import com.desarrollodroide.adventurelog.feature.ui.components.PrimaryButton
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.desarrollodroide.adventurelog.feature.ui.components.snackbarPlace
 
 /**
  * Writing a note into a collection.
@@ -185,7 +186,7 @@ fun AddEditNoteScreen(
 
         SnackbarHost(
             hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter)
+            modifier = Modifier.align(Alignment.BottomCenter).snackbarPlace()
         )
     }
 }

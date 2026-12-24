@@ -16,6 +16,8 @@ struct TransportFormView: View {
     @State private var loading = false
     @State private var saving = false
     @State private var error: String?
+    @State private var loadError: String?
+    @State private var searchError: String?
     @State private var base = IosForms.shared.transport(transportation: nil)
     @State private var initial: TransportationFormData?
     @State private var name = ""
@@ -70,8 +72,8 @@ struct TransportFormView: View {
             error: error, clearError: { vm.clearError() }, save: { vm.saveTransportation(formData: form) },
             delete: onDelete.map { action in ("Delete Transport", action) }) {
             if !seeded {
-                if let error, transportationId != nil, !loading {
-                    ContentUnavailableView("Couldn't load the journey", systemImage: "wifi.exclamationmark", description: Text(error))
+                if let loadError {
+                    ContentUnavailableView("Couldn't load the journey", systemImage: "wifi.exclamationmark", description: Text(loadError))
                     Button("Try again") { vm.retryLoad() }.buttonStyle(.glassProminent)
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
@@ -102,6 +104,13 @@ struct TransportFormView: View {
                         .foregroundStyle(Theme.accent)
                         .padding(.trailing, 12)
                         .accessibilityLabel("Swap from and to")
+                    }
+                    if searchingFor != nil, let searchError {
+                        FormDivider()
+                        Text(searchError)
+                            .font(.footnote).foregroundStyle(Theme.muted)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 16).padding(.vertical, 10)
                     }
                     if let end = searchingFor, !results.isEmpty {
                         ForEach(Array(results.prefix(5).enumerated()), id: \.offset) { _, result in
@@ -166,6 +175,8 @@ struct TransportFormView: View {
             for await s in vm.uiState {
                 loading = s.isLoading
                 error = s.errorMessage
+                loadError = s.loadError
+                searchError = s.locationSearchError
                 results = s.locationSearchResults
                 searchBusy = s.isSearchingLocation
                 describing = s.isGeneratingDescription

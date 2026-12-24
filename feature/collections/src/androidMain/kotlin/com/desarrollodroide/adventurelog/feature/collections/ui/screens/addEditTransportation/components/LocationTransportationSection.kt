@@ -40,6 +40,7 @@ fun LocationTransportationSection(
     onFormDataChange: (TransportationFormData) -> Unit,
     locationSearchResults: List<GeocodeSearchResult>,
     isSearchingLocation: Boolean,
+    locationSearchError: String?,
     onSearchLocation: (String) -> Unit,
     onClearLocationSearch: () -> Unit
 ) {
@@ -145,6 +146,7 @@ fun LocationTransportationSection(
         LocationSearchModal(
             searchResults = locationSearchResults,
             isSearching = isSearchingLocation,
+            error = locationSearchError,
             onSearch = onSearchLocation,
             onLocationSelected = { result ->
                 onFormDataChange(
@@ -168,6 +170,7 @@ fun LocationTransportationSection(
         LocationSearchModal(
             searchResults = locationSearchResults,
             isSearching = isSearchingLocation,
+            error = locationSearchError,
             onSearch = onSearchLocation,
             onLocationSelected = { result ->
                 onFormDataChange(

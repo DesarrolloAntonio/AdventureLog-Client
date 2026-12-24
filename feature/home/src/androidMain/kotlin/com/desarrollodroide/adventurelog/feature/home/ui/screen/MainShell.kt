@@ -35,9 +35,11 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.window.core.layout.WindowWidthSizeClass
+import com.desarrollodroide.adventurelog.feature.home.ui.components.MainToolbarDefaults
 import com.desarrollodroide.adventurelog.feature.home.ui.components.MainToolbarRow
 import com.desarrollodroide.adventurelog.feature.home.ui.components.rememberToolbarScrollState
 import com.desarrollodroide.adventurelog.feature.ui.components.LocalShellActionHost
+import com.desarrollodroide.adventurelog.feature.ui.components.LocalShellBottomOverlay
 import com.desarrollodroide.adventurelog.feature.ui.components.LocalShellAppBarExpanded
 import com.desarrollodroide.adventurelog.feature.ui.components.ShellActionHost
 import androidx.compose.material3.Text
@@ -69,10 +71,7 @@ import com.desarrollodroide.adventurelog.feature.home.ui.navigation.CurrentScree
 import com.desarrollodroide.adventurelog.feature.home.viewmodel.HomeViewModel
 import com.desarrollodroide.adventurelog.feature.locations.ui.navigation.locationsScreen
 import com.desarrollodroide.adventurelog.feature.locations.ui.navigation.LocationsNavigator
-import com.desarrollodroide.adventurelog.feature.collections.ui.navigation.collectionsScreen
-import com.desarrollodroide.adventurelog.feature.collections.ui.navigation.CollectionsNavigator
-import com.desarrollodroide.adventurelog.feature.collections.ui.navigation.transportationsScreen
-import com.desarrollodroide.adventurelog.feature.collections.ui.navigation.TransportationsNavigator
+import com.desarrollodroide.adventurelog.feature.collections.ui.navigation.collectionsGraph
 import com.desarrollodroide.adventurelog.feature.map.navigation.mapScreen
 import com.desarrollodroide.adventurelog.feature.settings.navigation.settingsScreen
 import com.desarrollodroide.adventurelog.feature.world.navigation.worldGraph
@@ -138,14 +137,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.desarrollodroide.adventurelog.feature.collections.ui.navigation.notesScreen
-import com.desarrollodroide.adventurelog.feature.collections.ui.navigation.NotesNavigator
 import com.desarrollodroide.adventurelog.core.model.Note
-import com.desarrollodroide.adventurelog.feature.collections.ui.navigation.checklistsScreen
-import com.desarrollodroide.adventurelog.feature.collections.ui.navigation.ChecklistsNavigator
 import com.desarrollodroide.adventurelog.core.model.Checklist
-import com.desarrollodroide.adventurelog.feature.collections.ui.navigation.lodgingScreen
-import com.desarrollodroide.adventurelog.feature.collections.ui.navigation.LodgingNavigator
 import com.desarrollodroide.adventurelog.core.model.Lodging
 
 /**
@@ -624,6 +617,9 @@ fun HomeScreenContent(
                     } else 0.dp
                     CompositionLocalProvider(
                         LocalShellTopOverlay provides if (mapFullBleed) MapSearchPillClearance else 0.dp,
+                        LocalShellBottomOverlay provides if (compact && chromeShown) {
+                            MainToolbarDefaults.Height + MainToolbarDefaults.BottomGap
+                        } else 0.dp,
                         LocalShellTitleOverlap provides titleOverlap,
                     ) {
                     // Changing section fades through: the five tabs and the account menu's
@@ -895,240 +891,7 @@ fun HomeScreenContent(
                             )
                         }
 
-                        collectionsScreen(
-                            registerListRoute = false,
-                            navigator = object : CollectionsNavigator {
-                                override fun navigateToCollectionDetail(
-                                    collectionId: String,
-                                    collectionName: String
-                                ) {
-                                    navController.navigate(
-                                        NavigationRoutes.Collections.createDetailRoute(
-                                            collectionId = collectionId,
-                                            collectionName = collectionName
-                                        )
-                                    )
-                                }
-
-                                override fun navigateToAddNote(collectionId: String) {
-                                    navController.navigate(
-                                        NavigationRoutes.Collections.Notes.createAddRoute(collectionId)
-                                    )
-                                }
-
-                                override fun navigateToEditNote(
-                                    collectionId: String,
-                                    noteId: String,
-                                    noteJson: String
-                                ) {
-                                    navController.navigate(
-                                        NavigationRoutes.Collections.Notes.createEditRoute(
-                                            collectionId, noteId, noteJson
-                                        )
-                                    )
-                                }
-
-                                override fun navigateToAddLodging(collectionId: String) {
-                                    navController.navigate(
-                                        NavigationRoutes.Collections.Lodgings.createAddRoute(collectionId)
-                                    )
-                                }
-
-                                override fun navigateToEditLodging(
-                                    collectionId: String,
-                                    lodgingId: String,
-                                    lodgingJson: String
-                                ) {
-                                    navController.navigate(
-                                        NavigationRoutes.Collections.Lodgings.createEditRoute(
-                                            collectionId, lodgingId, lodgingJson
-                                        )
-                                    )
-                                }
-
-                                override fun navigateToAddChecklist(collectionId: String) {
-                                    navController.navigate(
-                                        NavigationRoutes.Collections.Checklists.createAddRoute(collectionId)
-                                    )
-                                }
-
-                                override fun navigateToEditChecklist(
-                                    collectionId: String,
-                                    checklistId: String,
-                                    checklistJson: String
-                                ) {
-                                    navController.navigate(
-                                        NavigationRoutes.Collections.Checklists.createEditRoute(
-                                            collectionId, checklistId, checklistJson
-                                        )
-                                    )
-                                }
-
-                                override fun navigateToAddCollection() {
-                                    navController.navigate(NavigationRoutes.Collections.add)
-                                }
-
-                                override fun navigateToEditCollection(collectionId: String) {
-                                    navController.navigate(
-                                        NavigationRoutes.Collections.createEditRoute(collectionId)
-                                    )
-                                }
-
-                                override fun navigateToAdventure(location: Location) {
-                                    onAdventureClick(location)
-                                }
-
-                                override fun navigateToEditAdventure(adventure: Location, openImages: Boolean) {
-                                    val adventureJson = json.encodeToString(
-                                        serializer = Location.serializer(),
-                                        value = adventure
-                                    )
-                                    navController.navigate(
-                                        NavigationRoutes.Locations.createEditRoute(
-                                            adventureId = adventure.id,
-                                            adventureJson = adventureJson,
-                                            openImages = openImages
-                                        )
-                                    )
-                                }
-
-                                override fun navigateToAddPlace(collectionId: String) {
-                                    navController.navigate(NavigationRoutes.Locations.createAddRoute(collectionId)) { launchSingleTop = true }
-                                }
-
-                                override fun navigateToAddTransportation(collectionId: String) {
-                                    navController.navigate(
-                                        NavigationRoutes.Collections.Transportations.createAddRoute(
-                                            collectionId = collectionId
-                                        )
-                                    )
-                                }
-
-                                override fun navigateToEditTransportation(
-                                    transportationId: String,
-                                    transportationJson: String
-                                ) {
-                                    navController.navigate(
-                                        NavigationRoutes.Collections.Transportations.createEditRoute(
-                                            transportationId = transportationId,
-                                            transportationJson = transportationJson
-                                        )
-                                    )
-                                }
-
-
-                                override fun navigateBack() {
-                                    navController.navigateUp()
-                                }
-                            }
-                        )
-
-                        lodgingScreen(
-                            navigator = object : LodgingNavigator {
-                                override fun navigateToAddLodging(collectionId: String) {
-                                    navController.navigate(
-                                        NavigationRoutes.Collections.Lodgings.createAddRoute(collectionId)
-                                    )
-                                }
-
-                                override fun navigateToEditLodging(
-                                    collectionId: String,
-                                    lodgingId: String,
-                                    lodgingJson: String
-                                ) {
-                                    navController.navigate(
-                                        NavigationRoutes.Collections.Lodgings.createEditRoute(
-                                            collectionId, lodgingId, lodgingJson
-                                        )
-                                    )
-                                }
-
-                                override fun navigateBack() {
-                                    navController.navigateUp()
-                                }
-                            }
-                        )
-
-                        checklistsScreen(
-                            navigator = object : ChecklistsNavigator {
-                                override fun navigateToAddChecklist(collectionId: String) {
-                                    navController.navigate(
-                                        NavigationRoutes.Collections.Checklists.createAddRoute(collectionId)
-                                    )
-                                }
-
-                                override fun navigateToEditChecklist(
-                                    collectionId: String,
-                                    checklistId: String,
-                                    checklistJson: String
-                                ) {
-                                    navController.navigate(
-                                        NavigationRoutes.Collections.Checklists.createEditRoute(
-                                            collectionId, checklistId, checklistJson
-                                        )
-                                    )
-                                }
-
-                                override fun navigateBack() {
-                                    navController.navigateUp()
-                                }
-                            }
-                        )
-
-                        notesScreen(
-                            navigator = object : NotesNavigator {
-                                override fun navigateToAddNote(collectionId: String) {
-                                    navController.navigate(
-                                        NavigationRoutes.Collections.Notes.createAddRoute(collectionId)
-                                    )
-                                }
-
-                                override fun navigateToEditNote(
-                                    collectionId: String,
-                                    noteId: String,
-                                    noteJson: String
-                                ) {
-                                    navController.navigate(
-                                        NavigationRoutes.Collections.Notes.createEditRoute(
-                                            collectionId, noteId, noteJson
-                                        )
-                                    )
-                                }
-
-                                override fun navigateBack() {
-                                    navController.navigateUp()
-                                }
-                            }
-                        )
-
-                        // Transportations screen with navigator
-                        transportationsScreen(
-                            navigator = object : TransportationsNavigator {
-                                override fun navigateToAddTransportation(collectionId: String) {
-                                    navController.navigate(
-                                        NavigationRoutes.Collections.Transportations.createAddRoute(
-                                            collectionId = collectionId
-                                        )
-                                    )
-                                }
-
-                                override fun navigateToEditTransportation(
-                                    transportationId: String,
-                                    transportationJson: String
-                                ) {
-                                    navController.navigate(
-                                        NavigationRoutes.Collections.Transportations.createEditRoute(
-                                            transportationId = transportationId,
-                                            transportationJson = transportationJson
-                                        )
-                                    )
-                                }
-
-                                override fun navigateBack() {
-                                    navController.navigateUp()
-                                }
-                            }
-                        )
+                        collectionsGraph(navController, onAdventureClick = onAdventureClick)
 
                         settingsScreen(onLogout = onLogout)
 

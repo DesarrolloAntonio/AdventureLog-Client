@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation.data
 
+import kotlinx.serialization.Serializable
 import com.desarrollodroide.adventurelog.core.model.Transportation
 import kotlinx.datetime.TimeZone
 
@@ -9,6 +10,7 @@ import kotlinx.datetime.TimeZone
 // IANA name, and the zone someone creating a trip is actually in.
 private val deviceTimezone: String get() = TimeZone.currentSystemDefault().id
 
+@Serializable
 data class TransportationFormData(
     val name: String = "",
     val type: String = "car",

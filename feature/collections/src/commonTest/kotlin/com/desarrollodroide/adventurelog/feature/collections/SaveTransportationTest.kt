@@ -27,6 +27,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SaveTransportationTest {
@@ -38,6 +39,8 @@ class SaveTransportationTest {
 
     private class Repo : TransportationRepositoryStub() {
         var created = 0
+        var read: Either<String, Transportation> = Either.Left("Can't reach the server.")
+        override suspend fun getTransportation(transportationId: String): Either<String, Transportation> = read
         var answer = CompletableDeferred<Either<String, Transportation>>()
         override suspend fun createTransportation(
             name: String, type: String, description: String, rating: Double, link: String, fromLocation: String,
@@ -51,14 +54,31 @@ class SaveTransportationTest {
         }
     }
 
-    private fun viewModel(repo: Repo) = AddEditTransportationViewModel(
+    private fun viewModel(repo: Repo, transportationId: String? = null) = AddEditTransportationViewModel(
         createTransportationUseCase = CreateTransportationUseCase(repo),
         updateTransportationUseCase = UpdateTransportationUseCase(repo),
         getTransportationUseCase = GetTransportationUseCase(repo),
         generateDescriptionUseCase = GenerateDescriptionUseCase(object : LocationsRepositoryStub() {}),
         searchLocationsUseCase = SearchLocationsUseCase(object : GeocodeRepositoryStub() {}),
-        getCollectionDetailUseCase = GetCollectionDetailUseCase(object : CollectionsRepositoryStub() {})
+        getCollectionDetailUseCase = GetCollectionDetailUseCase(object : CollectionsRepositoryStub() {}),
+        transportationId = transportationId
     )
+
+    /** With no connection the form was a spinner for good, and the reason a message that went by. */
+    @Test
+    fun `a transport that cannot be read says so until it can`() = runTest(dispatcher) {
+        val repo = Repo()
+        val vm = viewModel(repo, transportationId = "t1")
+        advanceUntilIdle()
+        assertEquals("Can't reach the server.", vm.uiState.value.loadError)
+
+        repo.read = Either.Right(testTransportation("QA_Transport"))
+        vm.retryLoad()
+        assertNull(vm.uiState.value.loadError)
+        advanceUntilIdle()
+
+        assertEquals("QA_Transport", vm.uiState.value.existingTransportation?.name)
+    }
 
     private val form = TransportationFormData(name = "QA_Transport")
 

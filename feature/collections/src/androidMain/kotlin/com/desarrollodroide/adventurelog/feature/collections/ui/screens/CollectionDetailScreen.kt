@@ -1,5 +1,8 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.screens
 
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
+import com.desarrollodroide.adventurelog.feature.ui.components.LoadFailed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -109,6 +112,7 @@ import com.desarrollodroide.adventurelog.feature.ui.components.MarkdownText
 import com.desarrollodroide.adventurelog.feature.ui.components.MetaChip
 import com.desarrollodroide.adventurelog.feature.ui.components.PlaceRow
 import com.desarrollodroide.adventurelog.feature.ui.components.SegmentedListDefaults
+import com.desarrollodroide.adventurelog.feature.ui.components.snackbarPlace
 import com.desarrollodroide.adventurelog.feature.ui.di.LocalImageLoader
 import com.desarrollodroide.adventurelog.feature.ui.session.rememberCurrentUserId
 import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
@@ -196,6 +200,20 @@ fun CollectionDetailScreen(
         }
     }
 
+    // A reload that failed, after a change here or on coming back. The page stays, and says that it
+    // may not show the change: it used to give way to a line of text with no way out.
+    val reloadError = uiState.errorMessage.takeIf { uiState.collection?.id == collectionId }
+    LaunchedEffect(reloadError) {
+        if (reloadError == null) return@LaunchedEffect
+        val answer = snackbarHostState.showSnackbar(
+            message = "Couldn't refresh the collection. $reloadError",
+            actionLabel = "Try again",
+            duration = SnackbarDuration.Long
+        )
+        viewModel.clearError()
+        if (answer == SnackbarResult.ActionPerformed) viewModel.loadCollection(collectionId)
+    }
+
     // Handle delete state changes
     LaunchedEffect(deleteState) {
         when (val state = deleteState) {
@@ -248,16 +266,11 @@ fun CollectionDetailScreen(
                     )
                 }
             }
-            uiState.errorMessage != null -> {
-                Text(
-                    text = "Error: ${uiState.errorMessage}",
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(16.dp),
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
+            uiState.errorMessage != null && uiState.collection?.id != collectionId -> LoadFailed(
+                message = uiState.errorMessage.orEmpty(),
+                onRetry = { viewModel.loadCollection(collectionId) },
+                onGoBack = onBackClick.takeIf { showBack }
+            )
             uiState.collection != null -> {
                 // ...and then fades in, rather than appearing between two frames.
                 val shown = remember { MutableTransitionState(false).apply { targetState = true } }
@@ -361,7 +374,7 @@ fun CollectionDetailScreen(
 
         SnackbarHost(
             hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter)
+            modifier = Modifier.align(Alignment.BottomCenter).snackbarPlace()
         )
     }
     

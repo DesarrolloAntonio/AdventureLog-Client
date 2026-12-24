@@ -38,7 +38,7 @@ class WorldViewModel(
 
     init {
         loadCountries()
-        loadVisitedData()
+        viewModelScope.launch { getVisitedCitiesUseCase() }
         // The list follows the cache, so a region ticked on a country's page shows here on the way
         // back instead of after a pull.
         viewModelScope.launch {
@@ -51,6 +51,14 @@ class WorldViewModel(
         }
     }
     
+    /**
+     * Every time the screen comes up. Saving a visited place marks its region on the server, so the
+     * visits can have changed since; the counts follow them through observeCountries.
+     */
+    fun onShown() {
+        viewModelScope.launch { getVisitedRegionsUseCase() }
+    }
+
     fun onSearchQueryChanged(query: String) {
         _uiState.update { it.copy(searchQuery = query) }
         filterCountries()
@@ -115,16 +123,6 @@ class WorldViewModel(
                     }
                 }
             }
-        }
-    }
-    
-    private fun loadVisitedData() {
-        viewModelScope.launch {
-            // Load visited regions
-            getVisitedRegionsUseCase()
-            
-            // Load visited cities
-            getVisitedCitiesUseCase()
         }
     }
     

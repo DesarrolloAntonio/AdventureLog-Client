@@ -47,6 +47,7 @@ import com.desarrollodroide.adventurelog.feature.login.model.LoginFormState
 import com.desarrollodroide.adventurelog.feature.login.model.LoginUiState
 import com.desarrollodroide.adventurelog.feature.login.ui.navigation.LoginNavigator
 import com.desarrollodroide.adventurelog.feature.ui.components.LoadingDialog
+import com.desarrollodroide.adventurelog.feature.ui.components.snackbarPlace
 import com.desarrollodroide.adventurelog.feature.ui.network.pointsAtLocalNetwork
 import com.desarrollodroide.adventurelog.feature.ui.network.rememberLocalNetworkAccess
 import com.desarrollodroide.adventurelog.core.domain.usecase.LoginUseCase
@@ -246,7 +247,7 @@ internal fun LoginScreen(
             // SnackbarHost positioned at the bottom
             SnackbarHost(
                 hostState = snackbarHostState,
-                modifier = Modifier.align(Alignment.BottomCenter)
+                modifier = Modifier.align(Alignment.BottomCenter).snackbarPlace()
             )
         }
     }

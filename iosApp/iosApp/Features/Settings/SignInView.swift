@@ -68,8 +68,8 @@ struct SignInView: View {
                         .font(.footnote).foregroundStyle(Theme.Tone.coral.ink)
                 }
                 Button {
-                    vm.changePassword(currentPassword: current, newPassword: new) {
-                        current = ""; new = ""; repeated = ""
+                    vm.changePassword(currentPassword: current, newPassword: new) { refusal in
+                        if let refusal { message = refusal } else { current = ""; new = ""; repeated = "" }
                     }
                 } label: {
                     ZStack {

@@ -658,7 +658,7 @@ class KtorAdventureLogNetwork(
         mapStyle = mapStyle
     )
 
-    override suspend fun changePassword(currentPassword: String, newPassword: String): Boolean =
+    override suspend fun changePassword(currentPassword: String, newPassword: String) =
         userDataSource.changePassword(currentPassword, newPassword)
 
     override suspend fun getMediaUsage(): MediaUsageDTO = userDataSource.getMediaUsage()

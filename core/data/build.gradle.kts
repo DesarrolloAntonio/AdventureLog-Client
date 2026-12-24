@@ -22,3 +22,8 @@ kotlin {
         }
     }
 }
+
+android {
+    // Paging writes to Android's log, which a unit test on the JVM only has as stubs that throw.
+    testOptions.unitTests.isReturnDefaultValues = true
+}

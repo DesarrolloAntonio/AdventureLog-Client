@@ -1,5 +1,7 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.screens
 
+import com.desarrollodroide.adventurelog.feature.ui.components.formSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.desarrollodroide.adventurelog.feature.ui.components.FormActionBar
 import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
 import com.desarrollodroide.adventurelog.feature.ui.components.FormHeader
@@ -43,7 +45,8 @@ fun AddEditCollectionScreen(
     isSaving: Boolean = false
 ) {
     val initialFormData = remember { initialData ?: CollectionFormData() }
-    var formData by remember { mutableStateOf(initialFormData) }
+    // Saveable, as the place form's: what was typed comes back after the system closes the app.
+    var formData by rememberSaveable(stateSaver = formSaver(CollectionFormData.serializer())) { mutableStateOf(initialFormData) }
     // Full screen on a phone, as the canvas draws its forms: Close at the top, no app bars.
     HideShellChrome()
     val leave = rememberDiscardGuard(

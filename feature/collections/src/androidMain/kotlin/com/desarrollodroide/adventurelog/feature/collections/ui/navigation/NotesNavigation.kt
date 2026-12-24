@@ -1,6 +1,7 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.navigation
 
 import com.desarrollodroide.adventurelog.feature.ui.navigation.routeArgument
+import androidx.compose.ui.Modifier
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
@@ -16,7 +17,7 @@ interface NotesNavigator {
     fun navigateBack()
 }
 
-fun NavGraphBuilder.notesScreen(navigator: NotesNavigator) {
+fun NavGraphBuilder.notesScreen(navigator: NotesNavigator, modifier: Modifier = Modifier) {
     val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -33,6 +34,7 @@ fun NavGraphBuilder.notesScreen(navigator: NotesNavigator) {
         )
     ) { entry ->
         AddEditNoteScreen(
+            modifier = modifier,
             collectionId = entry.routeArgument("collectionId"),
             existingNote = null,
             onDone = { navigator.navigateBack() },
@@ -56,6 +58,7 @@ fun NavGraphBuilder.notesScreen(navigator: NotesNavigator) {
         }
 
         AddEditNoteScreen(
+            modifier = modifier,
             collectionId = entry.routeArgument("collectionId"),
             existingNote = note,
             onDone = { navigator.navigateBack() },

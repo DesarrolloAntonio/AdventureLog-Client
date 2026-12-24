@@ -16,6 +16,7 @@ struct CollectionsView: View {
     @State private var invites: [CollectionInvite] = []
     @State private var count: Int32 = 0
     @State private var message: String?
+    @State private var deleteError: String?
     /// What the server is rendering (a share image, a PDF, a ZIP) while the phone waits for it.
     @State private var busy: String?
     /// The collection whose "Share with People" sheet is open, with who it is shared with.
@@ -34,7 +35,47 @@ struct CollectionsView: View {
     private var vm: CollectionsViewModel { host.owner.collectionsViewModel() }
     private var presenter: PagingListPresenter<UltraSlimCollection> { host.owner.collectionsPresenter() }
 
+    // In parts - the list, its bar and sheets, its messages, what it listens to: as one
+    // expression it was more than the compiler on CI could type-check.
     var body: some View {
+        withMessages
+            .onChange(of: query) { _, v in vm.onSearchQueryChange(query: v.trimmingCharacters(in: .whitespaces)) }
+            .task {
+                // The diary needs the list by date; Android's default is the last updated first.
+                if !sortSet { sortSet = true; applySort(Self.defaultSort.sortField, Self.defaultSort.sortDirection) }
+                for await o in vm.sortOptions { sort = o }
+            }
+            .task { for await f in vm.statusFilter { statusFilter = f } }
+            // Sent here by Home's invitations banner.
+            .onAppear {
+                if InvitesRequest.pending { InvitesRequest.pending = false; vm.showInvites() }
+            }
+            .task { for await t in vm.tab { tab = t } }
+            .task { for await c in presenter.items { mine = c } }
+            .task { for await s in presenter.status { status = s } }
+            .task { for await c in vm.tabContent { content = c } }
+            .task { for await i in vm.pendingInvites { invites = i } }
+            .task { for await user in host.owner.sessionFlow() { userId = user?.uuid } }
+            .task { for await n in vm.collectionCount { count = n.int32Value } }
+            .task { for await m in vm.actionMessage { message = m } }
+            .task { for await b in vm.busyLabel { busy = b } }
+            .task { for await t in vm.sharing { sharing = t } }
+            .task {
+                for await d in vm.deleteState {
+                    switch onEnum(of: d) {
+                    case .success:
+                        presenter.refresh()
+                        vm.clearDeleteState()
+                    case .error(let e):
+                        deleteError = e.message
+                        vm.clearDeleteState()
+                    default: break
+                    }
+                }
+            }
+    }
+
+    private var list: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 8) {
@@ -72,6 +113,10 @@ struct CollectionsView: View {
         // so without this a search typed without Return left the keyboard up for good.
         .scrollDismissesKeyboard(.immediately)
         .mistBackground()
+    }
+
+    private var screen: some View {
+        list
         .navigationTitle("Collections")
         .navigationSubtitle(count == 1 ? "1 collection" : "\(count) collections")
         .toolbar {
@@ -82,20 +127,20 @@ struct CollectionsView: View {
         }
         .navigationDestination(for: UltraSlimCollection.self) { TripView(collectionId: $0.id, name: $0.name, subtitle: dates($0)) }
         .sheet(isPresented: $creating) { CollectionFormView { presenter.refresh() } }
-        .onChange(of: query) { _, v in vm.onSearchQueryChange(query: v.trimmingCharacters(in: .whitespaces)) }
-        .task {
-            // The diary needs the list by date; Android's default is the last updated first.
-            if !sortSet { sortSet = true; applySort(Self.defaultSort.sortField, Self.defaultSort.sortDirection) }
-            for await o in vm.sortOptions { sort = o }
-        }
-        .task { for await f in vm.statusFilter { statusFilter = f } }
         .sheet(isPresented: Binding(get: { editingId != nil }, set: { if !$0 { editingId = nil } })) {
             CollectionFormView(collectionId: editingId) { presenter.refresh() }
         }
         .refreshable {
             if tab == .mine { presenter.refresh() } else { vm.refresh() }
         }
+    }
+
+    private var withMessages: some View {
+        screen
         .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { vm.clearActionMessage() } })) {
+            Button("OK", role: .cancel) {}
+        }
+        .alert(deleteError ?? "", isPresented: Binding(get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) {
             Button("OK", role: .cancel) {}
         }
         .confirmationDialog(
@@ -108,20 +153,6 @@ struct CollectionsView: View {
         } message: { _ in
             Text("Its places stay in Places. Its notes, lists, stays and journeys go with it.")
         }
-        // Sent here by Home's invitations banner.
-        .onAppear {
-            if InvitesRequest.pending { InvitesRequest.pending = false; vm.showInvites() }
-        }
-        .task { for await t in vm.tab { tab = t } }
-        .task { for await c in presenter.items { mine = c } }
-        .task { for await s in presenter.status { status = s } }
-        .task { for await c in vm.tabContent { content = c } }
-        .task { for await i in vm.pendingInvites { invites = i } }
-        .task { for await user in host.owner.sessionFlow() { userId = user?.uuid } }
-        .task { for await n in vm.collectionCount { count = n.int32Value } }
-        .task { for await m in vm.actionMessage { message = m } }
-        .task { for await b in vm.busyLabel { busy = b } }
-        .task { for await t in vm.sharing { sharing = t } }
         .sheet(isPresented: Binding(get: { sharing != nil }, set: { if !$0 { vm.closeSharing() } })) {
             if let sharing { ShareCollectionView(vm: vm, target: sharing) }
         }
@@ -136,14 +167,6 @@ struct CollectionsView: View {
             }
         }
         .animation(.snappy, value: busy)
-        .task {
-            for await d in vm.deleteState {
-                if case .success = onEnum(of: d) {
-                    presenter.refresh()
-                    vm.clearDeleteState()
-                }
-            }
-        }
     }
 
     // MARK: Mine

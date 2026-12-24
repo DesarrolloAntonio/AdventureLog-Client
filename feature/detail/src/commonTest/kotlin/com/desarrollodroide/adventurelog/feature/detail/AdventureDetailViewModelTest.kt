@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
+import com.desarrollodroide.adventurelog.core.domain.usecase.GetAllCollectionsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetLocationUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetShareImageUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.ObserveCollectionsUseCase
@@ -19,6 +20,7 @@ import com.desarrollodroide.adventurelog.feature.detail.viewmodel.AdventureDetai
 import com.desarrollodroide.adventurelog.feature.detail.viewmodel.LocationState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -59,17 +61,18 @@ class AdventureDetailViewModelTest {
         }
     }
 
-    /** ObserveCollectionsUseCase hands collectionsFlow straight through; nothing else is read. */
     private class NoCollections : CollectionsRepositoryStub() {
         override val collectionsFlow: StateFlow<List<UltraSlimCollection>> =
             MutableStateFlow(emptyList())
+        override suspend fun getAllCollections(forceRefresh: Boolean): Either<ApiResponse, List<UltraSlimCollection>> =
+            Either.Right(emptyList())
     }
 
     private class Repo(
         private val share: Either<ApiResponse, ByteArray> = Either.Right(ByteArray(4)),
         listCopy: Location? = null,
         /** What the server answers for the place; it answers only once this completes. */
-        val server: CompletableDeferred<Either<ApiResponse, Location>> = CompletableDeferred(),
+        var server: CompletableDeferred<Either<ApiResponse, Location>> = CompletableDeferred(),
     ) : LocationsRepositoryStub() {
         var serverReads = 0
 
@@ -121,6 +124,27 @@ class AdventureDetailViewModelTest {
         testScheduler.advanceUntilIdle()
 
         assertEquals(LocationState.Success(listCopy), vm.locationState.value)
+        // It can lack attachments and anything changed since, and nothing said so.
+        assertEquals("Can't reach the server. Check your connection.", vm.staleMessage.value)
+    }
+
+    @Test
+    fun aPlaceReadAgainStaysOnScreenAndSaysWhenItCouldNotBeRefreshed() = runTest(dispatcher) {
+        val repo = Repo(server = CompletableDeferred(Either.Right(wholePlace)))
+        val vm = viewModel(FakeHandoff(), repo)
+        vm.loadLocation(wholePlace.id)
+        testScheduler.advanceUntilIdle()
+        assertNull(vm.staleMessage.value)
+
+        repo.server = CompletableDeferred()
+        vm.loadLocation(wholePlace.id)
+        testScheduler.advanceUntilIdle()
+        assertEquals(LocationState.Success(wholePlace), vm.locationState.value)
+
+        repo.server.complete(Either.Left(ApiResponse.IOException))
+        testScheduler.advanceUntilIdle()
+        assertEquals(LocationState.Success(wholePlace), vm.locationState.value)
+        assertEquals("Can't reach the server. Check your connection.", vm.staleMessage.value)
     }
 
     @Test
@@ -138,11 +162,57 @@ class AdventureDetailViewModelTest {
     @BeforeTest fun setUp() = Dispatchers.setMain(dispatcher)
     @AfterTest fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(handoff: FileHandoff, repo: Repo = Repo()) = AdventureDetailViewModel(
+    /** The trips on the server, and the copy of them the app keeps. */
+    private class Trips(private val server: List<UltraSlimCollection>, cached: List<UltraSlimCollection> = emptyList()) :
+        CollectionsRepositoryStub() {
+        private val cache = MutableStateFlow(cached)
+        override val collectionsFlow: StateFlow<List<UltraSlimCollection>> = cache
+        var reads = 0
+        override suspend fun getAllCollections(forceRefresh: Boolean): Either<ApiResponse, List<UltraSlimCollection>> {
+            if (!forceRefresh && cache.value.isNotEmpty()) return Either.Right(cache.value)
+            reads++
+            cache.value = server
+            return Either.Right(server)
+        }
+    }
+
+    private fun placeIn(vararg trips: String) = listCopy.copy(collections = trips.toList())
+
+    /** Opened from Home, before any tab had asked for the trips: the page said it was in none. */
+    @Test
+    fun aPlaceOpenedBeforeAnyTabReadTheTripsNamesItsTrip() = runTest(dispatcher) {
+        val trips = Trips(server = listOf(PreviewData.sampleUltraSlimCollections.first().copy(id = "t1")))
+        val vm = viewModel(FakeHandoff(), Repo(server = CompletableDeferred(Either.Right(placeIn("t1")))), trips)
+        backgroundScope.launch { vm.collections.collect {} }
+
+        vm.loadLocation(listCopy.id)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("t1"), vm.collections.value.map { it.id })
+    }
+
+    @Test
+    fun theTripsAreNotReadForAPlaceWhoseTripsAreKnown() = runTest(dispatcher) {
+        val known = listOf(PreviewData.sampleUltraSlimCollections.first().copy(id = "t1"))
+        val trips = Trips(server = known, cached = known)
+        val vm = viewModel(FakeHandoff(), Repo(server = CompletableDeferred(Either.Right(placeIn("t1")))), trips)
+
+        vm.loadLocation(listCopy.id)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(0, trips.reads)
+    }
+
+    private fun viewModel(
+        handoff: FileHandoff,
+        repo: Repo = Repo(),
+        trips: CollectionsRepositoryStub = NoCollections()
+    ) = AdventureDetailViewModel(
         getLocationUseCase = GetLocationUseCase(repo),
         fileHandoff = handoff,
         getShareImageUseCase = GetShareImageUseCase(repo),
-        observeCollectionsUseCase = ObserveCollectionsUseCase(NoCollections())
+        observeCollectionsUseCase = ObserveCollectionsUseCase(trips),
+        getAllCollectionsUseCase = GetAllCollectionsUseCase(trips)
     )
 
     @Test

@@ -11,6 +11,7 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.GetVisitedCitiesUse
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetVisitedRegionsUseCase
 import com.desarrollodroide.adventurelog.feature.map.ui.state.MapUiState
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -74,8 +75,10 @@ class MapViewModel(
         loadVisitedCities()
     }
     
+    private var citiesLoad: Job? = null
+
     private fun loadVisitedCities() {
-        viewModelScope.launch {
+        citiesLoad = viewModelScope.launch {
             when (val result = getVisitedCitiesUseCase()) {
                 is Either.Left -> logger.e { "❌ Error loading visited cities: ${result.value}" }
                 is Either.Right -> {
@@ -123,24 +126,39 @@ class MapViewModel(
         }
     }
     
+    private var placesLoad: Job? = null
+
+    /** Which places the last load asked for, as [GetAllLocationsUseCase.changes] counts them. Null after one failed. */
+    private var placesAsked: Int? = null
+
+    private var placesShown = false
+
     private fun loadAllAdventures() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
+        placesLoad?.cancel()
+        placesAsked = getAllLocationsUseCase.changes.value
+        placesLoad = viewModelScope.launch {
+            // Once there is a map it stays on screen while its places are read again.
+            _uiState.update { it.copy(isLoading = !placesShown) }
             
             logger.d { "📍 Loading all adventures for map..." }
             
-            when (val result = getAllLocationsUseCase()) {
+            val result = getAllLocationsUseCase()
+            // A cancelled read comes back as a failed one, and a newer load is already on its way.
+            ensureActive()
+            when (result) {
                 is Either.Left -> {
                     logger.e { "❌ Error loading adventures: ${result.value}" }
+                    placesAsked = null
                     _uiState.update { 
                         it.copy(
                             isLoading = false,
-                            error = "Failed to load places"
+                            error = if (placesShown) null else "Failed to load places"
                         )
                     }
                 }
                 is Either.Right -> {
                     val adventures = result.value
+                    placesShown = true
                     logger.d { "✅ Successfully loaded ${adventures.size} adventures for map" }
                     
                     // Filter adventures with valid location
@@ -250,6 +268,17 @@ class MapViewModel(
             showVisited = true,
             showPlanned = true
         )
+    }
+
+    /**
+     * Each time the map comes into view. This view model outlives the tab, so a place added, moved
+     * or deleted elsewhere was wrong here until the app was restarted. The places are the heaviest
+     * read in the app, so they are asked for only when one has changed or the last read failed.
+     */
+    fun onShown() {
+        if (placesAsked != getAllLocationsUseCase.changes.value) loadAllAdventures()
+        if (regionsLoad?.isActive != true) loadVisitedRegions()
+        if (citiesLoad?.isActive != true) loadVisitedCities()
     }
 
     fun refresh() {

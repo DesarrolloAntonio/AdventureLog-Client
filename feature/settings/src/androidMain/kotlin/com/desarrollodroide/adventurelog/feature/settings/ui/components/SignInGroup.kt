@@ -60,7 +60,7 @@ import com.desarrollodroide.adventurelog.feature.ui.components.settings.Settings
 fun SignInGroup(
     hasPassword: Boolean,
     isChangingPassword: Boolean,
-    onChangePassword: (current: String, new: String, onSuccess: () -> Unit) -> Unit,
+    onChangePassword: (current: String, new: String, onResult: (refusal: String?) -> Unit) -> Unit,
     emails: EmailsSectionState,
     onAddEmail: (String) -> Unit,
     onVerifyEmail: (String) -> Unit,
@@ -145,12 +145,17 @@ fun SignInGroup(
     }
 
     if (passwordDialogOpen) {
+        var refusal by remember { mutableStateOf<String?>(null) }
         ChangePasswordDialog(
             requiresCurrentPassword = hasPassword,
+            error = refusal,
             isSaving = isChangingPassword,
             onDismiss = { passwordDialogOpen = false },
             onConfirm = { current, new ->
-                onChangePassword(current, new) { passwordDialogOpen = false }
+                refusal = null
+                onChangePassword(current, new) { reason ->
+                    if (reason == null) passwordDialogOpen = false else refusal = reason
+                }
             }
         )
     }

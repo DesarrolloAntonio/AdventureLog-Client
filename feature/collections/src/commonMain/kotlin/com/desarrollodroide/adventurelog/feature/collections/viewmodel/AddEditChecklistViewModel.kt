@@ -1,5 +1,7 @@
 package com.desarrollodroide.adventurelog.feature.collections.viewmodel
 
+import kotlinx.serialization.Serializable
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.desarrollodroide.adventurelog.core.common.Either
@@ -13,8 +15,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** A line being edited. It has no id yet on the way in, and needs none: the server takes the set. */
+@Serializable
 data class ChecklistLine(val name: String, val checked: Boolean)
 
+@Serializable
 data class ChecklistFormState(
     val name: String = "",
     val lines: List<ChecklistLine> = emptyList(),
@@ -37,10 +41,13 @@ data class ChecklistFormState(
 
 class AddEditChecklistViewModel(
     private val saveChecklistUseCase: SaveChecklistUseCase,
-    private val getCollectionItemUseCase: GetCollectionItemUseCase
+    private val getCollectionItemUseCase: GetCollectionItemUseCase,
+    savedStateHandle: SavedStateHandle = SavedStateHandle()
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(ChecklistFormState())
+    private val draft = FormDraft(savedStateHandle, ChecklistFormState.serializer())
+
+    private val _state = MutableStateFlow(draft.restore() ?: ChecklistFormState())
     val state: StateFlow<ChecklistFormState> = _state.asStateFlow()
 
     private var checklistId: String? = null
@@ -63,11 +70,26 @@ class AddEditChecklistViewModel(
                         lines = checklist.items.map { ChecklistLine(it.name, it.isChecked) },
                         date = checklist.date?.substringBefore('T').orEmpty(),
                         isPublic = checklist.isPublic
-                    ).also { asLoaded = it }
+                    ).let(::opened)
                 }
             }
         }
     }
+
+    /** What to show of a checklist just read: itself, or the changes made to it before the system closed the app. */
+    private fun opened(read: ChecklistFormState): ChecklistFormState {
+        asLoaded = read
+        return draft.restore() ?: read
+    }
+
+    private fun type(change: (ChecklistFormState) -> ChecklistFormState) {
+        _state.update(change)
+        draft.keep(_state.value.typed())
+    }
+
+    /** Only what the person typed: the flags that say what the screen is doing are not part of it. */
+    private fun ChecklistFormState.typed() =
+        copy(isSaving = false, isLoading = false, loadError = null, error = null, saved = false)
 
     fun retryLoad(collectionId: String) {
         val id = checklistId ?: return
@@ -86,21 +108,19 @@ class AddEditChecklistViewModel(
             form.isPublic != start.isPublic || form.draft.isNotBlank()
     }
 
-    fun onNameChange(value: String) = _state.update { it.copy(name = value) }
-    fun onDraftChange(value: String) = _state.update { it.copy(draft = value) }
-    fun onDateChange(value: String) = _state.update { it.copy(date = value) }
-    fun onPublicChange(value: Boolean) = _state.update { it.copy(isPublic = value) }
+    fun onNameChange(value: String) = type { it.copy(name = value) }
+    fun onDraftChange(value: String) = type { it.copy(draft = value) }
+    fun onDateChange(value: String) = type { it.copy(date = value) }
+    fun onPublicChange(value: Boolean) = type { it.copy(isPublic = value) }
     fun clearError() = _state.update { it.copy(error = null) }
 
     fun addLine() {
         val text = _state.value.draft.trim()
         if (text.isEmpty()) return
-        _state.update {
-            it.copy(lines = it.lines + ChecklistLine(text, false), draft = "")
-        }
+        type { it.copy(lines = it.lines + ChecklistLine(text, false), draft = "") }
     }
 
-    fun toggleLine(index: Int) = _state.update { state ->
+    fun toggleLine(index: Int) = type { state ->
         state.copy(
             lines = state.lines.mapIndexed { i, line ->
                 if (i == index) line.copy(checked = !line.checked) else line
@@ -108,7 +128,7 @@ class AddEditChecklistViewModel(
         )
     }
 
-    fun removeLine(index: Int) = _state.update { state ->
+    fun removeLine(index: Int) = type { state ->
         state.copy(lines = state.lines.filterIndexed { i, _ -> i != index })
     }
 

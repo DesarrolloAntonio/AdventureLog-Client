@@ -85,6 +85,7 @@ import com.desarrollodroide.adventurelog.feature.ui.components.settings.Settings
 import com.desarrollodroide.adventurelog.feature.ui.components.settings.AccountHeader
 import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.VisitedRegionsCard
+import com.desarrollodroide.adventurelog.feature.ui.components.snackbarPlace
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -146,7 +147,7 @@ fun SettingsContent(
     onChangeProfile: ((ProfileForm) -> ProfileForm) -> Unit,
     onSaveIdentity: (username: String, firstName: String, lastName: String, onResult: (String?) -> Unit) -> Unit,
     isChangingPassword: Boolean,
-    onChangePassword: (String, String, () -> Unit) -> Unit,
+    onChangePassword: (String, String, (String?) -> Unit) -> Unit,
     emails: EmailsSectionState,
     onAddEmail: (String) -> Unit,
     onVerifyEmail: (String) -> Unit,
@@ -302,7 +303,7 @@ fun SettingsContent(
 
         SnackbarHost(
             hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
+            modifier = Modifier.align(Alignment.BottomCenter).snackbarPlace().padding(16.dp)
         )
     }
 

@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.StateFlow
 interface LocationsRepository {
 
     var selectedLocation: Location?
+
+    /** Moves whenever this app creates, changes or deletes a place, so a screen can tell it is behind. */
+    val placeChanges: StateFlow<Int>
     
     fun getLocationsPagingData(): Flow<PagingData<Location>>
     

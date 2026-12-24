@@ -1,0 +1,7 @@
+- New in World: a globe of the countries you have visited, and your visited regions on the map
+- Forms keep what you typed when Android closes the app in the background
+- A trip that failed to load can no longer be saved empty
+- Trips can be made longer or shorter on 0.14 servers
+- The map, the trips and the World counts follow your changes at once
+- Errors now say what went wrong, with a way to try again
+- Your session stays on your server, and the logs hold none of your data

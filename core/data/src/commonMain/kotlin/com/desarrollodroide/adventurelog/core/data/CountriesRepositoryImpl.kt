@@ -23,6 +23,8 @@ class CountriesRepositoryImpl(
     private val networkDataSource: AdventureLogNetwork
 ) : CountriesRepository, AccountDataCache {
 
+    /** The countries as the server sent them. What is shown comes from [showCountries]. */
+    private var countries: List<Country> = emptyList()
     private val _countriesFlow = MutableStateFlow<List<Country>>(emptyList())
     override val countriesFlow: StateFlow<List<Country>> = _countriesFlow.asStateFlow()
     
@@ -32,8 +34,26 @@ class CountriesRepositoryImpl(
     private val _visitedCitiesFlow = MutableStateFlow<List<VisitedCity>>(emptyList())
     override val visitedCitiesFlow: StateFlow<List<VisitedCity>> = _visitedCitiesFlow.asStateFlow()
     
+    /** Until the visits are read, the server's own counts are all there is to show. */
+    private var visitsKnown = false
+
+    /**
+     * Orders the reads of the visits and the ticks. Answers do not come back in the order they were
+     * asked for, and one that left before a tick would undo it.
+     */
+    private var clock = 0
+    private var shownRead = 0
+    private val ticks = mutableMapOf<String, Tick>()
+
+    /** A region ticked or, with no [visit], unticked. */
+    private class Tick(val at: Int, val visit: VisitedRegion?)
+
     /** Countries carry the account's own visit counts, and the regions and cities are its visits. */
     override fun clearAccountData() {
+        countries = emptyList()
+        visitsKnown = false
+        shownRead = ++clock
+        ticks.clear()
         _countriesFlow.value = emptyList()
         _visitedRegionsFlow.value = emptyList()
         _visitedCitiesFlow.value = emptyList()
@@ -46,9 +66,8 @@ class CountriesRepositoryImpl(
         }
         
         return try {
-            val countries = networkDataSource.getCountries().map { it.toDomainModel() }
-            _countriesFlow.value = countries
-            Either.Right(countries)
+            showCountries(networkDataSource.getCountries().map { it.toDomainModel() })
+            Either.Right(_countriesFlow.value)
         } catch (e: HttpException) {
             logger.e { "HTTP Error during getCountries: ${e.code}" }
             when (e.code) {
@@ -86,6 +105,7 @@ class CountriesRepositoryImpl(
     }
     
     override suspend fun getVisitedRegions(): Either<ApiResponse, List<VisitedRegion>> {
+        val read = ++clock
         return try {
             logger.d { "Fetching visited regions from network..." }
             val visitedRegionsDTO = networkDataSource.getVisitedRegions()
@@ -96,9 +116,9 @@ class CountriesRepositoryImpl(
                 dto.toDomainModel()
             }
             
-            _visitedRegionsFlow.value = visitedRegions
+            showVisits(read, visitedRegions)
             logger.d { "Successfully mapped ${visitedRegions.size} visited regions" }
-            Either.Right(visitedRegions)
+            Either.Right(_visitedRegionsFlow.value)
         } catch (e: HttpException) {
             logger.e { "HTTP Error during getVisitedRegions: ${e.code}" }
             when (e.code) {
@@ -139,9 +159,8 @@ class CountriesRepositoryImpl(
     
     override suspend fun refreshCountries(): Either<ApiResponse, List<Country>> {
         return try {
-            val countries = networkDataSource.getCountries().map { it.toDomainModel() }
-            _countriesFlow.value = countries
-            
+            showCountries(networkDataSource.getCountries().map { it.toDomainModel() })
+
             // Try to refresh visited regions and cities, but don't fail if they return errors
             try {
                 getVisitedRegions()
@@ -155,7 +174,7 @@ class CountriesRepositoryImpl(
                 logger.e { "Failed to refresh visited cities: ${e.message}" }
             }
             
-            Either.Right(countries)
+            Either.Right(_countriesFlow.value)
         } catch (e: HttpException) {
             logger.e { "HTTP Error during refreshCountries: ${e.code}" }
             when (e.code) {
@@ -173,30 +192,56 @@ class CountriesRepositoryImpl(
     }
 
     /**
-     * Keeps the cached country's count in step with a tick. The world list is drawn from these
-     * counts and was loaded once, so Japan still read 3/47 after its fourth region was ticked.
+     * A country's count is its visited regions, which is how the server makes it. Counting them here
+     * keeps the world list and the country's page from disagreeing, whatever order things arrive in.
      * A region's id starts with its country's code: "JP-23".
      */
-    private fun countVisit(regionId: String, delta: Int) {
-        val code = regionId.substringBefore('-')
-        _countriesFlow.value = _countriesFlow.value.map { country ->
-            if (country.countryCode.equals(code, ignoreCase = true)) {
-                country.copy(numVisits = (country.numVisits + delta).coerceAtLeast(0))
-            } else {
-                country
+    private fun showCountries(latest: List<Country> = countries) {
+        countries = latest
+        if (!visitsKnown) {
+            _countriesFlow.value = latest
+            return
+        }
+        val visits = _visitedRegionsFlow.value.groupingBy { it.countryCode }.eachCount()
+        _countriesFlow.value = latest.map { it.copy(numVisits = visits[it.countryCode.uppercase()] ?: 0) }
+    }
+
+    private val VisitedRegion.countryCode get() = regionId.substringBefore('-').uppercase()
+
+    /** Shows the visits [read] brought, with the ticks made since it was asked for on top. */
+    private fun showVisits(read: Int, visits: List<VisitedRegion>) {
+        if (read < shownRead) return
+        shownRead = read
+        visitsKnown = true
+        val since = ticks.filterValues { it.at > read }
+        _visitedRegionsFlow.value = visits.filterNot { it.regionId in since } + since.values.mapNotNull { it.visit }
+        showCountries()
+    }
+
+    /** The country's page reads the visits, so a tick follows the tap and not a round trip. */
+    private fun showTick(regionId: String, visit: VisitedRegion?) {
+        ticks[regionId] = Tick(++clock, visit)
+        val before = _visitedRegionsFlow.value
+        _visitedRegionsFlow.value = before.filterNot { it.regionId == regionId } + listOfNotNull(visit)
+        if (!visitsKnown) {
+            // Nothing to count from, so the server's count moves by the tick.
+            val change = _visitedRegionsFlow.value.size - before.size
+            val code = regionId.substringBefore('-')
+            countries = countries.map {
+                if (it.countryCode.equals(code, ignoreCase = true)) {
+                    it.copy(numVisits = (it.numVisits + change).coerceAtLeast(0))
+                } else {
+                    it
+                }
             }
         }
+        showCountries()
     }
 
     override suspend fun markRegionVisited(regionId: String): Either<ApiResponse, VisitedRegion> {
         return try {
             val visited = networkDataSource.markRegionVisited(regionId).toDomainModel()
-            // Add it to the cached list rather than refetching: the country screen reads this flow
-            // and the tick should follow the tap, not a round trip.
-            val wasVisited = _visitedRegionsFlow.value.any { it.regionId == regionId }
-            _visitedRegionsFlow.value = _visitedRegionsFlow.value
-                .filterNot { it.regionId == regionId } + visited
-            if (!wasVisited) countVisit(regionId, +1)
+            showTick(regionId, visited)
             Either.Right(visited)
         } catch (e: HttpException) {
             logger.e { "HTTP Error marking region visited: ${e.code}" }
@@ -217,9 +262,7 @@ class CountriesRepositoryImpl(
     override suspend fun unmarkRegionVisited(regionId: String): Either<ApiResponse, Unit> {
         return try {
             networkDataSource.unmarkRegionVisited(regionId)
-            val wasVisited = _visitedRegionsFlow.value.any { it.regionId == regionId }
-            _visitedRegionsFlow.value = _visitedRegionsFlow.value.filterNot { it.regionId == regionId }
-            if (wasVisited) countVisit(regionId, -1)
+            showTick(regionId, null)
             Either.Right(Unit)
         } catch (e: HttpException) {
             logger.e { "HTTP Error removing visited region: ${e.code}" }

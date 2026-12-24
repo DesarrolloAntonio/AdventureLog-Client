@@ -2,13 +2,15 @@ package com.desarrollodroide.adventurelog.core.domain.usecase
 
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
+import com.desarrollodroide.adventurelog.core.domain.repository.CollectionsRepository
 import com.desarrollodroide.adventurelog.core.domain.repository.LocationsRepository
 import com.desarrollodroide.adventurelog.core.model.Location
 import com.desarrollodroide.adventurelog.core.model.Category
 import com.desarrollodroide.adventurelog.core.model.VisitFormData
 
 class CreateLocationUseCase(
-    private val locationsRepository: LocationsRepository
+    private val locationsRepository: LocationsRepository,
+    private val collectionsRepository: CollectionsRepository
 ) {
     suspend operator fun invoke(
         name: String,
@@ -59,7 +61,11 @@ class CreateLocationUseCase(
                     is ApiResponse.InvalidCredentials -> Either.Left("Session expired. Please log in again.")
                 }
             }
-            is Either.Right -> Either.Right(result.value)
+            is Either.Right -> {
+                // A trip's card says how many places it holds, from a list that knows nothing of this one.
+                if (collectionIds.isNotEmpty()) collectionsRepository.refreshCollections()
+                Either.Right(result.value)
+            }
         }
     }
 }

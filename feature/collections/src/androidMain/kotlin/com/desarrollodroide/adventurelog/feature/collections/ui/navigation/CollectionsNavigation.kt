@@ -1,25 +1,16 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.navigation
 
+import com.desarrollodroide.adventurelog.feature.ui.components.LoadFailed
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
@@ -40,6 +31,7 @@ import org.koin.core.parameter.parametersOf
 import com.desarrollodroide.adventurelog.core.model.Note
 import com.desarrollodroide.adventurelog.core.model.Checklist
 import com.desarrollodroide.adventurelog.core.model.Lodging
+import com.desarrollodroide.adventurelog.feature.ui.components.snackbarPlace
 
 /**
  * Navigator interface for Collections feature
@@ -76,7 +68,9 @@ fun NavGraphBuilder.collectionsScreen(
     // Outside the shell - a collection opened from a place's page, on the root graph - no app bar
     // names the collection or offers a way back, and nothing keeps the content off the status bar.
     // The screen then draws its own title row and stays below the status bar.
-    standalone: Boolean = false
+    standalone: Boolean = false,
+    /** For the add and edit forms. */
+    formModifier: Modifier = Modifier
 ) {
     val json = Json {
         ignoreUnknownKeys = true
@@ -208,7 +202,7 @@ fun NavGraphBuilder.collectionsScreen(
             }
         }
         
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = formModifier.fillMaxSize()) {
             if (uiState.isLoading) {
                 LoadingIndicator(
                     modifier = Modifier.align(Alignment.Center)
@@ -228,7 +222,7 @@ fun NavGraphBuilder.collectionsScreen(
             
             SnackbarHost(
                 hostState = snackbarHostState,
-                modifier = Modifier.align(Alignment.BottomCenter)
+                modifier = Modifier.align(Alignment.BottomCenter).snackbarPlace()
             )
         }
     }
@@ -267,14 +261,13 @@ fun NavGraphBuilder.collectionsScreen(
             }
         }
         
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = formModifier.fillMaxSize()) {
             val loadError = uiState.loadError
             if (loadError != null) {
                 LoadFailed(
                     message = loadError,
                     onGoBack = { navigator.navigateBack() },
-                    onRetry = viewModel::retryLoad,
-                    modifier = Modifier.align(Alignment.Center)
+                    onRetry = viewModel::retryLoad
                 )
             } else if (uiState.initialData == null) {
                 // No form until the collection is in hand: an empty one could be saved over it.
@@ -296,23 +289,8 @@ fun NavGraphBuilder.collectionsScreen(
             
             SnackbarHost(
                 hostState = snackbarHostState,
-                modifier = Modifier.align(Alignment.BottomCenter)
+                modifier = Modifier.align(Alignment.BottomCenter).snackbarPlace()
             )
-        }
-    }
-}
-
-@Composable
-private fun LoadFailed(message: String, onGoBack: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(text = message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onGoBack) { Text("Go back") }
-            Button(onClick = onRetry) { Text("Try again") }
         }
     }
 }

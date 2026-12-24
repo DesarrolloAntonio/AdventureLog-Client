@@ -52,6 +52,8 @@ fun LocationSearchModal(
     onLocationSelected: (GeocodeSearchResult) -> Unit,
     searchResults: List<GeocodeSearchResult>,
     isSearching: Boolean,
+    /** Why the search brought nothing. This is a window over the screen, whose own messages it hides. */
+    error: String? = null,
     modifier: Modifier = Modifier
 ) {
     var searchQuery by remember { mutableStateOf("") }
@@ -119,6 +121,13 @@ fun LocationSearchModal(
                         ) {
                             LoadingIndicator()
                         }
+                    } else if (error != null && searchQuery.length > 2) {
+                        LoadFailed(
+                            message = error,
+                            onRetry = { onSearch(searchQuery) },
+                            onGoBack = null,
+                            modifier = Modifier.weight(1f)
+                        )
                     } else {
                         LazyColumn(
                             modifier = Modifier

@@ -54,12 +54,27 @@ data class SearchHitDTO(
     val subtitle: String = "",
 
     @SerialName("url")
-    val url: String = ""
+    val url: String = "",
+
+    /** What the kinds have of their own. Only the trip of a stay, transport, note or checklist is read. */
+    @SerialName("meta")
+    val meta: SearchHitMetaDTO? = null
+)
+
+@Serializable
+data class SearchHitMetaDTO(
+    @SerialName("collection_id")
+    val collectionId: String? = null,
+
+    @SerialName("collection_name")
+    val collectionName: String? = null
 )
 
 fun SearchHitDTO.toDomainModel(): SearchHit = SearchHit(
     id = id,
     type = type,
     title = title,
-    subtitle = subtitle
+    subtitle = subtitle,
+    collectionId = meta?.collectionId,
+    collectionName = meta?.collectionName
 )

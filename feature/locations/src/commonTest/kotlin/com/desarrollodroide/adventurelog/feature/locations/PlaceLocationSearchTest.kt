@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.feature.locations
 
+import com.desarrollodroide.adventurelog.core.testing.CollectionsRepositoryStub
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.usecase.CreateCategoryUseCase
@@ -60,7 +61,7 @@ class PlaceLocationSearchTest {
         val places = object : LocationsRepositoryStub() {}
         val images = object : ImagesRepositoryStub() {}
         return AddEditAdventureViewModel(
-            createLocationUseCase = CreateLocationUseCase(places),
+            createLocationUseCase = CreateLocationUseCase(places, object : CollectionsRepositoryStub() {}),
             updateLocationUseCase = UpdateLocationUseCase(places),
             getLocationUseCase = GetLocationUseCase(places),
             getCategoriesUseCase = GetCategoriesUseCase(object : CategoriesRepositoryStub() {

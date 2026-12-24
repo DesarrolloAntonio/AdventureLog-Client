@@ -1,5 +1,8 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation
 
+import com.desarrollodroide.adventurelog.feature.ui.components.formSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.desarrollodroide.adventurelog.feature.ui.components.LoadFailed
 import com.desarrollodroide.adventurelog.feature.ui.components.FormActionBar
 import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
 import com.desarrollodroide.adventurelog.feature.ui.components.FormHeader
@@ -42,6 +45,7 @@ import com.desarrollodroide.adventurelog.feature.ui.components.PrimaryButton
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
+import com.desarrollodroide.adventurelog.feature.ui.components.snackbarPlace
 
 @Composable
 fun AddEditTransportationScreen(
@@ -87,6 +91,9 @@ fun AddEditTransportationScreen(
             isGeneratingDescription = uiState.isGeneratingDescription,
             locationSearchResults = uiState.locationSearchResults,
             isSearchingLocation = uiState.isSearchingLocation,
+            locationSearchError = uiState.locationSearchError,
+            loadError = uiState.loadError,
+            onRetryLoad = viewModel::retryLoad,
             onSearchLocation = { query ->
                 viewModel.searchLocations(query)
             },
@@ -99,7 +106,7 @@ fun AddEditTransportationScreen(
 
         SnackbarHost(
             hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter)
+            modifier = Modifier.align(Alignment.BottomCenter).snackbarPlace()
         )
     }
 }
@@ -116,31 +123,24 @@ fun AddEditTransportationContent(
     isGeneratingDescription: Boolean,
     locationSearchResults: List<GeocodeSearchResult> = emptyList(),
     isSearchingLocation: Boolean = false,
+    locationSearchError: String? = null,
+    loadError: String? = null,
+    onRetryLoad: () -> Unit = {},
     onSearchLocation: (String) -> Unit = {},
     onClearLocationSearch: () -> Unit = {},
     collectionStart: String? = null,
     collectionEnd: String? = null,
     modifier: Modifier = Modifier
 ) {
-    val initialFormData = remember(existingTransportation) {
-        if (existingTransportation != null) {
-            TransportationFormData.fromTransportation(existingTransportation)
-        } else {
-            TransportationFormData()
-        }
-    }
-    var formData by remember(existingTransportation) { mutableStateOf(initialFormData) }
     // Full screen on a phone, as the canvas draws its forms: Close at the top, no app bars.
     HideShellChrome()
-    val leave = rememberDiscardGuard(
-        hasChanges = formData != initialFormData,
-        thing = "transport",
-        isEditing = isEditMode,
-        onLeave = onNavigateBack
-    )
 
     if (isEditMode && existingTransportation == null) {
         // Editing needs the record from the server; without it there is no form to save.
+        if (loadError != null) {
+            LoadFailed(message = loadError, onRetry = onRetryLoad, onGoBack = onNavigateBack, modifier = modifier)
+            return
+        }
         Box(
             modifier = modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
@@ -149,6 +149,25 @@ fun AddEditTransportationContent(
         }
         return
     }
+
+    val initialFormData = remember(existingTransportation) {
+        if (existingTransportation != null) {
+            TransportationFormData.fromTransportation(existingTransportation)
+        } else {
+            TransportationFormData()
+        }
+    }
+    // Saveable, as the place form's: what was typed comes back after the system closes the app. Below
+    // the wait above, or the form's first drawing, with no transport yet, would use it up.
+    var formData by rememberSaveable(existingTransportation?.id, stateSaver = formSaver(TransportationFormData.serializer())) {
+        mutableStateOf(initialFormData)
+    }
+    val leave = rememberDiscardGuard(
+        hasChanges = formData != initialFormData,
+        thing = "transport",
+        isEditing = isEditMode,
+        onLeave = onNavigateBack
+    )
 
     // A form is the clearest case for the content column: a text field drawn 1200dp wide is a
     // box the length of the screen holding a place name, and the eye loses the line it is on.
@@ -193,6 +212,7 @@ fun AddEditTransportationContent(
                 onFormDataChange = { formData = it },
                 locationSearchResults = locationSearchResults,
                 isSearchingLocation = isSearchingLocation,
+                locationSearchError = locationSearchError,
                 onSearchLocation = onSearchLocation,
                 onClearLocationSearch = onClearLocationSearch
             )
