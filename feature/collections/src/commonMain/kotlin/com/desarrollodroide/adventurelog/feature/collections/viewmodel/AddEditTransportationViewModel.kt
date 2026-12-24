@@ -26,11 +26,15 @@ data class AddEditTransportationUiState(
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,
     val errorMessage: String? = null,
+    /** The transport being edited could not be read. There is no form until it is. */
+    val loadError: String? = null,
     val existingTransportation: Transportation? = null,
     val transportationTypes: List<String> = TransportationFormData.getDefaultTransportationTypes(),
     val isGeneratingDescription: Boolean = false,
     val locationSearchResults: List<GeocodeSearchResult> = emptyList(),
     val isSearchingLocation: Boolean = false,
+    /** Why the last search brought nothing, when it was not that there is nothing. */
+    val locationSearchError: String? = null,
     /** The collection's own dates, for "Constrain to collection dates"; null when it has none. */
     val collectionStart: String? = null,
     val collectionEnd: String? = null
@@ -83,15 +87,13 @@ class AddEditTransportationViewModel(
     }
     
     private fun loadTransportation(transportationId: String) {
-        _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
+        _uiState.value = _uiState.value.copy(isLoading = true, loadError = null)
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
-            
             when (val result = getTransportationUseCase(transportationId)) {
                 is Either.Left -> {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        errorMessage = "Failed to load transportation: ${result.value}"
+                        loadError = result.value
                     )
                 }
                 is Either.Right -> {
@@ -228,7 +230,8 @@ class AddEditTransportationViewModel(
         if (query.isBlank()) {
             _uiState.value = _uiState.value.copy(
                 locationSearchResults = emptyList(),
-                isSearchingLocation = false
+                isSearchingLocation = false,
+                locationSearchError = null
             )
             return
         }
@@ -237,7 +240,7 @@ class AddEditTransportationViewModel(
         // "No results found" for a query that was never sent.
         _uiState.value = _uiState.value.copy(
             isSearchingLocation = true,
-            errorMessage = null
+            locationSearchError = null
         )
         searchJob = viewModelScope.launch {
             delay(LOCATION_SEARCH_DEBOUNCE_MS)
@@ -247,7 +250,7 @@ class AddEditTransportationViewModel(
                     _uiState.value = _uiState.value.copy(
                         isSearchingLocation = false,
                         locationSearchResults = emptyList(),
-                        errorMessage = result.value
+                        locationSearchError = result.value
                     )
                 }
                 is Either.Right -> {
@@ -264,7 +267,8 @@ class AddEditTransportationViewModel(
         searchJob?.cancel()
         _uiState.value = _uiState.value.copy(
             locationSearchResults = emptyList(),
-            isSearchingLocation = false
+            isSearchingLocation = false,
+            locationSearchError = null
         )
     }
     

@@ -53,6 +53,22 @@ struct MapScreen: View {
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
+                .overlay {
+                    // Without it a map that failed to load looked like one with no places on it.
+                    if let error = state?.error {
+                        ContentUnavailableView {
+                            Label("Couldn't load your places", systemImage: "wifi.exclamationmark")
+                        } description: {
+                            Text(error)
+                        } actions: {
+                            Button("Try again") { vm.refresh() }.buttonStyle(.glassProminent)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.vertical, 24)
+                        .glassEffect(.regular, in: .rect(cornerRadius: 28))
+                        .padding(.horizontal, 32)
+                    }
+                }
                 .overlay(alignment: .top) {
                     // The bar's row: the filters on the left, the map style on the right, and under
                     // it the way back to where the user is.

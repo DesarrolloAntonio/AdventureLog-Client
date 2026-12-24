@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation
 
+import com.desarrollodroide.adventurelog.feature.ui.components.LoadFailed
 import com.desarrollodroide.adventurelog.feature.ui.components.FormActionBar
 import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
 import com.desarrollodroide.adventurelog.feature.ui.components.FormHeader
@@ -87,6 +88,9 @@ fun AddEditTransportationScreen(
             isGeneratingDescription = uiState.isGeneratingDescription,
             locationSearchResults = uiState.locationSearchResults,
             isSearchingLocation = uiState.isSearchingLocation,
+            locationSearchError = uiState.locationSearchError,
+            loadError = uiState.loadError,
+            onRetryLoad = viewModel::retryLoad,
             onSearchLocation = { query ->
                 viewModel.searchLocations(query)
             },
@@ -116,6 +120,9 @@ fun AddEditTransportationContent(
     isGeneratingDescription: Boolean,
     locationSearchResults: List<GeocodeSearchResult> = emptyList(),
     isSearchingLocation: Boolean = false,
+    locationSearchError: String? = null,
+    loadError: String? = null,
+    onRetryLoad: () -> Unit = {},
     onSearchLocation: (String) -> Unit = {},
     onClearLocationSearch: () -> Unit = {},
     collectionStart: String? = null,
@@ -141,6 +148,10 @@ fun AddEditTransportationContent(
 
     if (isEditMode && existingTransportation == null) {
         // Editing needs the record from the server; without it there is no form to save.
+        if (loadError != null) {
+            LoadFailed(message = loadError, onRetry = onRetryLoad, onGoBack = onNavigateBack, modifier = modifier)
+            return
+        }
         Box(
             modifier = modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
@@ -193,6 +204,7 @@ fun AddEditTransportationContent(
                 onFormDataChange = { formData = it },
                 locationSearchResults = locationSearchResults,
                 isSearchingLocation = isSearchingLocation,
+                locationSearchError = locationSearchError,
                 onSearchLocation = onSearchLocation,
                 onClearLocationSearch = onClearLocationSearch
             )

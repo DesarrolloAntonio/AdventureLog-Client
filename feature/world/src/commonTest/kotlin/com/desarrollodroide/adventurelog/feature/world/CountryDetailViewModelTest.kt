@@ -49,9 +49,9 @@ class CountryDetailViewModelTest {
                 Region("ES-MD", "Madrid", "Spain", 1, null, null, 1)
             )
         )
-        override suspend fun getVisitedRegions() = Either.Right(
-            listOf(VisitedRegion(1, "u", "ES-MD", "Madrid", null, null))
-        )
+        var visited: Either<ApiResponse, List<VisitedRegion>> =
+            Either.Right(listOf(VisitedRegion(1, "u", "ES-MD", "Madrid", null, null)))
+        override suspend fun getVisitedRegions() = visited
         override suspend fun getVisitedCities(): Either<ApiResponse, List<VisitedCity>> = Either.Right(emptyList())
         override suspend fun refreshVisitedRegions(): Either<ApiResponse, Pair<Int, Int>> = Either.Right(0 to 0)
         override suspend fun markRegionVisited(regionId: String): Either<ApiResponse, VisitedRegion> {
@@ -84,6 +84,26 @@ class CountryDetailViewModelTest {
         assertEquals(listOf("Madrid", "Valencia"), vm.uiState.value.regions.map { it.region.name })
         assertEquals(1, vm.uiState.value.visitedCount)
         assertEquals("Spain", vm.uiState.value.country?.name)
+    }
+
+    /** Every region came out unticked, as if nobody had been there, and nothing said why. */
+    @Test
+    fun visitsThatCannotBeReadAreAnErrorAndNotAnUnvisitedCountry() = runTest(dispatcher) {
+        val repo = FakeCountries()
+        val visited = repo.visited
+        repo.visited = Either.Left(ApiResponse.IOException)
+        val vm = viewModel(repo)
+        vm.load("ES")
+        testScheduler.advanceUntilIdle()
+
+        assertEquals("Can't reach the server. Check your connection.", vm.uiState.value.error)
+        assertTrue(vm.uiState.value.regions.isEmpty())
+
+        repo.visited = visited
+        vm.retry()
+        testScheduler.advanceUntilIdle()
+        assertEquals(null, vm.uiState.value.error)
+        assertEquals(1, vm.uiState.value.visitedCount)
     }
 
     @Test

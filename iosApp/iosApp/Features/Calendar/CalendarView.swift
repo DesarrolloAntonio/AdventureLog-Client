@@ -77,7 +77,7 @@ struct CalendarView: View {
             if event.type == "visit" {
                 PlaceView(placeId: event.resourceId, name: event.title)
             } else {
-                TripView(collectionId: event.collectionId ?? event.resourceId, name: event.tripName, subtitle: event.days)
+                TripView(collectionId: event.collectionId ?? "", name: event.tripName, subtitle: event.days)
             }
         }
         .refreshable { vm.load() }
@@ -299,13 +299,15 @@ struct CalendarView: View {
                 let detail = visit
                     ? [event.locationLabel, event.collectionName ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
                     : DayRange(start: Self.day(event.start), end: Self.day(event.end))?.shortText ?? ""
-                Button { opened = event } label: {
-                    EventRow(icon: visit ? "mappin" : "rectangle.stack", tone: visit ? .coral : .teal,
-                             title: event.title, detail: detail.isEmpty ? (visit ? "Visit" : "Trip") : detail,
-                             trailing: showDate ? date?.formatted(.dateTime.day().month(.abbreviated)) : nil,
-                             last: index == list.count - 1)
+                let row = EventRow(icon: visit ? "mappin" : "rectangle.stack", tone: visit ? .coral : .teal,
+                                   title: event.title, detail: detail.isEmpty ? (visit ? "Visit" : "Trip") : detail,
+                                   trailing: showDate ? date?.formatted(.dateTime.day().month(.abbreviated)) : nil,
+                                   last: index == list.count - 1, opens: event.opens)
+                if event.opens {
+                    Button { opened = event } label: { row }.buttonStyle(.plain)
+                } else {
+                    row
                 }
-                .buttonStyle(.plain)
             }
         }
         .mistCard()
@@ -320,6 +322,7 @@ private struct EventRow: View {
     let detail: String
     let trailing: String?
     let last: Bool
+    var opens = true
 
     var body: some View {
         HStack(spacing: 12) {
@@ -332,7 +335,9 @@ private struct EventRow: View {
             if let trailing {
                 Text(trailing).font(.footnote.weight(.semibold)).foregroundStyle(Theme.faint)
             }
-            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.glyph)
+            if opens {
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.glyph)
+            }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)

@@ -2,8 +2,10 @@ package com.desarrollodroide.adventurelog.core.data
 
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.repository.TransportationRepository
+import com.desarrollodroide.adventurelog.core.domain.usecase.CANT_REACH_SERVER
 import com.desarrollodroide.adventurelog.core.model.Transportation
 import com.desarrollodroide.adventurelog.core.network.datasource.AdventureLogNetwork
+import kotlinx.io.IOException
 
 class TransportationRepositoryImpl(
     private val networkDataSource: AdventureLogNetwork
@@ -58,7 +60,7 @@ class TransportationRepositoryImpl(
             )
             Either.Right(transportation)
         } catch (e: Exception) {
-            Either.Left(e.message ?: "Failed to create transportation")
+            Either.Left(e.reason("Failed to create transportation"))
         }
     }
     
@@ -113,7 +115,7 @@ class TransportationRepositoryImpl(
             )
             Either.Right(transportation)
         } catch (e: Exception) {
-            Either.Left(e.message ?: "Failed to update transportation")
+            Either.Left(e.reason("Failed to update transportation"))
         }
     }
     
@@ -122,7 +124,7 @@ class TransportationRepositoryImpl(
             val transportation = networkDataSource.getTransportation(transportationId)
             Either.Right(transportation)
         } catch (e: Exception) {
-            Either.Left(e.message ?: "Failed to get transportation")
+            Either.Left(e.reason("Failed to get transportation"))
         }
     }
     
@@ -131,7 +133,10 @@ class TransportationRepositoryImpl(
             networkDataSource.deleteTransportation(transportationId)
             Either.Right(Unit)
         } catch (e: Exception) {
-            Either.Left(e.message ?: "Failed to delete transportation")
+            Either.Left(e.reason("Failed to delete transportation"))
         }
     }
+
+    private fun Exception.reason(otherwise: String): String =
+        if (this is IOException) CANT_REACH_SERVER else message ?: otherwise
 }

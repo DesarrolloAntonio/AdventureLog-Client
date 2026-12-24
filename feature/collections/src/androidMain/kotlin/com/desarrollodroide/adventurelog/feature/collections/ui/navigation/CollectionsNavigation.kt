@@ -1,25 +1,16 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.navigation
 
+import com.desarrollodroide.adventurelog.feature.ui.components.LoadFailed
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
@@ -275,8 +266,7 @@ fun NavGraphBuilder.collectionsScreen(
                 LoadFailed(
                     message = loadError,
                     onGoBack = { navigator.navigateBack() },
-                    onRetry = viewModel::retryLoad,
-                    modifier = Modifier.align(Alignment.Center)
+                    onRetry = viewModel::retryLoad
                 )
             } else if (uiState.initialData == null) {
                 // No form until the collection is in hand: an empty one could be saved over it.
@@ -300,21 +290,6 @@ fun NavGraphBuilder.collectionsScreen(
                 hostState = snackbarHostState,
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
-        }
-    }
-}
-
-@Composable
-private fun LoadFailed(message: String, onGoBack: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(text = message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onGoBack) { Text("Go back") }
-            Button(onClick = onRetry) { Text("Try again") }
         }
     }
 }

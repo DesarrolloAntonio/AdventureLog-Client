@@ -72,7 +72,7 @@ class AdventureDetailViewModelTest {
         private val share: Either<ApiResponse, ByteArray> = Either.Right(ByteArray(4)),
         listCopy: Location? = null,
         /** What the server answers for the place; it answers only once this completes. */
-        val server: CompletableDeferred<Either<ApiResponse, Location>> = CompletableDeferred(),
+        var server: CompletableDeferred<Either<ApiResponse, Location>> = CompletableDeferred(),
     ) : LocationsRepositoryStub() {
         var serverReads = 0
 
@@ -124,6 +124,27 @@ class AdventureDetailViewModelTest {
         testScheduler.advanceUntilIdle()
 
         assertEquals(LocationState.Success(listCopy), vm.locationState.value)
+        // It can lack attachments and anything changed since, and nothing said so.
+        assertEquals("Can't reach the server. Check your connection.", vm.staleMessage.value)
+    }
+
+    @Test
+    fun aPlaceReadAgainStaysOnScreenAndSaysWhenItCouldNotBeRefreshed() = runTest(dispatcher) {
+        val repo = Repo(server = CompletableDeferred(Either.Right(wholePlace)))
+        val vm = viewModel(FakeHandoff(), repo)
+        vm.loadLocation(wholePlace.id)
+        testScheduler.advanceUntilIdle()
+        assertNull(vm.staleMessage.value)
+
+        repo.server = CompletableDeferred()
+        vm.loadLocation(wholePlace.id)
+        testScheduler.advanceUntilIdle()
+        assertEquals(LocationState.Success(wholePlace), vm.locationState.value)
+
+        repo.server.complete(Either.Left(ApiResponse.IOException))
+        testScheduler.advanceUntilIdle()
+        assertEquals(LocationState.Success(wholePlace), vm.locationState.value)
+        assertEquals("Can't reach the server. Check your connection.", vm.staleMessage.value)
     }
 
     @Test

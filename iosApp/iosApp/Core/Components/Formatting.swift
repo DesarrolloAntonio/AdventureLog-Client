@@ -14,6 +14,10 @@ extension CalendarEvent {
     /// The entry's own days, under the trip's title from the first frame. A subtitle that only
     /// arrives with the trip grows the large title late, and the back button lands on it.
     var days: String { DayRange(start: start, end: end)?.shortText ?? "" }
+
+    /// Whether there is a page to open for it, as Android decides: a stay or a journey in no trip
+    /// has none, and opened a trip that did not exist.
+    var opens: Bool { target() != nil }
 }
 
 /// Dates as the canvas writes them, in the reader's locale: "5 – 9 September", "28 August – 3 September".

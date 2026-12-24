@@ -65,7 +65,9 @@ fun ManageCategoriesDialog(
     onAddCategory: (name: String, icon: String) -> Unit,
     onEditCategory: (categoryId: String, name: String, icon: String) -> Unit,
     onDeleteCategory: (String) -> Unit,
-    onRetryLoadCategories: () -> Unit
+    onRetryLoadCategories: () -> Unit,
+    /** Why the last change was not made. */
+    error: String? = null
 ) {
     var showAddCategorySheet by remember { mutableStateOf(false) }
     var categoryToDelete by remember { mutableStateOf<Category?>(null) }
@@ -133,6 +135,16 @@ fun ManageCategoriesDialog(
                         }
                     }
                 }
+            }
+
+            if (error != null) {
+                Text(
+                    text = error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -2,6 +2,7 @@
 
 package com.desarrollodroide.adventurelog.feature.locations.ui.screens.locationsList
 
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.LoadingIndicator
 import com.desarrollodroide.adventurelog.feature.ui.components.shellAppBarExpanded
 import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LocationsViewModel.CategoriesState
@@ -113,6 +114,7 @@ fun LocationListScreen(
     val deleteState by viewModel.deleteState.collectAsStateWithLifecycle()
     val updateCollectionsState by viewModel.updateCollectionsState.collectAsStateWithLifecycle()
     val categoryOperationState by viewModel.categoryOperationState.collectAsStateWithLifecycle()
+    val categoryError = (categoryOperationState as? LocationsViewModel.CategoryOperationState.Error)?.message
 
     var locationToManageCollections by remember { mutableStateOf<Location?>(null) }
     var showSort by remember { mutableStateOf(false) }
@@ -155,7 +157,9 @@ fun LocationListScreen(
                 onRetryLoadCategories = viewModel::retryLoadCategories,
                 onAddCategory = viewModel::createCategory,
                 onUpdateCategory = viewModel::updateCategory,
-                onDeleteCategory = viewModel::deleteCategory
+                onDeleteCategory = viewModel::deleteCategory,
+                categoryError = categoryError,
+                onCategoryErrorSeen = viewModel::clearCategoryOperationState
             )
         }
 
@@ -172,7 +176,11 @@ fun LocationListScreen(
         if (showManageCategories) {
             ManageCategoriesDialog(
                 categoriesState = categoriesState,
-                onDismiss = { showManageCategories = false },
+                onDismiss = {
+                    showManageCategories = false
+                    viewModel.clearCategoryOperationState()
+                },
+                error = categoryError,
                 onAddCategory = viewModel::createCategory,
                 onEditCategory = viewModel::updateCategory,
                 onDeleteCategory = viewModel::deleteCategory,
@@ -290,7 +298,9 @@ fun LocationListScreen(
                 viewModel.clearCategoryOperationState()
             }
 
-            is LocationsViewModel.CategoryOperationState.Error -> {
+            // The categories sheet is a window over this one, so it shows its own; this snackbar was
+            // drawn behind it.
+            is LocationsViewModel.CategoryOperationState.Error -> if (!showManageCategories && !showFilters) {
                 snackbarHostState.showSnackbar("Error: ${state.message}")
                 viewModel.clearCategoryOperationState()
             }
@@ -626,16 +636,7 @@ private fun AdventuresPagingList(
                 }
 
                 is LoadStateError -> item {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = placesLoadErrorMessage(append.error),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
+                    NextPageFailed(append.error, onRetry = { pagingItems.retry() })
                 }
 
                 else -> {}
@@ -689,17 +690,28 @@ private fun PlacesPhotoGrid(
                     }
                 }
                 is LoadStateError -> item(span = { GridItemSpan(maxLineSpan) }) {
-                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = placesLoadErrorMessage(append.error),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
+                    NextPageFailed(append.error, onRetry = { pagingItems.retry() })
                 }
                 else -> {}
             }
         }
+    }
+}
+
+/** The end of the list when the next page did not come. Without a button the rest was out of reach. */
+@Composable
+private fun NextPageFailed(error: Throwable, onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = placesLoadErrorMessage(error),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+            textAlign = TextAlign.Center
+        )
+        TextButton(onClick = onRetry) { Text("Try again") }
     }
 }
 

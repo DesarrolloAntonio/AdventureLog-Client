@@ -234,6 +234,9 @@ class CollectionDetailViewModel(
         }
     }
     
+    /** Seen. Only for a failed reload: with no collection on screen the error is the screen. */
+    fun clearError() = _uiState.update { it.copy(errorMessage = null) }
+
     fun loadCollection(collectionId: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }

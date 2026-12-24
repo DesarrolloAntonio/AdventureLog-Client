@@ -1,5 +1,8 @@
 package com.desarrollodroide.adventurelog.feature.detail.ui.screen
 
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
+import com.desarrollodroide.adventurelog.feature.ui.components.LoadFailed
 import com.desarrollodroide.adventurelog.core.model.tracks
 import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -92,6 +95,19 @@ fun AdventureDetailScreenRoute(
         }
     }
 
+    // What is on screen came from a list, or from before: it can lack a track, a visit, a new name.
+    val staleMessage by viewModel.staleMessage.collectAsStateWithLifecycle()
+    LaunchedEffect(staleMessage) {
+        val reason = staleMessage ?: return@LaunchedEffect
+        val answer = snackbarHostState.showSnackbar(
+            message = "This place may be missing something. $reason",
+            actionLabel = "Try again",
+            duration = SnackbarDuration.Long
+        )
+        viewModel.clearStaleMessage()
+        if (answer == SnackbarResult.ActionPerformed) viewModel.loadLocation(locationId)
+    }
+
     when (val state = locationState) {
         is LocationState.Loading -> {
             Box(
@@ -139,28 +155,11 @@ fun AdventureDetailScreenRoute(
                 )
             }
         }
-        is LocationState.Error -> {
-            Box(
-                modifier = Modifier.fillMaxSize().padding(16.dp),
-                contentAlignment = androidx.compose.ui.Alignment.Center
-            ) {
-                Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                    Text(
-                        text = "Could not load this place",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = state.message,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Button(onClick = onBackClick) {
-                        Text("Go Back")
-                    }
-                }
-            }
-        }
+        is LocationState.Error -> LoadFailed(
+            message = "Could not load this place. ${state.message}",
+            onRetry = { viewModel.loadLocation(locationId) },
+            onGoBack = onBackClick.takeIf { showBack }
+        )
     }
 }
 

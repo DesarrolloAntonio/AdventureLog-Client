@@ -1,5 +1,7 @@
 package com.desarrollodroide.adventurelog.feature.settings.ui.components
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,6 +46,8 @@ import androidx.compose.ui.unit.dp
 fun ChangePasswordDialog(
     requiresCurrentPassword: Boolean,
     isSaving: Boolean,
+    /** Why the server refused the last try. */
+    error: String? = null,
     onDismiss: () -> Unit,
     onConfirm: (current: String, new: String) -> Unit
 ) {
@@ -91,6 +95,14 @@ fun ChangePasswordDialog(
                     isError = mismatch,
                     supportingText = if (mismatch) "The passwords do not match." else null
                 )
+                if (error != null) {
+                    Text(
+                        text = error,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 12.dp)
+                    )
+                }
             }
         },
         confirmButton = {

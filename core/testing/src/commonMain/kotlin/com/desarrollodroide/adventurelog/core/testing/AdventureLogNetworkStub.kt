@@ -127,7 +127,7 @@ abstract class AdventureLogNetworkStub : AdventureLogNetwork {
         defaultCurrency: String?,
         mapStyle: String?
     ): UserDetailsDTO = unused()
-    override suspend fun changePassword(currentPassword: String, newPassword: String): Boolean = unused()
+    override suspend fun changePassword(currentPassword: String, newPassword: String): Unit = unused()
     override suspend fun getMediaUsage(): MediaUsageDTO = unused()
     override suspend fun getEmailAddresses(): List<EmailAddressDTO> = unused()
     override suspend fun addEmailAddress(email: String): Unit = unused()

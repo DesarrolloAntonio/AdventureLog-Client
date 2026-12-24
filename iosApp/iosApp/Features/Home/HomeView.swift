@@ -76,7 +76,7 @@ struct HomeView: View {
             if event.type == "visit" {
                 PlaceView(placeId: event.resourceId, name: event.title)
             } else {
-                TripView(collectionId: event.collectionId ?? event.resourceId, name: event.tripName, subtitle: event.days)
+                TripView(collectionId: event.collectionId ?? "", name: event.tripName, subtitle: event.days)
             }
         }
         .sheet(item: $addingTo) { trip in PlaceFormView(intoCollectionId: trip.id) { vm.refreshDashboard() } }
@@ -167,10 +167,15 @@ struct HomeView: View {
                     header("Coming up", "See all") { showCalendar = true }
                     VStack(spacing: 0) {
                         ForEach(shown) { entry in
-                            Button {
-                                if let t = entry.trip { openTrip = t } else if let e = entry.event { openEvent = e }
-                            } label: { ComingUpRow(entry: entry, last: entry.id == shown.last?.id) }
-                            .buttonStyle(.plain)
+                            let row = ComingUpRow(entry: entry, last: entry.id == shown.last?.id)
+                            if entry.opens {
+                                Button {
+                                    if let t = entry.trip { openTrip = t } else if let e = entry.event { openEvent = e }
+                                } label: { row }
+                                .buttonStyle(.plain)
+                            } else {
+                                row
+                            }
                         }
                     }
                     .mistCard()
@@ -368,6 +373,7 @@ struct HomeComingUp: Identifiable {
     var end: String?
     var trip: UltraSlimCollection?
     var event: CalendarEvent?
+    var opens: Bool { trip != nil || event?.opens == true }
 
     static func entries(_ d: Dashboard, featuredId: String?) -> [HomeComingUp] {
         let trips = d.activeTrip != nil ? d.upcomingTrips : Array(d.upcomingTrips.dropFirst())
@@ -465,8 +471,10 @@ private struct ComingUpRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.glyph)
-                .accessibilityHidden(true)
+            if entry.opens {
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.glyph)
+                    .accessibilityHidden(true)
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 12)

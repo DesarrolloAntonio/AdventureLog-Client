@@ -21,6 +21,7 @@ struct PlacesView: View {
     @State private var sheet: Sheet?
     @State private var creating = false
     @State private var message: String?
+    @State private var deleteError: String?
     @State private var deleting: Location?
     @State private var managing: Location?
     @State private var opened: Location?
@@ -110,6 +111,9 @@ struct PlacesView: View {
         .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { vm.clearActionMessage() } })) {
             Button("OK", role: .cancel) {}
         }
+        .alert(deleteError ?? "", isPresented: Binding(get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) {
+            Button("OK", role: .cancel) {}
+        }
         .confirmationDialog(
             "Delete \(deleting?.name ?? "")?",
             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
@@ -151,9 +155,14 @@ struct PlacesView: View {
         .task {
             // A deleted place leaves the list at once; the totals follow, here and on Home.
             for await d in vm.deleteState {
-                if case .success = onEnum(of: d) {
+                switch onEnum(of: d) {
+                case .success:
                     NotificationCenter.default.post(name: .placeSaved, object: nil)
                     vm.clearDeleteState()
+                case .error(let e):
+                    deleteError = e.message
+                    vm.clearDeleteState()
+                default: break
                 }
             }
         }

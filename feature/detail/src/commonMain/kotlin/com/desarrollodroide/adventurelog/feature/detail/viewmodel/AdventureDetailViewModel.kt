@@ -44,6 +44,12 @@ class AdventureDetailViewModel(
     private val _openingAttachmentId = MutableStateFlow<String?>(null)
     val openingAttachmentId: StateFlow<String?> = _openingAttachmentId.asStateFlow()
 
+    /** The page is an older or shorter copy: the server could not be read. Null when it is up to date. */
+    private val _staleMessage = MutableStateFlow<String?>(null)
+    val staleMessage: StateFlow<String?> = _staleMessage.asStateFlow()
+
+    fun clearStaleMessage() { _staleMessage.value = null }
+
     private val _locationState = MutableStateFlow<LocationState>(LocationState.Loading)
     val locationState: StateFlow<LocationState> = _locationState.asStateFlow()
 
@@ -85,7 +91,11 @@ class AdventureDetailViewModel(
         viewModelScope.launch {
             val listCopy = getLocationUseCase.listCopy(locationId)
             getLocationUseCase.clearSelectedLocation()
-            _locationState.value = listCopy?.let { LocationState.Success(it) } ?: LocationState.Loading
+            // Read again, the page keeps showing the place it has while the server answers.
+            val onScreen = (_locationState.value as? LocationState.Success)?.location?.takeIf { it.id == locationId }
+            val copy = listCopy ?: onScreen
+            _locationState.value = copy?.let { LocationState.Success(it) } ?: LocationState.Loading
+            _staleMessage.value = null
 
             when (val result = getLocationUseCase(locationId, fromServer = true)) {
                 is Either.Right -> {
@@ -94,8 +104,9 @@ class AdventureDetailViewModel(
                 }
                 is Either.Left -> {
                     logger.e { "Could not read location $locationId: ${result.value}" }
-                    // With the list's copy on screen, a failed read leaves it there.
-                    if (listCopy == null) _locationState.value = LocationState.Error(result.value)
+                    // With a copy on screen, a failed read leaves it there and says it is one.
+                    if (copy == null) _locationState.value = LocationState.Error(result.value)
+                    else _staleMessage.value = result.value
                 }
             }
         }

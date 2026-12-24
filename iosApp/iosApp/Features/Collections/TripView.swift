@@ -64,6 +64,11 @@ struct TripView: View {
             VStack(alignment: .leading, spacing: 0) {
                 heading
                 if let collection = state.collection {
+                    // A reload that failed, after a change here or a pull.
+                    if let reason = state.errorMessage {
+                        StaleNotice(title: "Couldn't refresh this trip", reason: reason) { vm.loadCollection(collectionId: collectionId) }
+                            .padding(.bottom, 16)
+                    }
                     TripHeader(collection: collection).padding(.bottom, 18)
                     // Five views, as on Android and the web: more than a segmented control holds.
                     ChoiceChips(
