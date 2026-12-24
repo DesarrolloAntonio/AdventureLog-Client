@@ -1,5 +1,7 @@
 package com.desarrollodroide.adventurelog.feature.collections.viewmodel
 
+import kotlinx.serialization.Serializable
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.desarrollodroide.adventurelog.core.common.Either
@@ -12,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+@Serializable
 data class NoteFormState(
     val name: String = "",
     val content: String = "",
@@ -29,10 +32,13 @@ data class NoteFormState(
 
 class AddEditNoteViewModel(
     private val saveNoteUseCase: SaveNoteUseCase,
-    private val getCollectionItemUseCase: GetCollectionItemUseCase
+    private val getCollectionItemUseCase: GetCollectionItemUseCase,
+    savedStateHandle: SavedStateHandle = SavedStateHandle()
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(NoteFormState())
+    private val draft = FormDraft(savedStateHandle, NoteFormState.serializer())
+
+    private val _state = MutableStateFlow(draft.restore() ?: NoteFormState())
     val state: StateFlow<NoteFormState> = _state.asStateFlow()
 
     private var noteId: String? = null
@@ -65,11 +71,26 @@ class AddEditNoteViewModel(
                         content = note.content.orEmpty(),
                         date = note.date?.substringBefore('T').orEmpty(),
                         isPublic = note.isPublic
-                    ).also { asLoaded = it }
+                    ).let(::opened)
                 }
             }
         }
     }
+
+    /** What to show of a note just read: itself, or the changes made to it before the system closed the app. */
+    private fun opened(read: NoteFormState): NoteFormState {
+        asLoaded = read
+        return draft.restore() ?: read
+    }
+
+    private fun type(change: (NoteFormState) -> NoteFormState) {
+        _state.update(change)
+        draft.keep(_state.value.typed())
+    }
+
+    /** Only what the person typed: the flags that say what the screen is doing are not part of it. */
+    private fun NoteFormState.typed() =
+        copy(isSaving = false, isLoading = false, loadError = null, error = null, saved = false)
 
     fun retryLoad(collectionId: String) {
         val id = noteId ?: return
@@ -77,10 +98,10 @@ class AddEditNoteViewModel(
         load(collectionId, id)
     }
 
-    fun onNameChange(value: String) = _state.update { it.copy(name = value) }
-    fun onContentChange(value: String) = _state.update { it.copy(content = value) }
-    fun onDateChange(value: String) = _state.update { it.copy(date = value) }
-    fun onPublicChange(value: Boolean) = _state.update { it.copy(isPublic = value) }
+    fun onNameChange(value: String) = type { it.copy(name = value) }
+    fun onContentChange(value: String) = type { it.copy(content = value) }
+    fun onDateChange(value: String) = type { it.copy(date = value) }
+    fun onPublicChange(value: Boolean) = type { it.copy(isPublic = value) }
     fun clearError() = _state.update { it.copy(error = null) }
 
     fun save(collectionId: String) {

@@ -85,15 +85,16 @@ val collectionsModule = module {
         )
     }
 
+    // ViewModel definitions hand these the SavedStateHandle that what is typed is kept in.
     viewModel {
-        AddEditNoteViewModel(saveNoteUseCase = get(), getCollectionItemUseCase = get())
+        AddEditNoteViewModel(saveNoteUseCase = get(), getCollectionItemUseCase = get(), savedStateHandle = get())
     }
 
     viewModel {
-        AddEditChecklistViewModel(saveChecklistUseCase = get(), getCollectionItemUseCase = get())
+        AddEditChecklistViewModel(saveChecklistUseCase = get(), getCollectionItemUseCase = get(), savedStateHandle = get())
     }
 
     viewModel {
-        AddEditLodgingViewModel(saveLodgingUseCase = get(), getCollectionItemUseCase = get())
+        AddEditLodgingViewModel(saveLodgingUseCase = get(), getCollectionItemUseCase = get(), savedStateHandle = get())
     }
 }
