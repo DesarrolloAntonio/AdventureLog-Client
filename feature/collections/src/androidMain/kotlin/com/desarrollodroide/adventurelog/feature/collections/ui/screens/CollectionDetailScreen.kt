@@ -112,6 +112,7 @@ import com.desarrollodroide.adventurelog.feature.ui.components.MarkdownText
 import com.desarrollodroide.adventurelog.feature.ui.components.MetaChip
 import com.desarrollodroide.adventurelog.feature.ui.components.PlaceRow
 import com.desarrollodroide.adventurelog.feature.ui.components.SegmentedListDefaults
+import com.desarrollodroide.adventurelog.feature.ui.components.snackbarPlace
 import com.desarrollodroide.adventurelog.feature.ui.di.LocalImageLoader
 import com.desarrollodroide.adventurelog.feature.ui.session.rememberCurrentUserId
 import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
@@ -373,7 +374,7 @@ fun CollectionDetailScreen(
 
         SnackbarHost(
             hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter)
+            modifier = Modifier.align(Alignment.BottomCenter).snackbarPlace()
         )
     }
     

@@ -63,6 +63,7 @@ import com.desarrollodroide.adventurelog.feature.ui.components.ImagesSection
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.components.LocationSection
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.components.TagsSection
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.data.LocationFormData
+import com.desarrollodroide.adventurelog.feature.ui.components.snackbarPlace
 import com.desarrollodroide.adventurelog.feature.ui.data.ImageFormData
 import com.desarrollodroide.adventurelog.feature.ui.data.ImageType
 import com.desarrollodroide.adventurelog.feature.locations.viewmodel.AddEditAdventureViewModel
@@ -158,7 +159,7 @@ fun AddEditLocationScreen(
 
         SnackbarHost(
             hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter)
+            modifier = Modifier.align(Alignment.BottomCenter).snackbarPlace()
         )
     }
 }

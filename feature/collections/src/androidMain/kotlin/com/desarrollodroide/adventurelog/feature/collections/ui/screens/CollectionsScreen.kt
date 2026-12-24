@@ -69,6 +69,7 @@ import app.cash.paging.compose.collectAsLazyPagingItems
 import app.cash.paging.compose.itemKey
 import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
 import com.desarrollodroide.adventurelog.core.model.ownedBy
+import com.desarrollodroide.adventurelog.feature.ui.components.snackbarPlace
 import com.desarrollodroide.adventurelog.feature.ui.session.rememberCurrentUserId
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.SlimCollectionItem
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsFilterSheet
@@ -362,7 +363,7 @@ private fun CollectionsContent(
                 )
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { SnackbarHost(snackbarHostState, Modifier.snackbarPlace()) },
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,
         // The bottom bar's Scaffold has already inset this content, but plain padding does not

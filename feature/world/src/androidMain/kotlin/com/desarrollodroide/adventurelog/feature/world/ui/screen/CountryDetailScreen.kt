@@ -14,6 +14,7 @@ import androidx.compose.material3.toShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.desarrollodroide.adventurelog.feature.ui.components.SegmentedListDefaults
+import com.desarrollodroide.adventurelog.feature.ui.components.snackbarPlace
 import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -198,7 +199,7 @@ fun CountryDetailScreen(
 
         SnackbarHost(
             hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter)
+            modifier = Modifier.align(Alignment.BottomCenter).snackbarPlace()
         )
     }
 }
