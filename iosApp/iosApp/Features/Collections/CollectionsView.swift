@@ -16,6 +16,7 @@ struct CollectionsView: View {
     @State private var invites: [CollectionInvite] = []
     @State private var count: Int32 = 0
     @State private var message: String?
+    @State private var deleteError: String?
     /// What the server is rendering (a share image, a PDF, a ZIP) while the phone waits for it.
     @State private var busy: String?
     /// The collection whose "Share with People" sheet is open, with who it is shared with.
@@ -98,6 +99,9 @@ struct CollectionsView: View {
         .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { vm.clearActionMessage() } })) {
             Button("OK", role: .cancel) {}
         }
+        .alert(deleteError ?? "", isPresented: Binding(get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) {
+            Button("OK", role: .cancel) {}
+        }
         .confirmationDialog(
             "Delete \(deleting?.name ?? "")?",
             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
@@ -138,9 +142,14 @@ struct CollectionsView: View {
         .animation(.snappy, value: busy)
         .task {
             for await d in vm.deleteState {
-                if case .success = onEnum(of: d) {
+                switch onEnum(of: d) {
+                case .success:
                     presenter.refresh()
                     vm.clearDeleteState()
+                case .error(let e):
+                    deleteError = e.message
+                    vm.clearDeleteState()
+                default: break
                 }
             }
         }

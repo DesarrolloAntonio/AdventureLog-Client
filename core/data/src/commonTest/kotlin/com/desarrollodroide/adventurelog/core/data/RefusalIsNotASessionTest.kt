@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.core.data
 
+import com.desarrollodroide.adventurelog.core.testing.CollectionsRepositoryStub
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteLocationUseCase
@@ -32,7 +33,7 @@ class RefusalIsNotASessionTest {
         assertEquals(Either.Left(ApiResponse.Forbidden), repository.deleteLocation("owner-place"))
         assertEquals(
             Either.Left("That place belongs to someone else, so it cannot be deleted from here."),
-            DeleteLocationUseCase(repository)("owner-place")
+            DeleteLocationUseCase(repository, object : CollectionsRepositoryStub() {})("owner-place")
         )
     }
 
@@ -41,7 +42,7 @@ class RefusalIsNotASessionTest {
         val repository = AdventuresRepositoryImpl(Server(401))
 
         assertEquals(Either.Left(ApiResponse.InvalidCredentials), repository.deleteLocation("any"))
-        assertEquals(Either.Left("Session expired. Please log in again."), DeleteLocationUseCase(repository)("any"))
+        assertEquals(Either.Left("Session expired. Please log in again."), DeleteLocationUseCase(repository, object : CollectionsRepositoryStub() {})("any"))
     }
 
     @Test

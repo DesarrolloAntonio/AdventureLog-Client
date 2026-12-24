@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.navigation
 
+import androidx.compose.ui.Modifier
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
@@ -16,7 +17,8 @@ interface TransportationsNavigator {
 }
 
 fun NavGraphBuilder.transportationsScreen(
-    navigator: TransportationsNavigator
+    navigator: TransportationsNavigator,
+    modifier: Modifier = Modifier
 ) {
     val json = Json {
         ignoreUnknownKeys = true
@@ -34,6 +36,7 @@ fun NavGraphBuilder.transportationsScreen(
         )
     ) { backStackEntry ->
         AddEditTransportationScreen(
+            modifier = modifier,
             transportationId = null,
             transportation = null,
             collectionId = backStackEntry.savedStateHandle.get<String>("collectionId"),
@@ -64,6 +67,7 @@ fun NavGraphBuilder.transportationsScreen(
         }
 
         AddEditTransportationScreen(
+            modifier = modifier,
             transportationId = transportationId,
             transportation = transportation,
             onNavigateBack = {

@@ -19,6 +19,7 @@ struct PlaceView: View {
     @State private var state: LocationState = LocationState.Loading.shared
     @State private var collections: [UltraSlimCollection] = []
     @State private var message: String?
+    @State private var stale: String?
     @State private var editing = false
     @State private var addingVisit = false
     /// The visit being changed, by id.
@@ -61,6 +62,7 @@ struct PlaceView: View {
         .task { for await s in vm.locationState { state = s } }
         .task { for await c in vm.collections { collections = c } }
         .task { for await m in vm.attachmentMessage { message = m } }
+        .task { for await m in vm.staleMessage { stale = m } }
         .task { for await id in vm.openingAttachmentId { openingAttachment = id } }
         .sheet(isPresented: $editing) {
             PlaceFormView(placeId: placeId) { vm.loadLocation(locationId: placeId) }
@@ -83,6 +85,10 @@ struct PlaceView: View {
 
     private func content(_ place: Location) -> some View {
             VStack(alignment: .leading, spacing: 0) {
+                if let stale {
+                    StaleNotice(title: "Couldn't refresh this place", reason: stale) { vm.loadLocation(locationId: placeId) }
+                        .padding(.bottom, 14)
+                }
                 tags(place)
 
                 if !place.images.isEmpty {

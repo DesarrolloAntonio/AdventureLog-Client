@@ -67,7 +67,9 @@ fun LocationsFilterBottomSheet(
     onRetryLoadCategories: () -> Unit = {},
     onAddCategory: ((String, String) -> Unit)? = null,
     onUpdateCategory: ((String, String, String) -> Unit)? = null,
-    onDeleteCategory: ((String) -> Unit)? = null
+    onDeleteCategory: ((String) -> Unit)? = null,
+    categoryError: String? = null,
+    onCategoryErrorSeen: () -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var localFilters by remember(filters) { mutableStateOf(filters) }
@@ -98,7 +100,11 @@ fun LocationsFilterBottomSheet(
     if (showManageCategoriesDialog) {
         ManageCategoriesDialog(
             categoriesState = categoriesState,
-            onDismiss = { showManageCategoriesDialog = false },
+            onDismiss = {
+                showManageCategoriesDialog = false
+                onCategoryErrorSeen()
+            },
+            error = categoryError,
             onAddCategory = { name, icon ->
                 onAddCategory?.invoke(name, icon)
                 onManageCategoriesClick()

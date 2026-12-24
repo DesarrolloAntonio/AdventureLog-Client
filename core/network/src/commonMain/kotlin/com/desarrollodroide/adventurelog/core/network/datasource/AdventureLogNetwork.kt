@@ -275,7 +275,7 @@ interface AdventureLogNetwork {
         mapStyle: String? = null
     ): UserDetailsDTO
 
-    suspend fun changePassword(currentPassword: String, newPassword: String): Boolean
+    suspend fun changePassword(currentPassword: String, newPassword: String)
 
     suspend fun getMediaUsage(): MediaUsageDTO
 

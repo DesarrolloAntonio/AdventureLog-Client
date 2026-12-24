@@ -8,6 +8,10 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.SearchLocationsUseC
 import com.desarrollodroide.adventurelog.core.domain.usecase.UpdateTransportationUseCase
 import com.desarrollodroide.adventurelog.core.testing.CollectionsRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.HeldGeocodeRepository
+import com.desarrollodroide.adventurelog.core.testing.GeocodeRepositoryStub
+import com.desarrollodroide.adventurelog.core.common.ApiResponse
+import com.desarrollodroide.adventurelog.core.common.Either
+import com.desarrollodroide.adventurelog.core.model.GeocodeSearchResult
 import com.desarrollodroide.adventurelog.core.testing.LocationsRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.TransportationRepositoryStub
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.AddEditTransportationViewModel
@@ -25,6 +29,8 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 /** QA RL-05: the from/to search showed the results of an older query that answered last. */
 class TransportLocationSearchTest {
@@ -34,7 +40,7 @@ class TransportLocationSearchTest {
     @BeforeTest fun before() = Dispatchers.setMain(dispatcher)
     @AfterTest fun after() = Dispatchers.resetMain()
 
-    private fun viewModel(geocoder: HeldGeocodeRepository): AddEditTransportationViewModel {
+    private fun viewModel(geocoder: GeocodeRepositoryStub): AddEditTransportationViewModel {
         val transports = object : TransportationRepositoryStub() {}
         return AddEditTransportationViewModel(
             createTransportationUseCase = CreateTransportationUseCase(transports),
@@ -82,6 +88,24 @@ class TransportLocationSearchTest {
 
         assertEquals(listOf("Valencia", "Valencia de Alcántara"), vm.shown())
         assertFalse(vm.uiState.value.isSearchingLocation)
+    }
+
+    /** Offline it said "No results found", as if the place did not exist. */
+    @Test
+    fun `a search that failed is not one that found nothing`() = runTest(dispatcher) {
+        var answer: Either<ApiResponse, List<GeocodeSearchResult>> = Either.Left(ApiResponse.IOException)
+        val vm = viewModel(object : GeocodeRepositoryStub() {
+            override suspend fun searchLocations(query: String) = answer
+        })
+
+        vm.searchLocations("Atocha")
+        advanceUntilIdle()
+        assertNotNull(vm.uiState.value.locationSearchError)
+
+        answer = Either.Right(emptyList())
+        vm.searchLocations("Atocha")
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.locationSearchError)
     }
 
     @Test

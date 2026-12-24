@@ -36,10 +36,11 @@ struct SearchView: View {
         .onAppear { if query.isEmpty { fieldFocused = true } }
         .onChange(of: query) { _, q in vm.onQueryChange(query: q) }
         .navigationDestination(item: $opened) { hit in
-            if hit.type == SearchHit.companion.LOCATION {
-                PlaceView(placeId: hit.id, name: hit.title, subtitle: hit.subtitle)
-            } else {
-                TripView(collectionId: hit.id, name: hit.title, subtitle: hit.subtitle)
+            switch hit.target().map(onEnum(of:)) {
+            case .place(let place): PlaceView(placeId: place.id, name: hit.title, subtitle: hit.subtitle)
+            // A stay, a journey, a note or a list opens the trip it belongs to.
+            case .collection(let trip): TripView(collectionId: trip.id, name: trip.name, subtitle: trip.id == hit.id ? hit.subtitle : "")
+            case nil: EmptyView()
             }
         }
         .task { for await s in vm.state { state = s } }
@@ -91,7 +92,7 @@ struct SearchView: View {
 
     @ViewBuilder
     private func row(_ hit: SearchHit, last: Bool) -> some View {
-        let opens = hit.type == SearchHit.companion.LOCATION || hit.type == SearchHit.companion.COLLECTION
+        let opens = hit.target() != nil
         let label = HStack(spacing: 12) {
             ToneBadge(systemImage: icon(hit.type), tone: tone(hit.type), size: 34)
             VStack(alignment: .leading, spacing: 1) {

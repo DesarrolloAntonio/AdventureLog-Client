@@ -12,6 +12,7 @@ import com.desarrollodroide.adventurelog.core.network.datasource.AdventureLogNet
 import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
 import com.desarrollodroide.adventurelog.core.network.model.response.toDomainModel
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.io.IOException
 
@@ -50,19 +51,23 @@ class AccountRepositoryImpl(
         // who never asked to be remembered. A remembered session is refreshed from the server on
         // the next start by InitializeSessionUseCase anyway.
         userRepository.setActiveSession(updated)
+        if (session != null && updated.username != session.username) rememberNewUsername(session, updated.username)
         updated
+    }
+
+    /** Sign-in filled in the old username, which the server no longer knows, and blamed the password. */
+    private suspend fun rememberNewUsername(session: UserDetails, username: String) {
+        val remembered = userRepository.getRememberMeCredentials().first() ?: return
+        if (remembered.userName == session.username && remembered.serverUrl == session.serverUrl) {
+            userRepository.saveRememberMeCredentials(url = remembered.serverUrl, username = username)
+        }
     }
 
     override suspend fun changePassword(
         currentPassword: String,
         newPassword: String
     ): Either<AccountError, Unit> = call("change your password") {
-        val changed = networkDataSource.changePassword(currentPassword, newPassword)
-        if (!changed) {
-            // allauth answers 400 here rather than throwing, and the only thing it can be is the
-            // current password or a new one the validators rejected.
-            throw HttpException(400, "Could not change the password. Check your current password.")
-        }
+        networkDataSource.changePassword(currentPassword, newPassword)
     }
 
     override suspend fun getMediaUsage(): Either<AccountError, MediaUsage> = call("load storage usage") {

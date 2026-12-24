@@ -245,7 +245,11 @@ class SettingsViewModel(
         }
     }
 
-    fun changePassword(currentPassword: String, newPassword: String, onSuccess: () -> Unit) {
+    /**
+     * [onResult] hears null once it is changed, or why not: the form it was typed in shows it. The
+     * snackbar was behind the dialog's scrim, as it was for [saveIdentity].
+     */
+    fun changePassword(currentPassword: String, newPassword: String, onResult: (refusal: String?) -> Unit) {
         if (_isChangingPassword.value) return
         _isChangingPassword.value = true
         viewModelScope.launch {
@@ -253,10 +257,10 @@ class SettingsViewModel(
             _isChangingPassword.value = false
             when (result) {
                 is Either.Right -> {
+                    onResult(null)
                     _messages.send("Password changed.")
-                    onSuccess()
                 }
-                is Either.Left -> _messages.send(result.value.message)
+                is Either.Left -> onResult(result.value.message)
             }
         }
     }

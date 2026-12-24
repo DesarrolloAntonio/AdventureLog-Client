@@ -37,7 +37,7 @@ interface UserApi {
     suspend fun changePassword(
         currentPassword: String,
         newPassword: String
-    ): Boolean
+    )
     
     /**
      * Media storage this account is using on the server.

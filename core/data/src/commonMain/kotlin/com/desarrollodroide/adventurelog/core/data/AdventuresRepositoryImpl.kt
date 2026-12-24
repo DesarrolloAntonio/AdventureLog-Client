@@ -21,6 +21,8 @@ import com.desarrollodroide.adventurelog.core.network.model.response.toDomainMod
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.io.IOException
 import co.touchlab.kermit.Logger
@@ -43,6 +45,7 @@ class AdventuresRepositoryImpl(
 
     // Version counter to force paging invalidation
     private val _version = MutableStateFlow(0)
+    override val placeChanges: StateFlow<Int> = _version.asStateFlow()
     
     override fun getLocationsPagingData(): Flow<PagingData<Location>> {
         return _version.flatMapLatest { _ ->

@@ -2,10 +2,12 @@ package com.desarrollodroide.adventurelog.core.domain.usecase
 
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
+import com.desarrollodroide.adventurelog.core.domain.repository.CollectionsRepository
 import com.desarrollodroide.adventurelog.core.domain.repository.LocationsRepository
 
 class DeleteLocationUseCase(
-    private val locationsRepository: LocationsRepository
+    private val locationsRepository: LocationsRepository,
+    private val collectionsRepository: CollectionsRepository
 ) {
     suspend operator fun invoke(locationId: String): Either<String, Unit> {
         return when (val result = locationsRepository.deleteLocation(locationId)) {
@@ -17,7 +19,11 @@ class DeleteLocationUseCase(
                     is ApiResponse.InvalidCredentials -> Either.Left("Session expired. Please log in again.")
                 }
             }
-            is Either.Right -> Either.Right(result.value)
+            is Either.Right -> {
+                // The trips it was in now hold one place fewer, and their cards say how many.
+                collectionsRepository.refreshCollections()
+                Either.Right(result.value)
+            }
         }
     }
 }

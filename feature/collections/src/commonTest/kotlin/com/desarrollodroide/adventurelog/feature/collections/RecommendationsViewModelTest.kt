@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.feature.collections
 
+import com.desarrollodroide.adventurelog.core.testing.CollectionsRepositoryStub
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.usecase.CreateLocationUseCase
@@ -7,6 +8,7 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.GetCategoriesUseCas
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetRecommendationsUseCase
 import com.desarrollodroide.adventurelog.core.model.Category
 import com.desarrollodroide.adventurelog.core.model.Location
+import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
 import com.desarrollodroide.adventurelog.core.model.Recommendation
 import com.desarrollodroide.adventurelog.core.model.RecommendationCategory
 import com.desarrollodroide.adventurelog.core.testing.CategoriesRepositoryStub
@@ -105,6 +107,10 @@ class RecommendationsViewModelTest {
         }
     }
 
+    private class Collections : CollectionsRepositoryStub() {
+        override suspend fun refreshCollections(): Either<ApiResponse, List<UltraSlimCollection>> = Either.Right(emptyList())
+    }
+
     private class Categories(private val categories: List<Category>) : CategoriesRepositoryStub() {
         override suspend fun getCategories(): Either<ApiResponse, List<Category>> =
             Either.Right(categories)
@@ -115,7 +121,7 @@ class RecommendationsViewModelTest {
         categories: List<Category> = listOf(testCategory("General"))
     ) = RecommendationsViewModel(
         getRecommendationsUseCase = GetRecommendationsUseCase(locations),
-        createLocationUseCase = CreateLocationUseCase(locations),
+        createLocationUseCase = CreateLocationUseCase(locations, Collections()),
         getCategoriesUseCase = GetCategoriesUseCase(Categories(categories))
     )
 
@@ -184,7 +190,7 @@ class RecommendationsViewModelTest {
             }
             val second = RecommendationsViewModel(
                 getRecommendationsUseCase = GetRecommendationsUseCase(failing),
-                createLocationUseCase = CreateLocationUseCase(locations),
+                createLocationUseCase = CreateLocationUseCase(locations, Collections()),
                 getCategoriesUseCase = GetCategoriesUseCase(Categories(emptyList()))
             )
             second.search(anchor = 1.0 to 2.0)

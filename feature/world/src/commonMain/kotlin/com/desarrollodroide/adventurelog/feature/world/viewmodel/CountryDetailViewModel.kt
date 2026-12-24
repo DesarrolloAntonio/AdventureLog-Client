@@ -64,7 +64,11 @@ class CountryDetailViewModel(
                 is Either.Right -> {
                     val visitedIds = when (val visited = getVisitedRegionsUseCase()) {
                         is Either.Right -> visited.value.map { v -> v.regionId }.toSet()
-                        is Either.Left -> emptySet()
+                        // Not the same as none visited, which is what a list with no ticks says.
+                        is Either.Left -> {
+                            _uiState.update { it.copy(isLoading = false, error = visited.value, country = country) }
+                            return@launch
+                        }
                     }
                     _uiState.update {
                         it.copy(

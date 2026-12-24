@@ -2,6 +2,7 @@ package com.desarrollodroide.adventurelog.core.domain.usecase
 
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
+import com.desarrollodroide.adventurelog.core.domain.repository.CollectionsRepository
 import com.desarrollodroide.adventurelog.core.domain.repository.LocationsRepository
 import com.desarrollodroide.adventurelog.core.model.Location
 
@@ -13,7 +14,8 @@ import com.desarrollodroide.adventurelog.core.model.Location
  * take the place out of any collection it joined since that copy was made.
  */
 class RemoveLocationFromCollectionUseCase(
-    private val locationsRepository: LocationsRepository
+    private val locationsRepository: LocationsRepository,
+    private val collectionsRepository: CollectionsRepository
 ) {
     suspend operator fun invoke(locationId: String, collectionId: String): Either<String, Location> {
         val current = when (val read = locationsRepository.fetchLocation(locationId)) {
@@ -22,7 +24,11 @@ class RemoveLocationFromCollectionUseCase(
         }
         return when (val saved = locationsRepository.updateLocationCollections(locationId, current.collections - collectionId)) {
             is Either.Left -> Either.Left(saved.value.message())
-            is Either.Right -> Either.Right(saved.value)
+            is Either.Right -> {
+                // The collection's card says how many places it holds, from a list of its own.
+                collectionsRepository.refreshCollections()
+                Either.Right(saved.value)
+            }
         }
     }
 

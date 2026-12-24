@@ -1,6 +1,7 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.navigation
 
 import com.desarrollodroide.adventurelog.feature.ui.navigation.routeArgument
+import androidx.compose.ui.Modifier
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
@@ -16,7 +17,7 @@ interface LodgingNavigator {
     fun navigateBack()
 }
 
-fun NavGraphBuilder.lodgingScreen(navigator: LodgingNavigator) {
+fun NavGraphBuilder.lodgingScreen(navigator: LodgingNavigator, modifier: Modifier = Modifier) {
     val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -33,6 +34,7 @@ fun NavGraphBuilder.lodgingScreen(navigator: LodgingNavigator) {
         )
     ) { entry ->
         AddEditLodgingScreen(
+            modifier = modifier,
             collectionId = entry.routeArgument("collectionId"),
             existingLodging = null,
             onDone = { navigator.navigateBack() },
@@ -56,6 +58,7 @@ fun NavGraphBuilder.lodgingScreen(navigator: LodgingNavigator) {
         }
 
         AddEditLodgingScreen(
+            modifier = modifier,
             collectionId = entry.routeArgument("collectionId"),
             existingLodging = lodging,
             onDone = { navigator.navigateBack() },

@@ -53,6 +53,22 @@ struct MapScreen: View {
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
+                .overlay {
+                    // Without it a map that failed to load looked like one with no places on it.
+                    if let error = state?.error {
+                        ContentUnavailableView {
+                            Label("Couldn't load your places", systemImage: "wifi.exclamationmark")
+                        } description: {
+                            Text(error)
+                        } actions: {
+                            Button("Try again") { vm.refresh() }.buttonStyle(.glassProminent)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.vertical, 24)
+                        .glassEffect(.regular, in: .rect(cornerRadius: 28))
+                        .padding(.horizontal, 32)
+                    }
+                }
                 .overlay(alignment: .top) {
                     // The bar's row: the filters on the left, the map style on the right, and under
                     // it the way back to where the user is.
@@ -115,6 +131,7 @@ struct MapScreen: View {
                 }
             }
         }
+        .onAppear { vm.onShown() }
         // A place saved or deleted anywhere moves, adds or takes away a pin.
         .onReceive(NotificationCenter.default.publisher(for: .placeSaved)) { _ in vm.refresh() }
         // Framed on every place, not the filtered ones: a filter shouldn't swing the map around.

@@ -17,7 +17,8 @@ val detailModule = module {
             getLocationUseCase = get(),
             fileHandoff = get(),
             getShareImageUseCase = get(),
-            observeCollectionsUseCase = get()
+            observeCollectionsUseCase = get(),
+            getAllCollectionsUseCase = get()
         )
     }
 }

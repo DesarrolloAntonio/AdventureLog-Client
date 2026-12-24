@@ -1,5 +1,7 @@
 package com.desarrollodroide.adventurelog.feature.home.ui.components
 
+import com.desarrollodroide.adventurelog.core.model.target
+import com.desarrollodroide.adventurelog.core.model.SearchTarget
 import com.desarrollodroide.adventurelog.feature.ui.components.CookieBadge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -142,21 +144,20 @@ fun GlobalSearchSheet(
                             index = index,
                             count = hits.size,
                             onClick = {
-                                when (hit.type) {
-                                    SearchHit.LOCATION -> {
+                                when (val target = hit.target()) {
+                                    is SearchTarget.Place -> {
                                         onDismiss()
-                                        onOpenLocation(hit.id)
+                                        onOpenLocation(target.id)
                                     }
 
-                                    SearchHit.COLLECTION -> {
+                                    is SearchTarget.Collection -> {
                                         onDismiss()
-                                        onOpenCollection(hit.id, hit.title)
+                                        onOpenCollection(target.id, target.name)
                                     }
 
-                                    // Everything else - a city, a country, a note inside a
-                                    // collection - has no screen of its own here yet, so the row
-                                    // says what it found and does not pretend to open it.
-                                    else -> Unit
+                                    // A city or a country: the row says what it found and does not
+                                    // pretend to open it.
+                                    null -> Unit
                                 }
                             }
                         )
@@ -170,7 +171,7 @@ fun GlobalSearchSheet(
 
 @Composable
 private fun HitRow(hit: SearchHit, index: Int, count: Int, onClick: () -> Unit) {
-    val openable = hit.type == SearchHit.LOCATION || hit.type == SearchHit.COLLECTION
+    val openable = hit.target() != null
     val colors = MaterialTheme.colorScheme
     val supporting = listOf(searchTypeLabel(hit.type), hit.subtitle)
         .filter { it.isNotBlank() }

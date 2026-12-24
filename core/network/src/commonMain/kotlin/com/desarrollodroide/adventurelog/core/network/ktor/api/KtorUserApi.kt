@@ -144,7 +144,7 @@ internal class KtorUserApi(
     override suspend fun changePassword(
         currentPassword: String,
         newPassword: String
-    ): Boolean {
+    ) {
         val session = sessionProvider()
         // allauth headless endpoint. The old /auth/change-password/ route does not exist on the
         // server and answered 404 for every call.
@@ -170,9 +170,12 @@ internal class KtorUserApi(
 
         if (!response.status.isSuccess()) {
             logger.e { "Password change failed with status: ${response.status}" }
+            // Which of the two passwords is wrong, and why, only the server knows.
+            throw HttpException(
+                response.status.value,
+                firstAllAuthError(response.body<String>()) ?: "The server did not accept the change."
+            )
         }
-
-        return response.status.isSuccess()
     }
 
     override suspend fun getMediaUsage(): MediaUsageDTO {
