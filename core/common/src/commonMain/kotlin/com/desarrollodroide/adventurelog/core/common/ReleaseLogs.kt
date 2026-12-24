@@ -24,8 +24,24 @@ internal class ReleaseLogWriter(private val out: LogWriter) : LogWriter() {
     }
 }
 
-/** kotlinx.serialization quotes the input it could not read; Ktor's timeouts, the whole URL. */
+/**
+ * kotlinx.serialization quotes the input it could not read; Ktor's timeouts, the whole URL; a failed
+ * connection, the address of the user's own server.
+ */
 private fun String.withoutUserData(): String =
-    substringBefore("\nJSON input:").replace(urlQuery, "?…")
+    substringBefore("\nJSON input:")
+        .replace(urlQuery, "?…")
+        .replace(namedHost, "…")
+        .replace(dottedName) { if (it.value.isClassName()) it.value else "…" }
 
 private val urlQuery = Regex("""\?[^\s,\]]+""")
+
+/** Where the errors name a host, which on a home network may be a word like any other. */
+private val namedHost = Regex("""(?<=[Cc]onnect to )\S+|(?<=://)[^\s"/,\]]+|(?<=[Rr]esolve host ")[^"]+""")
+
+/** A host or an IP address anywhere else in the message. */
+private val dottedName = Regex("""[\w-]+(?:\.[\w-]+)+(?::\d+)?""")
+
+private fun String.isClassName() = codePackages.any(::startsWith)
+
+private val codePackages = listOf("com.desarrollodroide.", "kotlin.", "kotlinx.", "java.", "javax.", "io.ktor.")
