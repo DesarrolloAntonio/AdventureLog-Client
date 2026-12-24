@@ -65,6 +65,7 @@ struct WorldView: View {
         .refreshable { vm.onRefresh() }
         .onChange(of: query) { _, v in vm.onSearchQueryChanged(query: v) }
         .navigationDestination(item: $opened) { CountryView(country: $0) }
+        .onAppear { vm.onShown() }
         .task { for await s in vm.uiState { state = s } }
     }
 
