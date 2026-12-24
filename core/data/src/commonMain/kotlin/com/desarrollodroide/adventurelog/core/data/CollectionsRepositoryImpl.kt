@@ -259,7 +259,12 @@ class CollectionsRepositoryImpl(
     }
 
     override suspend fun duplicateCollection(collectionId: String): Either<ApiResponse, Collection> =
-        guard { networkDataSource.duplicateCollection(collectionId).toDomainModel() }
+        guard {
+            val copy = networkDataSource.duplicateCollection(collectionId).toDomainModel()
+            _collectionsFlow.value = _collectionsFlow.value + copy.toUltraSlimCollection()
+            _version.value++
+            copy
+        }
 
     override suspend fun setArchived(
         collectionId: String,
@@ -306,6 +311,7 @@ class CollectionsRepositoryImpl(
     ): Either<ApiResponse, Unit> = guard {
         if (accept) {
             networkDataSource.acceptCollectionInvite(collectionId)
+            _version.value++
         } else {
             networkDataSource.declineCollectionInvite(collectionId)
         }
