@@ -76,7 +76,9 @@ fun NavGraphBuilder.collectionsScreen(
     // Outside the shell - a collection opened from a place's page, on the root graph - no app bar
     // names the collection or offers a way back, and nothing keeps the content off the status bar.
     // The screen then draws its own title row and stays below the status bar.
-    standalone: Boolean = false
+    standalone: Boolean = false,
+    /** For the add and edit forms. */
+    formModifier: Modifier = Modifier
 ) {
     val json = Json {
         ignoreUnknownKeys = true
@@ -208,7 +210,7 @@ fun NavGraphBuilder.collectionsScreen(
             }
         }
         
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = formModifier.fillMaxSize()) {
             if (uiState.isLoading) {
                 LoadingIndicator(
                     modifier = Modifier.align(Alignment.Center)
@@ -267,7 +269,7 @@ fun NavGraphBuilder.collectionsScreen(
             }
         }
         
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = formModifier.fillMaxSize()) {
             val loadError = uiState.loadError
             if (loadError != null) {
                 LoadFailed(
