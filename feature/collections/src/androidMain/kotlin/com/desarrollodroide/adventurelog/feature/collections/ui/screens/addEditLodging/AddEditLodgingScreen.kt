@@ -59,6 +59,7 @@ import com.desarrollodroide.adventurelog.feature.ui.components.PrimaryButton
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.filled.Hotel
+import com.desarrollodroide.adventurelog.feature.ui.components.snackbarPlace
 
 /** Somewhere to sleep: the dates, the booking, and where it is. */
 @Composable
@@ -251,7 +252,7 @@ fun AddEditLodgingScreen(
 
         SnackbarHost(
             hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter)
+            modifier = Modifier.align(Alignment.BottomCenter).snackbarPlace()
         )
     }
 }

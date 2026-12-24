@@ -61,6 +61,7 @@ import com.desarrollodroide.adventurelog.feature.ui.components.rememberDiscardGu
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.filled.Checklist
+import com.desarrollodroide.adventurelog.feature.ui.components.snackbarPlace
 
 /**
  * A checklist and its lines.
@@ -246,7 +247,7 @@ fun AddEditChecklistScreen(
 
         SnackbarHost(
             hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter)
+            modifier = Modifier.align(Alignment.BottomCenter).snackbarPlace()
         )
     }
 }

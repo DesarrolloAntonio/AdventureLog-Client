@@ -488,6 +488,10 @@ class CollectionsViewModel(
                     _deleteState.value = DeleteState.Error(result.value)
                 }
                 is Either.Right -> {
+                    // Archived and Shared are held here, not paged, so nothing else takes it out.
+                    _tabContent.update { content ->
+                        content.copy(collections = content.collections.filterNot { it.id == collectionId })
+                    }
                     _deleteState.value = DeleteState.Success(collectionId)
                 }
             }

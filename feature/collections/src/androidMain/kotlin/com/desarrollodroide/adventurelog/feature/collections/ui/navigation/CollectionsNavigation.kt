@@ -31,6 +31,7 @@ import org.koin.core.parameter.parametersOf
 import com.desarrollodroide.adventurelog.core.model.Note
 import com.desarrollodroide.adventurelog.core.model.Checklist
 import com.desarrollodroide.adventurelog.core.model.Lodging
+import com.desarrollodroide.adventurelog.feature.ui.components.snackbarPlace
 
 /**
  * Navigator interface for Collections feature
@@ -221,7 +222,7 @@ fun NavGraphBuilder.collectionsScreen(
             
             SnackbarHost(
                 hostState = snackbarHostState,
-                modifier = Modifier.align(Alignment.BottomCenter)
+                modifier = Modifier.align(Alignment.BottomCenter).snackbarPlace()
             )
         }
     }
@@ -288,7 +289,7 @@ fun NavGraphBuilder.collectionsScreen(
             
             SnackbarHost(
                 hostState = snackbarHostState,
-                modifier = Modifier.align(Alignment.BottomCenter)
+                modifier = Modifier.align(Alignment.BottomCenter).snackbarPlace()
             )
         }
     }

@@ -12,6 +12,7 @@ import com.desarrollodroide.adventurelog.feature.detail.ui.components.PlacePhoto
 import com.desarrollodroide.adventurelog.feature.detail.ui.components.PlaceHeadline
 import com.desarrollodroide.adventurelog.feature.detail.ui.components.PlaceFactsStrip
 import com.desarrollodroide.adventurelog.feature.detail.ui.components.PlaceActionsToolbar
+import com.desarrollodroide.adventurelog.feature.ui.components.snackbarPlace
 import com.desarrollodroide.adventurelog.feature.ui.util.CANNOT_OPEN_LINK
 import com.desarrollodroide.adventurelog.feature.ui.util.tryOpenWebLink
 import kotlinx.coroutines.launch
@@ -151,7 +152,7 @@ fun AdventureDetailScreenRoute(
 
                 SnackbarHost(
                     hostState = snackbarHostState,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
+                    modifier = Modifier.align(Alignment.BottomCenter).snackbarPlace().padding(16.dp)
                 )
             }
         }

@@ -79,6 +79,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
+import com.desarrollodroide.adventurelog.feature.ui.components.snackbarPlace
 
 @Composable
 fun LocationListScreen(
@@ -442,7 +443,7 @@ private fun AdventureListContent(
                 )
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { SnackbarHost(snackbarHostState, Modifier.snackbarPlace()) },
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,
         // The bottom bar's Scaffold has already inset this content, but plain padding does not

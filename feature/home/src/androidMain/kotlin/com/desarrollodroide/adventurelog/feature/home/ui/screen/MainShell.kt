@@ -35,9 +35,11 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.window.core.layout.WindowWidthSizeClass
+import com.desarrollodroide.adventurelog.feature.home.ui.components.MainToolbarDefaults
 import com.desarrollodroide.adventurelog.feature.home.ui.components.MainToolbarRow
 import com.desarrollodroide.adventurelog.feature.home.ui.components.rememberToolbarScrollState
 import com.desarrollodroide.adventurelog.feature.ui.components.LocalShellActionHost
+import com.desarrollodroide.adventurelog.feature.ui.components.LocalShellBottomOverlay
 import com.desarrollodroide.adventurelog.feature.ui.components.LocalShellAppBarExpanded
 import com.desarrollodroide.adventurelog.feature.ui.components.ShellActionHost
 import androidx.compose.material3.Text
@@ -615,6 +617,9 @@ fun HomeScreenContent(
                     } else 0.dp
                     CompositionLocalProvider(
                         LocalShellTopOverlay provides if (mapFullBleed) MapSearchPillClearance else 0.dp,
+                        LocalShellBottomOverlay provides if (compact && chromeShown) {
+                            MainToolbarDefaults.Height + MainToolbarDefaults.BottomGap
+                        } else 0.dp,
                         LocalShellTitleOverlap provides titleOverlap,
                     ) {
                     // Changing section fades through: the five tabs and the account menu's
