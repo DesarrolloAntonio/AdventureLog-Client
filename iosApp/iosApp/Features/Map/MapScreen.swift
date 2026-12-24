@@ -115,6 +115,7 @@ struct MapScreen: View {
                 }
             }
         }
+        .onAppear { vm.onShown() }
         // A place saved or deleted anywhere moves, adds or takes away a pin.
         .onReceive(NotificationCenter.default.publisher(for: .placeSaved)) { _ in vm.refresh() }
         // Framed on every place, not the filtered ones: a filter shouldn't swing the map around.

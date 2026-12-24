@@ -13,7 +13,9 @@ import com.desarrollodroide.adventurelog.core.testing.CountriesRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.LocationsRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.testUser
 import com.desarrollodroide.adventurelog.feature.map.viewmodel.MapViewModel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -396,6 +398,123 @@ class MapViewModelTest {
 
         assertNull(vm.uiState.value.error)
         assertEquals(listOf("Prado"), vm.uiState.value.locations.map { it.name })
+    }
+
+    // --- coming back to the tab ----------------------------------------------
+
+    /** Counts what is asked, and says when a place changed, as the repository does. */
+    private class Places(var answer: Either<ApiResponse, List<Location>>) : LocationsRepositoryStub() {
+        override val placeChanges = MutableStateFlow(0)
+        var reads = 0
+        var gate = CompletableDeferred(Unit)
+        override suspend fun getAllLocations(): Either<ApiResponse, List<Location>> {
+            reads++
+            val now = answer
+            gate.await()
+            return now
+        }
+    }
+
+    private fun mapOf(places: Places, countries: CountriesRepositoryStub = Countries()) = MapViewModel(
+        getAllLocationsUseCase = GetAllLocationsUseCase(places),
+        getVisitedRegionsUseCase = GetVisitedRegionsUseCase(countries),
+        getVisitedCitiesUseCase = GetVisitedCitiesUseCase(countries)
+    )
+
+    /** The view model outlives the tab, so a place added in Places was missing until a restart. */
+    @Test
+    fun aPlaceChangedElsewhereIsOnTheMapTheNextTimeItIsShown() = runTest(dispatcher) {
+        val places = Places(Either.Right(listOf(place("Prado"))))
+        val vm = mapOf(places)
+        vm.onShown()
+        testScheduler.advanceUntilIdle()
+
+        places.answer = Either.Right(listOf(place("Prado"), place("Sagrada Familia")))
+        places.placeChanges.value++
+        vm.onShown()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("Prado", "Sagrada Familia"), vm.uiState.value.locations.map { it.name })
+    }
+
+    /** It is the heaviest read in the app. */
+    @Test
+    fun thePlacesAreNotReadAgainWhenNoneChanged() = runTest(dispatcher) {
+        val places = Places(Either.Right(listOf(place("Prado"))))
+        val vm = mapOf(places)
+        vm.onShown()
+        testScheduler.advanceUntilIdle()
+        vm.onShown()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(1, places.reads)
+    }
+
+    @Test
+    fun theMapStaysOnScreenWhileItsPlacesAreReadAgain() = runTest(dispatcher) {
+        val places = Places(Either.Right(listOf(place("Prado"))))
+        val vm = mapOf(places)
+        testScheduler.advanceUntilIdle()
+
+        places.gate = CompletableDeferred()
+        places.placeChanges.value++
+        vm.onShown()
+        testScheduler.advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isLoading)
+        assertEquals(listOf("Prado"), vm.uiState.value.locations.map { it.name })
+    }
+
+    @Test
+    fun aRereadThatFailsKeepsTheMapAndIsTriedTheNextTime() = runTest(dispatcher) {
+        val places = Places(Either.Right(listOf(place("Prado"))))
+        val vm = mapOf(places)
+        testScheduler.advanceUntilIdle()
+
+        places.answer = Either.Left(ApiResponse.IOException)
+        places.placeChanges.value++
+        vm.onShown()
+        testScheduler.advanceUntilIdle()
+        assertNull(vm.uiState.value.error)
+        assertEquals(listOf("Prado"), vm.uiState.value.locations.map { it.name })
+
+        places.answer = Either.Right(emptyList())
+        vm.onShown()
+        testScheduler.advanceUntilIdle()
+        assertTrue(vm.uiState.value.locations.isEmpty())
+    }
+
+    /** A place saved while the map was still loading is not in the answer on its way. */
+    @Test
+    fun aPlaceChangedDuringALoadIsReadAgain() = runTest(dispatcher) {
+        val places = Places(Either.Right(listOf(place("Prado")))).apply { gate = CompletableDeferred() }
+        val vm = mapOf(places)
+        testScheduler.advanceUntilIdle()
+
+        places.answer = Either.Right(emptyList())
+        places.placeChanges.value++
+        vm.onShown()
+        places.gate.complete(Unit)
+        testScheduler.advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.locations.isEmpty())
+        assertFalse(vm.uiState.value.isLoading)
+    }
+
+    @Test
+    fun regionsTickedElsewhereAreOnTheMapTheNextTimeItIsShown() = runTest(dispatcher) {
+        var regions = listOf(region("Aichi"))
+        val vm = mapOf(Places(Either.Right(emptyList())), object : CountriesRepositoryStub() {
+            override suspend fun getVisitedRegions(): Either<ApiResponse, List<VisitedRegion>> = Either.Right(regions)
+            override suspend fun getVisitedCities(): Either<ApiResponse, List<VisitedCity>> = Either.Right(emptyList())
+        })
+        testScheduler.advanceUntilIdle()
+
+        regions = listOf(region("Aichi"), region("Kyoto"))
+        vm.onShown()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(2, vm.uiState.value.visitedRegions.size)
     }
 
     // --- through process death ----------------------------------------------

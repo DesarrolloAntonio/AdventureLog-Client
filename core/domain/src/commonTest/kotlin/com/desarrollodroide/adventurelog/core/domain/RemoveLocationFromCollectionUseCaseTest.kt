@@ -1,9 +1,11 @@
 package com.desarrollodroide.adventurelog.core.domain
 
+import com.desarrollodroide.adventurelog.core.testing.CollectionsRepositoryStub
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.usecase.RemoveLocationFromCollectionUseCase
 import com.desarrollodroide.adventurelog.core.model.Location
+import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
 import com.desarrollodroide.adventurelog.core.testing.LocationsRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.testLocation
 import kotlinx.coroutines.test.runTest
@@ -24,12 +26,16 @@ class RemoveLocationFromCollectionUseCaseTest {
         }
     }
 
+    private class Collections : CollectionsRepositoryStub() {
+        override suspend fun refreshCollections(): Either<ApiResponse, List<UltraSlimCollection>> = Either.Right(emptyList())
+    }
+
     @Test
     fun theOneCollectionGoesAndEveryOtherStaysIncludingOnesTheScreenNeverSaw() = runTest {
         // The server replaces the whole list. "c3" was added elsewhere after the screen loaded.
         val server = Server(onServer = listOf("c1", "c2", "c3"))
 
-        RemoveLocationFromCollectionUseCase(server)("p1", "c1")
+        RemoveLocationFromCollectionUseCase(server, Collections())("p1", "c1")
 
         assertEquals(listOf("c2", "c3"), server.sent)
     }

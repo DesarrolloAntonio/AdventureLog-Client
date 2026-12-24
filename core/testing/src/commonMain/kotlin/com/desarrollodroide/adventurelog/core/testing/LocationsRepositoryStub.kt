@@ -9,6 +9,7 @@ import com.desarrollodroide.adventurelog.core.model.RecommendationCategory
 import com.desarrollodroide.adventurelog.core.model.Category
 import com.desarrollodroide.adventurelog.core.model.VisitFormData
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 // The interface's own package, wholesale: some of these declare their error types beside
 // themselves rather than in core:model.
@@ -22,6 +23,7 @@ import com.desarrollodroide.adventurelog.core.domain.repository.*
  */
 abstract class LocationsRepositoryStub : LocationsRepository {
     override var selectedLocation: Location? = null
+    override val placeChanges: StateFlow<Int> = MutableStateFlow(0)
     override fun getLocationsPagingData(): Flow<PagingData<Location>> = unused()
     override fun getLocationsPagingDataFiltered(
         categoryNames: List<String>?,

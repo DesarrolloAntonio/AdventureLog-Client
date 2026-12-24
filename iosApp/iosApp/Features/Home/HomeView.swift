@@ -83,6 +83,8 @@ struct HomeView: View {
         .sheet(isPresented: $creatingPlace) { PlaceFormView { vm.refreshDashboard() } }
         .sheet(isPresented: $creatingCollection) { CollectionFormView { vm.refreshDashboard() } }
         .onReceive(NotificationCenter.default.publisher(for: .placeSaved)) { _ in vm.refreshDashboard() }
+        // A trip saved or deleted, or a region ticked, in another tab changes what is here.
+        .onAppear { vm.refreshDashboard() }
         .task { for await s in vm.uiState { state = s } }
         .task { for await u in vm.userDetails { user = u } }
     }

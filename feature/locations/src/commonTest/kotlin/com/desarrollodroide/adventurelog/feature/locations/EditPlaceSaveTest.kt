@@ -1,6 +1,8 @@
 package com.desarrollodroide.adventurelog.feature.locations
 
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.locationFormOf
+import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
+import com.desarrollodroide.adventurelog.core.testing.CollectionsRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.testCategory
 import com.desarrollodroide.adventurelog.core.model.Visit
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
@@ -158,7 +160,9 @@ class EditPlaceSaveTest {
         trails: Trails = Trails(),
         geocoder: GeocodeRepositoryStub = object : GeocodeRepositoryStub() {}
     ) = AddEditAdventureViewModel(
-        createLocationUseCase = CreateLocationUseCase(server),
+        createLocationUseCase = CreateLocationUseCase(server, object : CollectionsRepositoryStub() {
+            override suspend fun refreshCollections(): Either<ApiResponse, List<UltraSlimCollection>> = Either.Right(emptyList())
+        }),
         updateLocationUseCase = UpdateLocationUseCase(server),
         getLocationUseCase = GetLocationUseCase(server),
         getCategoriesUseCase = GetCategoriesUseCase(object : CategoriesRepositoryStub() {

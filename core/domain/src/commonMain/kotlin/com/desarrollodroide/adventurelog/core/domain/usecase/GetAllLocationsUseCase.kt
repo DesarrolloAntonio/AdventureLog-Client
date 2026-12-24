@@ -4,10 +4,14 @@ import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.repository.LocationsRepository
 import com.desarrollodroide.adventurelog.core.model.Location
+import kotlinx.coroutines.flow.StateFlow
 
 class GetAllLocationsUseCase(
     private val locationsRepository: LocationsRepository
 ) {
+    /** See [LocationsRepository.placeChanges]. */
+    val changes: StateFlow<Int> get() = locationsRepository.placeChanges
+
     suspend operator fun invoke(): Either<String, List<Location>> {
         return when (val result = locationsRepository.getAllLocations()) {
             is Either.Left -> {

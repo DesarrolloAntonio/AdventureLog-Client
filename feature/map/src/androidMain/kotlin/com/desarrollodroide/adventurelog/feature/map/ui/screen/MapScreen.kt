@@ -72,11 +72,8 @@ fun MapScreen(
         uiState.locations.mapMarkers(uiState.filters)
     }
 
-    // Coming back to a map that failed to load tries again; without it the error stayed for the
-    // rest of the session (measured). A map that loaded is left alone - it is the heaviest read
-    // in the app.
-    LifecycleStartEffect(uiState.error) {
-        if (uiState.error != null) viewModel.refresh()
+    LifecycleStartEffect(viewModel) {
+        viewModel.onShown()
         onStopOrDispose { }
     }
 

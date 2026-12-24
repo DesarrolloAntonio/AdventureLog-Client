@@ -181,7 +181,7 @@ class LocationsViewModelTest {
             getCategoriesUseCase = GetCategoriesUseCase(categories),
             getAllCollectionsUseCase = GetAllCollectionsUseCase(collections),
             observeCollectionsUseCase = ObserveCollectionsUseCase(collections),
-            deleteLocationUseCase = DeleteLocationUseCase(locations),
+            deleteLocationUseCase = DeleteLocationUseCase(locations, collections),
             createCategoryUseCase = CreateCategoryUseCase(categories),
             updateCategoryUseCase = UpdateCategoryUseCase(categories),
             deleteCategoryUseCase = DeleteCategoryUseCase(categories),
