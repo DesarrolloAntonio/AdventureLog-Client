@@ -36,6 +36,8 @@ class CountryDetailViewModelTest {
         var markResult: Either<ApiResponse, VisitedRegion> =
             Either.Right(VisitedRegion(1, "u", "ES-MD", "Madrid", null, null))
 
+        var unmarkResult: Either<ApiResponse, Unit> = Either.Right(Unit)
+
         override val countriesFlow: StateFlow<List<Country>> = MutableStateFlow(emptyList())
         override val visitedRegionsFlow: StateFlow<List<VisitedRegion>> = MutableStateFlow(emptyList())
         override val visitedCitiesFlow: StateFlow<List<VisitedCity>> = MutableStateFlow(emptyList())
@@ -60,7 +62,7 @@ class CountryDetailViewModelTest {
         }
         override suspend fun unmarkRegionVisited(regionId: String): Either<ApiResponse, Unit> {
             unmarked += regionId
-            return Either.Right(Unit)
+            return unmarkResult
         }
         override suspend fun refreshCountries() = getCountries()
     }
@@ -104,6 +106,39 @@ class CountryDetailViewModelTest {
         testScheduler.advanceUntilIdle()
         assertEquals(null, vm.uiState.value.error)
         assertEquals(1, vm.uiState.value.visitedCount)
+    }
+
+    /** Each refusal put back the opposite of its own tap, so the second left the region ticked. */
+    @Test
+    fun twoRefusedTapsDoNotLeaveARegionTicked() = runTest(dispatcher) {
+        val repo = FakeCountries()
+        repo.markResult = Either.Left(ApiResponse.IOException)
+        repo.unmarkResult = Either.Left(ApiResponse.IOException)
+        val vm = viewModel(repo)
+        vm.load("ES")
+        testScheduler.advanceUntilIdle()
+
+        repeat(2) { vm.onRegionToggled("ES-VC") }
+        testScheduler.advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.regions.first { it.region.id == "ES-VC" }.visited)
+    }
+
+    @Test
+    fun aSecondTapWaitsForTheFirstToBeSaved() = runTest(dispatcher) {
+        val repo = FakeCountries()
+        val vm = viewModel(repo)
+        vm.load("ES")
+        testScheduler.advanceUntilIdle()
+
+        repeat(2) { vm.onRegionToggled("ES-VC") }
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf("ES-VC"), repo.marked)
+        assertTrue(repo.unmarked.isEmpty())
+
+        vm.onRegionToggled("ES-VC")
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf("ES-VC"), repo.unmarked)
     }
 
     @Test
