@@ -8,7 +8,7 @@ struct CollectionFormView: View {
     let onSaved: () -> Void
 
     @StateObject private var host = ViewModelHost()
-    @State private var state = AddEditCollectionUiState(isLoading: false, isSaving: false, isSaved: false, errorMessage: nil, initialData: nil)
+    @State private var state = AddEditCollectionUiState(isLoading: false, isSaving: false, isSaved: false, errorMessage: nil, initialData: nil, loadError: nil)
     @State private var name = ""
     @State private var about = ""
     @State private var start = ""
@@ -24,6 +24,9 @@ struct CollectionFormView: View {
         CollectionFormData(name: name, description: about, isPublic: isPublic, startDate: start, endDate: end, link: link)
     }
 
+    /// Editing needs the collection as the server has it: an empty form could be saved over it.
+    private var hasForm: Bool { collectionId == nil || state.initialData != nil }
+
     private var dirty: Bool {
         guard let initial = state.initialData else { return !name.isEmpty || !about.isEmpty || !start.isEmpty || !link.isEmpty }
         return form != initial
@@ -32,11 +35,14 @@ struct CollectionFormView: View {
     var body: some View {
         FormScaffold(
             title: collectionId == nil ? "New Collection" : "Edit Collection",
-            canSave: !name.trimmingCharacters(in: .whitespaces).isEmpty && !(end < start && !end.isEmpty),
+            canSave: hasForm && !name.trimmingCharacters(in: .whitespaces).isEmpty && !(end < start && !end.isEmpty),
             saving: state.isSaving, dirty: dirty,
-            error: state.errorMessage, clearError: { vm.clearSavedState() }, save: { vm.saveCollection(formData: form) }
+            error: state.errorMessage, clearError: { vm.clearError() }, save: { vm.saveCollection(formData: form) }
         ) {
-            if state.isLoading {
+            if let error = state.loadError {
+                ContentUnavailableView("Couldn't load the collection", systemImage: "wifi.exclamationmark", description: Text(error))
+                Button("Try again") { vm.retryLoad() }.buttonStyle(.glassProminent)
+            } else if !hasForm {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
             } else {
                 FormCard {

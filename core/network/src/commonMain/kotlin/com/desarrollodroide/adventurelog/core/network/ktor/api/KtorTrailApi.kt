@@ -41,8 +41,7 @@ class KtorTrailApi(
         }
 
         if (!response.status.isSuccess()) {
-            val body = runCatching { response.body<String>() }.getOrDefault("")
-            logger.e { "Failed to create trail: ${response.status} $body" }
+            logger.e { "Failed to create trail: ${response.status}" }
             throw HttpException(response.status.value, "Failed to create trail: ${response.status}")
         }
 
@@ -66,8 +65,7 @@ class KtorTrailApi(
         }
 
         if (!response.status.isSuccess()) {
-            val body = runCatching { response.body<String>() }.getOrDefault("")
-            logger.e { "Failed to update trail: ${response.status} $body" }
+            logger.e { "Failed to update trail: ${response.status}" }
             throw HttpException(response.status.value, "Failed to update trail: ${response.status}")
         }
 

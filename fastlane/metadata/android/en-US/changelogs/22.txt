@@ -1,0 +1,5 @@
+- New in World: a globe of the countries you have visited, and your visited regions on the map
+- A trip that failed to load can no longer be saved empty, and saving a place again does not repeat its visits
+- Trips can be made longer or shorter on 0.14 servers
+- Emptying a field of a trip, stay, transport or note now saves it empty
+- Your session stays on your server, and the app's logs no longer hold your data

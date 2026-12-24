@@ -139,12 +139,7 @@ internal class KtorAdventureApi(
         logger.d { "Response status: ${response.status}" }
 
         if (!response.status.isSuccess()) {
-            val errorBody = try {
-                response.body<String>()
-            } catch (_: Exception) {
-                "Unable to read error body"
-            }
-            logger.e { "Failed to fetch filtered locations. Error: $errorBody" }
+            logger.e { "Failed to fetch filtered locations: ${response.status}" }
             throw HttpException(
                 response.status.value,
                 "Failed to fetch filtered locations with status: ${response.status}"
@@ -223,12 +218,7 @@ internal class KtorAdventureApi(
         }
 
         if (!response.status.isSuccess()) {
-            val errorBody = try {
-                response.body<String>()
-            } catch (_: Exception) {
-                "Unable to read error body"
-            }
-            logger.e { "Failed to search locations. Error: $errorBody" }
+            logger.e { "Failed to search locations: ${response.status}" }
             throw HttpException(
                 response.status.value,
                 "Failed to search locations with status: ${response.status}"
@@ -274,8 +264,7 @@ internal class KtorAdventureApi(
         }
 
         if (!response.status.isSuccess()) {
-            val body = runCatching { response.body<String>() }.getOrDefault("")
-            logger.e { "Failed to duplicate location: ${response.status} $body" }
+            logger.e { "Failed to duplicate location: ${response.status}" }
             throw HttpException(
                 response.status.value,
                 "Failed to duplicate location: ${response.status}"
@@ -379,15 +368,10 @@ internal class KtorAdventureApi(
         }
 
         if (!response.status.isSuccess()) {
-            val errorBody = try {
-                response.body<String>()
-            } catch (_: Exception) {
-                "Unable to read error body"
-            }
-            logger.e { "Failed to create location. Status: ${response.status}, Error: $errorBody" }
+            logger.e { "Failed to create location: ${response.status}" }
             throw HttpException(
                 response.status.value,
-                "Failed to create location with status: ${response.status}. Error: $errorBody"
+                "Failed to create location with status: ${response.status}"
             )
         }
 
@@ -457,15 +441,10 @@ internal class KtorAdventureApi(
         }
 
         if (!response.status.isSuccess()) {
-            val errorBody = try {
-                response.body<String>()
-            } catch (_: Exception) {
-                "Unable to read error body"
-            }
-            logger.e { "Failed to update location. Status: ${response.status}, Error: $errorBody" }
+            logger.e { "Failed to update location: ${response.status}" }
             throw HttpException(
                 response.status.value,
-                "Failed to update location with status: ${response.status}. Error: $errorBody"
+                "Failed to update location with status: ${response.status}"
             )
         }
 

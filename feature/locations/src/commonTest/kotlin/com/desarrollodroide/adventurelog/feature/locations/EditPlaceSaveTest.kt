@@ -21,6 +21,9 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.UploadImageUseCase
 import com.desarrollodroide.adventurelog.core.model.Category
 import com.desarrollodroide.adventurelog.core.model.ContentImage
 import com.desarrollodroide.adventurelog.core.model.Location
+import com.desarrollodroide.adventurelog.core.model.ReverseGeocodeResult
+import com.desarrollodroide.adventurelog.core.model.Trail
+import com.desarrollodroide.adventurelog.core.model.TrailFormData
 import com.desarrollodroide.adventurelog.core.model.VisitFormData
 import com.desarrollodroide.adventurelog.core.testing.CategoriesRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.FakeUserRepository
@@ -40,6 +43,7 @@ import com.desarrollodroide.adventurelog.feature.ui.util.ImageBytesProvider
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -47,6 +51,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -92,8 +97,31 @@ class EditPlaceSaveTest {
 
     private class Visits : VisitsRepositoryStub() {
         val updated = mutableListOf<String>()
+        val created = mutableListOf<String>()
+        val deleted = mutableListOf<String>()
+        /** Notes of the visits the server refuses, once each. */
+        val refuseOnce = mutableSetOf<String>()
+        override suspend fun createVisit(locationId: String, visit: VisitFormData) =
+            if (refuseOnce.remove(visit.notes)) Either.Left(ApiResponse.HttpError)
+            else {
+                created += visit.notes
+                Either.Right(Visit(id = "made-${visit.notes}", location = locationId, createdAt = "", updatedAt = ""))
+            }
+        /** As the real server: what is already gone cannot be deleted again. */
+        override suspend fun deleteVisit(visitId: String) =
+            if (visitId in deleted) Either.Left(ApiResponse.HttpError) else Either.Right(Unit).also { deleted += visitId }
         override suspend fun updateVisit(visitId: String, locationId: String, visit: VisitFormData) =
             Either.Right(Visit(id = visitId, location = locationId, createdAt = "", updatedAt = "")).also { updated += visitId }
+    }
+
+    private class Trails : TrailsRepositoryStub() {
+        val created = mutableListOf<String>()
+        val deleted = mutableListOf<String>()
+        private fun trail(id: String) = Trail(id = id, user = "u1", name = id, location = "p1", createdAt = "")
+        override suspend fun createTrail(locationId: String, trail: TrailFormData) =
+            Either.Right(trail("made-${trail.name}")).also { created += trail.name }
+        override suspend fun updateTrail(trailId: String, locationId: String, trail: TrailFormData) = Either.Right(trail(trailId))
+        override suspend fun deleteTrail(trailId: String) = Either.Right(Unit).also { deleted += trailId }
     }
 
     private class Photos(private val failOnce: MutableSet<String> = mutableSetOf()) : ImagesRepositoryStub() {
@@ -105,8 +133,14 @@ class EditPlaceSaveTest {
             // As the real server: a new photo is never the primary one until it is asked to be.
             else Either.Right(ContentImage(id = "saved-$fileName", image = fileName, isPrimary = false, user = "u1"))
                 .also { uploaded += fileName }
-        override suspend fun deleteImage(imageId: String) = Either.Right(Unit).also { deleted += imageId }
-        override suspend fun setPrimaryImage(imageId: String) = Either.Right(Unit).also { madePrimary += imageId }
+        var refusePrimaryOnce = false
+        var refuseDeleteOnce: String? = null
+        override suspend fun deleteImage(imageId: String) =
+            if (imageId == refuseDeleteOnce) Either.Left(ApiResponse.HttpError).also { refuseDeleteOnce = null }
+            else if (imageId in deleted) Either.Left(ApiResponse.HttpError) else Either.Right(Unit).also { deleted += imageId }
+        override suspend fun setPrimaryImage(imageId: String) =
+            if (refusePrimaryOnce) Either.Left(ApiResponse.HttpError).also { refusePrimaryOnce = false }
+            else Either.Right(Unit).also { madePrimary += imageId }
     }
 
     /** A private place's photos can't be downloaded without the session - as on the real server. */
@@ -120,7 +154,9 @@ class EditPlaceSaveTest {
         server: Server,
         photos: Photos = Photos(),
         adventureId: String? = "p1",
-        visits: Visits = Visits()
+        visits: Visits = Visits(),
+        trails: Trails = Trails(),
+        geocoder: GeocodeRepositoryStub = object : GeocodeRepositoryStub() {}
     ) = AddEditAdventureViewModel(
         createLocationUseCase = CreateLocationUseCase(server),
         updateLocationUseCase = UpdateLocationUseCase(server),
@@ -130,12 +166,12 @@ class EditPlaceSaveTest {
         }),
         generateDescriptionUseCase = GenerateDescriptionUseCase(server),
         searchLocationsUseCase = SearchLocationsUseCase(object : GeocodeRepositoryStub() {}),
-        reverseGeocodeUseCase = ReverseGeocodeUseCase(object : GeocodeRepositoryStub() {}),
+        reverseGeocodeUseCase = ReverseGeocodeUseCase(geocoder),
         searchWikipediaImageUseCase = SearchWikipediaImageUseCase(object : WikipediaRepositoryStub() {}),
         createCategoryUseCase = CreateCategoryUseCase(object : CategoriesRepositoryStub() {}),
         uploadImageUseCase = UploadImageUseCase(photos),
         syncLocationVisitsUseCase = SyncLocationVisitsUseCase(visits),
-        syncLocationTrailsUseCase = SyncLocationTrailsUseCase(object : TrailsRepositoryStub() {}),
+        syncLocationTrailsUseCase = SyncLocationTrailsUseCase(trails),
         syncLocationImagesUseCase = SyncLocationImagesUseCase(photos),
         imageBytesProvider = Device,
         userRepository = FakeUserRepository(),
@@ -329,6 +365,226 @@ class EditPlaceSaveTest {
         testScheduler.advanceUntilIdle()
 
         assertEquals(listOf("v2"), visits.updated)
+    }
+
+    // Saving again after a photo failed: the form still holds its new visits and trails without an
+    // id, and each Save created them once more.
+
+    private val failingPhoto = ImageFormData("content://picked/bad.jpg", ImageType.LOCAL_FILE)
+    private fun newVisit(notes: String) = VisitFormData(startDate = "2026-12-01", notes = notes)
+    private fun newTrail(name: String) = TrailFormData(name = name, link = "https://trails.test/$name")
+
+    /** Saves [first], whose photo fails, then [second]. */
+    private fun TestScope.saveTwice(vm: AddEditAdventureViewModel, first: LocationFormData, second: LocationFormData) {
+        testScheduler.advanceUntilIdle()
+        vm.saveLocation(first)
+        testScheduler.advanceUntilIdle()
+        assertFalse(vm.uiState.value.isSaved, "the photo was meant to fail")
+        vm.saveLocation(second)
+        testScheduler.advanceUntilIdle()
+        assertTrue(vm.uiState.value.isSaved, "save did not finish: ${vm.uiState.value.errorMessage}")
+    }
+
+    @Test
+    fun `saving an edited place again does not repeat its new visits and trails`() = runTest(dispatcher) {
+        val place = testLocation("QA_Place", id = "p1")
+        val visits = Visits()
+        val trails = Trails()
+        val vm = viewModel(Server(Either.Right(place), place), Photos(mutableSetOf("bad.jpg")), visits = visits, trails = trails)
+        val form = formWithPhotos(failingPhoto).copy(visits = listOf(newVisit("a")), trails = listOf(newTrail("t")))
+
+        saveTwice(vm, form, form)
+
+        assertEquals(listOf("a"), visits.created)
+        assertEquals(listOf("t"), trails.created)
+        assertEquals(emptyList(), visits.deleted + trails.deleted)
+    }
+
+    @Test
+    fun `two equal new visits are both created and neither is repeated`() = runTest(dispatcher) {
+        val place = testLocation("QA_Place", id = "p1")
+        val visits = Visits()
+        val vm = viewModel(Server(Either.Right(place), place), Photos(mutableSetOf("bad.jpg")), visits = visits)
+        val form = formWithPhotos(failingPhoto).copy(visits = listOf(newVisit("a"), newVisit("a")))
+
+        saveTwice(vm, form, form)
+
+        assertEquals(listOf("a", "a"), visits.created)
+    }
+
+    @Test
+    fun `a visit and a trail added between two saves are the only ones created by the second`() = runTest(dispatcher) {
+        val place = testLocation("QA_Place", id = "p1")
+        val visits = Visits()
+        val trails = Trails()
+        val vm = viewModel(Server(Either.Right(place), place), Photos(mutableSetOf("bad.jpg")), visits = visits, trails = trails)
+        val form = formWithPhotos(failingPhoto).copy(visits = listOf(newVisit("a")), trails = listOf(newTrail("t")))
+
+        saveTwice(vm, form, form.copy(visits = form.visits + newVisit("b"), trails = form.trails + newTrail("u")))
+
+        assertEquals(listOf("a", "b"), visits.created)
+        assertEquals(listOf("t", "u"), trails.created)
+    }
+
+    @Test
+    fun `a new visit and trail taken out between two saves are taken off the server`() = runTest(dispatcher) {
+        val place = testLocation("QA_Place", id = "p1")
+        val visits = Visits()
+        val trails = Trails()
+        val vm = viewModel(Server(Either.Right(place), place), Photos(mutableSetOf("bad.jpg")), visits = visits, trails = trails)
+        val form = formWithPhotos(failingPhoto).copy(visits = listOf(newVisit("a")), trails = listOf(newTrail("t")))
+
+        saveTwice(vm, form, form.copy(visits = emptyList(), trails = emptyList()))
+
+        assertEquals(listOf("made-a"), visits.deleted)
+        assertEquals(listOf("made-t"), trails.deleted)
+    }
+
+    @Test
+    fun `a new visit taken out and put back is created again`() = runTest(dispatcher) {
+        val place = testLocation("QA_Place", id = "p1")
+        val visits = Visits()
+        val other = ImageFormData("content://picked/bad2.jpg", ImageType.LOCAL_FILE)
+        val vm = viewModel(Server(Either.Right(place), place), Photos(mutableSetOf("bad.jpg", "bad2.jpg")), visits = visits)
+        val form = formWithPhotos(failingPhoto, other).copy(visits = listOf(newVisit("a")))
+        testScheduler.advanceUntilIdle()
+        vm.saveLocation(form)   // creates it; the first photo fails
+
+        saveTwice(vm, form.copy(visits = emptyList()), form)   // deletes it, the second fails; back again
+
+        assertEquals(listOf("made-a"), visits.deleted)
+        assertEquals(listOf("a", "a"), visits.created)
+    }
+
+    @Test
+    fun `what the first save deleted is not deleted again by the second`() = runTest(dispatcher) {
+        // The second delete was refused, and the visits after it were never sent.
+        val old = photo("i1")
+        val place = testLocation("QA_Place", id = "p1", visits = loadedVisits, images = listOf(old))
+        val visits = Visits()
+        val vm = viewModel(Server(Either.Right(place), place), Photos(mutableSetOf("bad.jpg")), visits = visits)
+        val form = formWithPhotos(failingPhoto)
+
+        saveTwice(vm, form, form.copy(visits = listOf(newVisit("b"))))
+
+        assertEquals(listOf("v1", "v2"), visits.deleted)
+        assertEquals(listOf("b"), visits.created)
+        assertNull(vm.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun `Create again sends the visit the first try could not add and only that one`() = runTest(dispatcher) {
+        val visits = Visits().apply { refuseOnce += "b" }
+        val vm = viewModel(
+            Server(Either.Left(ApiResponse.HttpError), testLocation("unused")),
+            Photos(mutableSetOf("bad.jpg")), adventureId = null, visits = visits
+        )
+        val form = formWithPhotos(failingPhoto).copy(
+            category = testCategory("Nature"), visits = listOf(newVisit("a"), newVisit("b"))
+        )
+
+        saveTwice(vm, form, form)
+
+        assertEquals(listOf("a", "b"), visits.created)
+    }
+
+    // A visit, a trail or a photo's badge that did not get through left the place saved without
+    // it: the form closed as if all was well, and what was typed went with it.
+
+    @Test
+    fun `the form stays open with the reason when a visit could not be added`() = runTest(dispatcher) {
+        val place = testLocation("QA_Place", id = "p1")
+        val visits = Visits().apply { refuseOnce += "a" }
+        val vm = viewModel(Server(Either.Right(place), place), visits = visits)
+        testScheduler.advanceUntilIdle()
+        val form = formWithPhotos().copy(visits = listOf(newVisit("a")))
+
+        vm.saveLocation(form)
+        testScheduler.advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isSaved, "the form closed over a visit that was not saved")
+        assertFalse(vm.uiState.value.isLoading)
+        assertTrue(vm.uiState.value.errorMessage.orEmpty().startsWith("The location was saved, but a visit"), vm.uiState.value.errorMessage)
+
+        vm.saveLocation(form)
+        testScheduler.advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.isSaved)
+        assertEquals(listOf("a"), visits.created)
+    }
+
+    @Test
+    fun `a refused visit keeps the form open once the photos are up`() = runTest(dispatcher) {
+        val place = testLocation("QA_Place", id = "p1")
+        val vm = viewModel(Server(Either.Right(place), place), visits = Visits().apply { refuseOnce += "a" })
+        testScheduler.advanceUntilIdle()
+
+        vm.saveLocation(formWithPhotos(ImageFormData("content://picked/a.jpg", ImageType.LOCAL_FILE)).copy(visits = listOf(newVisit("a"))))
+        testScheduler.advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isSaved)
+        assertTrue(vm.uiState.value.errorMessage.orEmpty().startsWith("The location was saved, but a visit"), vm.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun `a new photo that could not be made primary is asked for again`() = runTest(dispatcher) {
+        val place = testLocation("QA_Place", id = "p1")
+        val photos = Photos().apply { refusePrimaryOnce = true }
+        val vm = viewModel(Server(Either.Right(place), place), photos)
+        testScheduler.advanceUntilIdle()
+        val form = formWithPhotos(ImageFormData("content://picked/a.jpg", ImageType.LOCAL_FILE, isPrimary = true))
+
+        vm.saveLocation(form)
+        testScheduler.advanceUntilIdle()
+        assertFalse(vm.uiState.value.isSaved)
+
+        vm.saveLocation(form)
+        testScheduler.advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.isSaved)
+        assertEquals(listOf("a.jpg"), photos.uploaded)
+        assertEquals(listOf("saved-a.jpg"), photos.madePrimary)
+    }
+
+    @Test
+    fun `a photo already deleted is not deleted again when another could not be`() = runTest(dispatcher) {
+        // The server refuses to delete it twice, so every Save after that failed too.
+        val place = testLocation("QA_Place", id = "p1", images = listOf(photo("i1"), photo("i2")))
+        val photos = Photos().apply { refuseDeleteOnce = "i2" }
+        val vm = viewModel(Server(Either.Right(place), place), photos)
+        testScheduler.advanceUntilIdle()
+
+        vm.saveLocation(formWithPhotos())
+        testScheduler.advanceUntilIdle()
+        assertFalse(vm.uiState.value.isSaved)
+
+        vm.saveLocation(formWithPhotos())
+        testScheduler.advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.isSaved, "save did not finish: ${vm.uiState.value.errorMessage}")
+        assertEquals(listOf("i1", "i2"), photos.deleted)
+    }
+
+    @Test
+    fun `the address of the last spot picked wins`() = runTest(dispatcher) {
+        val place = testLocation("QA_Place", id = "p1")
+        val answers = mapOf(1.0 to CompletableDeferred<String>(), 2.0 to CompletableDeferred())
+        val vm = viewModel(Server(Either.Right(place), place), geocoder = object : GeocodeRepositoryStub() {
+            override suspend fun reverseGeocode(latitude: Double, longitude: Double): Either<ApiResponse, ReverseGeocodeResult> =
+                Either.Right(ReverseGeocodeResult(displayName = answers.getValue(latitude).await()))
+        })
+        testScheduler.advanceUntilIdle()
+
+        vm.reverseGeocode(1.0, 1.0)
+        testScheduler.advanceUntilIdle()
+        vm.reverseGeocode(2.0, 2.0)
+        testScheduler.advanceUntilIdle()
+        answers.getValue(2.0).complete("the last spot")
+        testScheduler.advanceUntilIdle()
+        answers.getValue(1.0).complete("the first spot")
+        testScheduler.advanceUntilIdle()
+
+        assertEquals("the last spot", vm.uiState.value.reverseGeocodeResult?.displayName)
     }
 
     // QA HM-09: the trip card's "Add a place" made a place that belonged to no trip.

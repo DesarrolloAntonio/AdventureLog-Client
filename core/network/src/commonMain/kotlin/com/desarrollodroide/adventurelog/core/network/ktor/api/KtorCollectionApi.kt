@@ -3,10 +3,12 @@ package com.desarrollodroide.adventurelog.core.network.ktor.api
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.adventurelog.core.network.api.CollectionApi
 import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
+import com.desarrollodroide.adventurelog.core.network.ktor.PlannedDaysException
 import com.desarrollodroide.adventurelog.core.network.ktor.SessionInfo
 import com.desarrollodroide.adventurelog.core.network.ktor.commonHeaders
 import com.desarrollodroide.adventurelog.core.network.ktor.defaultJson
 import com.desarrollodroide.adventurelog.core.network.ktor.jsonParseError
+import com.desarrollodroide.adventurelog.core.network.model.request.orCleared
 import com.desarrollodroide.adventurelog.core.network.model.request.CreateCollectionRequest
 import com.desarrollodroide.adventurelog.core.network.model.request.UpdateCollectionRequest
 import com.desarrollodroide.adventurelog.core.network.model.response.CollectionDTO
@@ -24,9 +26,14 @@ import io.ktor.client.request.parameter
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -34,6 +41,19 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+
+/** Whether the server answered 400 and named [field] in its reasons. */
+private suspend fun HttpResponse.refusedField(field: String): Boolean =
+    status == HttpStatusCode.BadRequest && "\"$field\"" in bodyAsText()
+
+/** The days of a trip from [start] to [end], both counted. Null unless both are dates, in order. */
+private fun daysBetween(start: String?, end: String?): Int? {
+    val first = start?.let { LocalDate.parseOrNull(it) } ?: return null
+    val last = end?.let { LocalDate.parseOrNull(it) } ?: return null
+    return (first.daysUntil(last) + 1).takeIf { it > 0 }
+}
+
+private fun LocalDate.Companion.parseOrNull(date: String): LocalDate? = runCatching { parse(date.take(10)) }.getOrNull()
 
 internal class KtorCollectionApi(
     private val httpClient: HttpClient,
@@ -194,17 +214,29 @@ internal class KtorCollectionApi(
             name = name,
             description = description,
             isPublic = isPublic,
-            startDate = startDate,
-            endDate = endDate,
-            link = link
+            startDate = startDate.orCleared(true),
+            endDate = endDate.orCleared(true),
+            link = link.orCleared(true)
         )
 
-        val response = httpClient.patch(url) {
+        suspend fun send(body: UpdateCollectionRequest) = httpClient.patch(url) {
             contentType(ContentType.Application.Json)
             headers {
                 commonHeaders(session.sessionToken)
             }
-            setBody(requestBody)
+            setBody(body)
+        }
+
+        var response = send(requestBody)
+
+        // Server 0.14 keeps a trip as so many days from its start. It refuses an end date that
+        // does not match them, so a trip could not be made longer or shorter, and wants the number
+        // of days. Sent only then: given to a trip whose plan is still kept by date, the server
+        // starts empty days instead of turning that plan into them.
+        val days = daysBetween(startDate, endDate)
+        if (days != null && response.refusedField("end_date")) {
+            response = send(requestBody.copy(dayCount = days))
+            if (response.refusedField("day_indexes")) throw PlannedDaysException()
         }
 
         if (!response.status.isSuccess()) {
@@ -255,8 +287,7 @@ internal class KtorCollectionApi(
         }
 
         if (!response.status.isSuccess()) {
-            val body = runCatching { response.body<String>() }.getOrDefault("")
-            logger.e { "Failed to duplicate collection: ${response.status} $body" }
+            logger.e { "Failed to duplicate collection: ${response.status}" }
             throw HttpException(
                 response.status.value,
                 "Failed to duplicate collection: ${response.status}"

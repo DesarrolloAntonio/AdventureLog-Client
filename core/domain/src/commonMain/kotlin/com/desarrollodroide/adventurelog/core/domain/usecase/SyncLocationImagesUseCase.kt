@@ -15,12 +15,15 @@ class SyncLocationImagesUseCase(
     suspend operator fun invoke(
         existing: List<ContentImage>,
         keptIds: List<String>,
-        primaryId: String?
+        primaryId: String?,
+        /** Each photo the server deleted, as it happens - see [SyncLocationVisitsUseCase]. */
+        onDeleted: (String) -> Unit = {}
     ): Either<String, Unit> {
         for (image in existing.filter { it.id !in keptIds }) {
             if (imagesRepository.deleteImage(image.id) is Either.Left) {
                 return Either.Left("The place was saved, but a photo could not be removed.")
             }
+            onDeleted(image.id)
         }
         val primary = existing.firstOrNull { it.id == primaryId }
         if (primary != null && !primary.isPrimary) {

@@ -7,6 +7,7 @@ import app.cash.paging.PagingData
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.data.paging.CollectionsPagingSource
+import com.desarrollodroide.adventurelog.core.domain.repository.CollectionUpdateFailure
 import com.desarrollodroide.adventurelog.core.domain.repository.CollectionsRepository
 import com.desarrollodroide.adventurelog.core.model.Collection
 import com.desarrollodroide.adventurelog.core.model.CollectionInvite
@@ -15,6 +16,7 @@ import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
 import com.desarrollodroide.adventurelog.core.model.toUltraSlimCollection
 import com.desarrollodroide.adventurelog.core.network.datasource.AdventureLogNetwork
 import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
+import com.desarrollodroide.adventurelog.core.network.ktor.PlannedDaysException
 import com.desarrollodroide.adventurelog.core.network.model.response.toDomainModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -331,7 +333,7 @@ class CollectionsRepositoryImpl(
         startDate: String?,
         endDate: String?,
         link: String?
-    ): Either<ApiResponse, Collection> {
+    ): Either<CollectionUpdateFailure, Collection> {
         return try {
             val collection = networkDataSource.updateCollection(
                 collectionId = collectionId,
@@ -353,19 +355,21 @@ class CollectionsRepositoryImpl(
             _version.value++
 
             Either.Right(collection)
+        } catch (e: PlannedDaysException) {
+            Either.Left(CollectionUpdateFailure.PlannedDays)
         } catch (e: HttpException) {
             logger.e { "HTTP Error during updateCollection: ${e.code}" }
             when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
+                401 -> Either.Left(CollectionUpdateFailure.Other(ApiResponse.InvalidCredentials))
+                403 -> Either.Left(CollectionUpdateFailure.Other(ApiResponse.Forbidden))
+                else -> Either.Left(CollectionUpdateFailure.Other(ApiResponse.HttpError))
             }
         } catch (e: IOException) {
             logger.e { "IO Error during updateCollection: ${e.message}" }
-            Either.Left(ApiResponse.IOException)
+            Either.Left(CollectionUpdateFailure.Other(ApiResponse.IOException))
         } catch (e: Exception) {
             logger.e { "Unexpected error during updateCollection: ${e.message}" }
-            Either.Left(ApiResponse.HttpError)
+            Either.Left(CollectionUpdateFailure.Other(ApiResponse.HttpError))
         }
     }
 

@@ -14,6 +14,7 @@ kotlin {
             implementation(projects.core.model)
 
             implementation(libs.kotlinx.serialization.json)
+            implementation(libs.kotlinx.datetime)
             api(libs.bundles.ktor.common)
         }
         iosMain.dependencies {

@@ -23,7 +23,9 @@ data class AddEditCollectionUiState(
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,
     val errorMessage: String? = null,
-    val initialData: CollectionFormData? = null
+    val initialData: CollectionFormData? = null,
+    /** Editing: the collection could not be read, so there is no form to show. */
+    val loadError: String? = null
 )
 
 class AddEditCollectionViewModel(
@@ -42,14 +44,19 @@ class AddEditCollectionViewModel(
         }
     }
     
+    fun retryLoad() {
+        if (collectionId != null && !_uiState.value.isLoading) loadCollection()
+    }
+
     private fun loadCollection() {
+        // Set before the coroutine starts, so the screen never shows an empty form in between.
+        _uiState.value = _uiState.value.copy(isLoading = true, loadError = null)
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
             when (val result = getCollectionDetailUseCase(collectionId!!)) {
                 is Either.Left -> {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        errorMessage = result.value.toString()
+                        loadError = result.value
                     )
                 }
                 is Either.Right -> {
@@ -71,6 +78,16 @@ class AddEditCollectionViewModel(
     }
     
     fun saveCollection(formData: CollectionFormData) {
+        // Not read yet, so the form can only be an empty one: saved, it renamed the trip, dropped
+        // its description and made it private.
+        val loaded = _uiState.value.initialData
+        if (collectionId != null && loaded == null) return
+        // The server keeps both dates of a trip or neither, and refuses one alone.
+        val hadDates = loaded != null && loaded.startDate.isNotBlank() && loaded.endDate.isNotBlank()
+        if (hadDates && formData.startDate.isBlank() != formData.endDate.isBlank()) {
+            _uiState.value = _uiState.value.copy(errorMessage = "Keep both dates, or clear both.")
+            return
+        }
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSaving = true, errorMessage = null)
             try {
@@ -120,6 +137,10 @@ class AddEditCollectionViewModel(
         }
     }
     
+    fun clearError() {
+        _uiState.value = _uiState.value.copy(errorMessage = null)
+    }
+
     fun clearSavedState() {
         _uiState.value = _uiState.value.copy(isSaved = false)
     }
