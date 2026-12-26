@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The server is the user's own. Some answer https with a certificate signed by a CA made at home,
+     which Android lets an app trust only if it says so here: the owner of the phone installs that CA
+     in Settings, and until 2026-12-26 the app refused it all the same.
+     Plain http stays allowed, for servers on a home network. It is said here because this file
+     replaces android:usesCleartextTraffic. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

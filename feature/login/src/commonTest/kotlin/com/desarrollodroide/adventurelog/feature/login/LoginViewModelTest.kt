@@ -12,9 +12,9 @@ import com.desarrollodroide.adventurelog.core.model.ProviderSignInOptions
 import com.desarrollodroide.adventurelog.core.model.SignInProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.async
-import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.repository.LoginCodeError
+import com.desarrollodroide.adventurelog.core.domain.repository.LoginError
 import com.desarrollodroide.adventurelog.core.model.Account
 import com.desarrollodroide.adventurelog.core.model.LoginResult
 import com.desarrollodroide.adventurelog.core.model.UserDetails
@@ -90,7 +90,7 @@ class LoginViewModelTest {
         val codesSent = mutableListOf<String>()
         var cancelled = 0
 
-        override suspend fun sendLogin(url: String, username: String, password: String): Either<ApiResponse, LoginResult> =
+        override suspend fun sendLogin(url: String, username: String, password: String): Either<LoginError, LoginResult> =
             Either.Right(if (twoStep) LoginResult.CodeRequired else LoginResult.SignedIn(user("password-token")))
 
         override suspend fun sendLoginCode(url: String, code: String): Either<LoginCodeError, UserDetails> {

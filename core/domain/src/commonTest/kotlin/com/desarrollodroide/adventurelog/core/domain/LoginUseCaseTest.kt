@@ -1,8 +1,8 @@
 package com.desarrollodroide.adventurelog.core.domain
 
-import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.repository.LoginCodeError
+import com.desarrollodroide.adventurelog.core.domain.repository.LoginError
 import com.desarrollodroide.adventurelog.core.domain.repository.LoginRepository
 import com.desarrollodroide.adventurelog.core.domain.repository.ProviderSignInError
 import com.desarrollodroide.adventurelog.core.model.ProviderSignInOptions
@@ -17,12 +17,12 @@ import kotlin.test.assertTrue
 class LoginUseCaseTest {
 
     private class FakeLoginRepository : LoginRepository {
-        var sendLoginResult: Either<ApiResponse, LoginResult> = Either.Right(LoginResult.SignedIn(createFakeUserDetails()))
+        var sendLoginResult: Either<LoginError, LoginResult> = Either.Right(LoginResult.SignedIn(createFakeUserDetails()))
         var lastUrl: String? = null
         var lastUsername: String? = null
         var lastPassword: String? = null
 
-        override suspend fun sendLogin(url: String, username: String, password: String): Either<ApiResponse, LoginResult> {
+        override suspend fun sendLogin(url: String, username: String, password: String): Either<LoginError, LoginResult> {
             lastUrl = url
             lastUsername = username
             lastPassword = password
@@ -63,7 +63,7 @@ class LoginUseCaseTest {
 
     @Test
     fun `an unreachable server is reported as the server and not as the network`() = runTest {
-        fakeRepository.sendLoginResult = Either.Left(ApiResponse.IOException)
+        fakeRepository.sendLoginResult = Either.Left(LoginError.CannotReachServer)
 
         val result = useCase("https://test.com", "testuser", "testpass")
 
@@ -72,8 +72,18 @@ class LoginUseCaseTest {
     }
 
     @Test
+    fun `a certificate the phone does not trust is named and not blamed on the address`() = runTest {
+        fakeRepository.sendLoginResult = Either.Left(LoginError.UntrustedCertificate)
+
+        val result = useCase("https://nas.lan", "testuser", "testpass")
+
+        assertEquals(Either.Left(LoginUseCase.UNTRUSTED_CERTIFICATE), result)
+        assertTrue("certificate" in LoginUseCase.UNTRUSTED_CERTIFICATE)
+    }
+
+    @Test
     fun `invoke returns http error message when repository returns HttpError`() = runTest {
-        fakeRepository.sendLoginResult = Either.Left(ApiResponse.HttpError)
+        fakeRepository.sendLoginResult = Either.Left(LoginError.Failed)
 
         val result = useCase("https://test.com", "testuser", "testpass")
 
@@ -83,7 +93,7 @@ class LoginUseCaseTest {
 
     @Test
     fun `invoke returns invalid credentials message when repository returns InvalidCredentials`() = runTest {
-        fakeRepository.sendLoginResult = Either.Left(ApiResponse.InvalidCredentials)
+        fakeRepository.sendLoginResult = Either.Left(LoginError.InvalidCredentials)
 
         val result = useCase("https://test.com", "testuser", "testpass")
 

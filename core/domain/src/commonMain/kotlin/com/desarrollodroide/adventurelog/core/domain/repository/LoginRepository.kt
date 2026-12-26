@@ -1,6 +1,5 @@
 package com.desarrollodroide.adventurelog.core.domain.repository
 
-import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.model.LoginResult
 import com.desarrollodroide.adventurelog.core.model.ProviderSignInOptions
@@ -12,7 +11,7 @@ interface LoginRepository {
         url: String,
         username: String,
         password: String
-    ): Either<ApiResponse, LoginResult>
+    ): Either<LoginError, LoginResult>
 
     /** Finishes a sign-in that answered [LoginResult.CodeRequired], on the server at [url]. */
     suspend fun sendLoginCode(
@@ -36,6 +35,18 @@ interface LoginRepository {
         codeVerifier: String,
         redirectUri: String,
     ): Either<ProviderSignInError, UserDetails>
+}
+
+/** Why the address, username and password did not sign anyone in. */
+enum class LoginError {
+    /** The username or the password is wrong. */
+    InvalidCredentials,
+
+    /** The server is there, and the phone does not trust the certificate it showed. */
+    UntrustedCertificate,
+
+    CannotReachServer,
+    Failed,
 }
 
 /** Why the code a provider sign-in brought back did not sign anyone in. */

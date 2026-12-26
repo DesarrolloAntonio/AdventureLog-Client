@@ -1,6 +1,5 @@
 package com.desarrollodroide.adventurelog.core.testing
 
-import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.model.LoginResult
 import com.desarrollodroide.adventurelog.core.model.ProviderSignInOptions
@@ -20,7 +19,7 @@ abstract class LoginRepositoryStub : LoginRepository {
         url: String,
         username: String,
         password: String
-    ): Either<ApiResponse, LoginResult> = unused()
+    ): Either<LoginError, LoginResult> = unused()
 
     override suspend fun sendLoginCode(
         url: String,
