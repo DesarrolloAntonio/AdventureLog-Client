@@ -229,3 +229,19 @@ composeCompiler {
         ComposeFeatureFlag.OptimizeNonSkippingGroups
     )
 }
+
+// Without a key the app draws MapLibre, which is right for a clone and wrong for a release: a secret
+// lost or renamed on GitHub would take Google Maps from everyone and nothing would say so. Only a
+// signed build stops here - a pull request from a fork gets no secrets, and compiles unsigned.
+val requireMapsKeyToPublish by tasks.registering {
+    val missing = mapsApiKey.isBlank() && System.getenv("KEYSTORE_PATH") != null
+    doLast {
+        if (missing) {
+            throw GradleException(
+                "This is a signed play release and MAPS_API_KEY is empty. Add it to local.properties, or " +
+                    "to the repository's secrets if this is GitHub Actions."
+            )
+        }
+    }
+}
+tasks.matching { it.name == "prePlayReleaseBuild" }.configureEach { dependsOn(requireMapsKeyToPublish) }
