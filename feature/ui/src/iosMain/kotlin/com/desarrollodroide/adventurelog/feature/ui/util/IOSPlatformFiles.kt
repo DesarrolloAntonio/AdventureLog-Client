@@ -40,39 +40,49 @@ class IOSPlatformFiles : PlatformFiles {
     override suspend fun open(bytes: ByteArray, fileName: String): Boolean =
         withContext(Dispatchers.Main) {
             try {
-                val path = NSTemporaryDirectory() + fileName.substringAfterLast('/')
-                val url = NSURL.fileURLWithPath(path)
+                val url = NSURL.fileURLWithPath(temporaryPath(fileName))
 
                 val data = bytes.usePinned { pinned ->
                     NSData.create(bytes = pinned.addressOf(0), length = bytes.size.toULong())
                 }
-                if (!data.writeToURL(url, atomically = true)) return@withContext false
-
-                val root = UIApplication.sharedApplication.keyWindow?.rootViewController
-                    ?: return@withContext false
-
-                // The share sheet is the one presenter that always exists and can preview a file
-                // without the app owning a document viewer of its own.
-                val controller = UIActivityViewController(
-                    activityItems = listOf(url),
-                    applicationActivities = null
-                )
-                // Present from whatever is on top (a sheet, a pushed screen), and anchor the
-                // popover iPad shows instead of a sheet: without a source it raises an exception.
-                var top = root
-                while (true) top = top.presentedViewController ?: break
-                controller.popoverPresentationController?.sourceView = top.view
-                top.view.bounds.useContents {
-                    controller.popoverPresentationController?.sourceRect =
-                        CGRectMake(size.width / 2, size.height / 2, 1.0, 1.0)
-                }
-                top.presentViewController(controller, animated = true, completion = null)
-                true
+                data.writeToURL(url, atomically = true) && present(url)
             } catch (e: Exception) {
                 e.printStackTrace()
                 false
             }
         }
+
+    override suspend fun placeFor(fileName: String): String = temporaryPath(fileName)
+
+    override suspend fun shareFile(path: String): Boolean =
+        withContext(Dispatchers.Main) { present(NSURL.fileURLWithPath(path)) }
+
+    private fun temporaryPath(fileName: String) = NSTemporaryDirectory() + fileName.substringAfterLast('/')
+
+    /** Main thread only. @return false when there is no window to show the share sheet on. */
+    @OptIn(ExperimentalForeignApi::class)
+    private fun present(url: NSURL): Boolean {
+        val root = UIApplication.sharedApplication.keyWindow?.rootViewController
+            ?: return false
+
+        // The share sheet is the one presenter that always exists and can preview a file
+        // without the app owning a document viewer of its own.
+        val controller = UIActivityViewController(
+            activityItems = listOf(url),
+            applicationActivities = null
+        )
+        // Present from whatever is on top (a sheet, a pushed screen), and anchor the
+        // popover iPad shows instead of a sheet: without a source it raises an exception.
+        var top = root
+        while (true) top = top.presentedViewController ?: break
+        controller.popoverPresentationController?.sourceView = top.view
+        top.view.bounds.useContents {
+            controller.popoverPresentationController?.sourceRect =
+                CGRectMake(size.width / 2, size.height / 2, 1.0, 1.0)
+        }
+        top.presentViewController(controller, animated = true, completion = null)
+        return true
+    }
 }
 
 actual fun Scope.createPlatformFiles(): PlatformFiles =

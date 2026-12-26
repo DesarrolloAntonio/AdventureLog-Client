@@ -65,6 +65,8 @@ class CollectionsSharingViewModelTest {
     private object NoFiles : PlatformFiles {
         override suspend fun open(bytes: ByteArray, fileName: String) = throw AssertionError("unused")
         override suspend fun share(bytes: ByteArray, fileName: String) = throw AssertionError("unused")
+        override suspend fun placeFor(fileName: String) = throw AssertionError("unused")
+        override suspend fun shareFile(path: String) = throw AssertionError("unused")
         override suspend fun delete() = Unit
     }
 
