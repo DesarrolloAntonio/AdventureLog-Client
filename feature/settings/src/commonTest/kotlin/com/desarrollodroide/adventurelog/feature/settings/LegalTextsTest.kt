@@ -70,6 +70,15 @@ class LegalTextsTest {
     }
 
     @Test
+    fun `each policy says what its app does with your location`() {
+        // Only the iPhone's maps have a location button; the Android app has no location permission.
+        assertTrue("It does not read your location" in privacy)
+        assertFalse("It does not read your location" in iosPrivacy)
+        assertTrue("Location - asked for only when you tap the location button" in iosPrivacy)
+        assertTrue("Effective 26 December 2026." in iosPrivacy)
+    }
+
+    @Test
     fun `the Android policy names the permission a server on the local network needs`() {
         // Android 17 asks for it under "Nearby devices"; the iPhone app declares no such thing.
         assertTrue("Nearby devices" in privacy)

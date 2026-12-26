@@ -24,6 +24,8 @@ private class LegalPlatform(
     val wikipedia: String?,
     val handedToApps: String,
     val permissions: String,
+    val location: String,
+    val privacyEffective: String,
 )
 
 private val AndroidLegal = LegalPlatform(
@@ -52,6 +54,8 @@ private val AndroidLegal = LegalPlatform(
         "• Nearby devices (Android 17 and newer) - asked only when your server is on your local " +
         "network, which Android does not let the app reach without it. The app connects to that " +
         "server and looks for no other device.",
+    location = "It does not read your location.",
+    privacyEffective = LEGAL_EFFECTIVE,
 )
 
 private val IosLegal = LegalPlatform(
@@ -70,7 +74,11 @@ private val IosLegal = LegalPlatform(
         "that item to the app you pick.",
     permissions = "• Camera - only when you choose to take a photo for a place.\n" +
         "• Photos - you pick images in the system's picker, which gives the app only the ones you " +
-        "choose, never your library.",
+        "choose, never your library.\n" +
+        "• Location - asked for only when you tap the location button on a map. Once you allow it, maps " +
+        "show where you are.",
+    location = "It does not keep your location or send it to your server.",
+    privacyEffective = "Effective 26 December 2026.",
 )
 
 /** Both platforms: a provider sign-in goes through the provider's own page. */
@@ -123,7 +131,7 @@ private fun termsOfUse(platform: LegalPlatform) = LegalText(
 
 private fun privacyPolicy(platform: LegalPlatform) = LegalText(
     title = "Privacy Policy",
-    effective = LEGAL_EFFECTIVE,
+    effective = platform.privacyEffective,
     sections = listOf(
         LegalSection(
             "In short",
@@ -147,7 +155,7 @@ private fun privacyPolicy(platform: LegalPlatform) = LegalText(
         LegalSection(
             "What the app does not do",
             "No analytics, no advertising, no crash reporting, no tracking, no account with the developer. " +
-                "It does not read your location."
+                platform.location
         ),
         LegalSection("Permissions", platform.permissions),
         LegalSection("Children", "The app is not directed at children and collects nothing about anyone."),
@@ -162,7 +170,7 @@ private fun privacyPolicy(platform: LegalPlatform) = LegalText(
 val TermsOfUse = termsOfUse(AndroidLegal)
 val PrivacyPolicy = privacyPolicy(AndroidLegal)
 
-/** The iPhone app's: Apple Maps, no Wikipedia lookups, no permissions, the keychain for this device. */
+/** The iPhone app's: Apple Maps, the location button on its maps, the keychain for this device. */
 val IosTermsOfUse = termsOfUse(IosLegal)
 val IosPrivacyPolicy = privacyPolicy(IosLegal)
 
