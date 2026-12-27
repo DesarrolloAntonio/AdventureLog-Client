@@ -17,6 +17,15 @@ interface PlatformFiles : LocalAccountCopies {
 
     /** Offers the file to the platform's share sheet. @return false when sharing is unavailable. */
     suspend fun share(bytes: ByteArray, fileName: String): Boolean
+
+    /**
+     * Where to write a file called [fileName] that is too big to hold in memory, for [shareFile] to
+     * offer. The path is among the copies [delete] clears.
+     */
+    suspend fun placeFor(fileName: String): String
+
+    /** As [share], for a file already written at a path from [placeFor]. */
+    suspend fun shareFile(path: String): Boolean
 }
 
 /** Built by the Koin module; each platform takes what it needs (the Android `Context`) from the scope. */

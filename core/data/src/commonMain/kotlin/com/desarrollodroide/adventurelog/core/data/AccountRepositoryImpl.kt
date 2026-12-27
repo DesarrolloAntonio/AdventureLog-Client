@@ -68,6 +68,11 @@ class AccountRepositoryImpl(
         newPassword: String
     ): Either<AccountError, Unit> = call("change your password") {
         networkDataSource.changePassword(currentPassword, newPassword)
+        // An account that signed in through a provider has one from here on, and the next change
+        // has to ask for it.
+        userRepository.activeSession?.takeIf { !it.hasPassword }
+            ?.let { userRepository.setActiveSession(it.copy(hasPassword = true)) }
+        Unit
     }
 
     override suspend fun getMediaUsage(): Either<AccountError, MediaUsage> = call("load storage usage") {

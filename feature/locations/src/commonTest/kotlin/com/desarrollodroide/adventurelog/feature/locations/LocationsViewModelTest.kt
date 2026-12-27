@@ -156,6 +156,8 @@ class LocationsViewModelTest {
     private class RefusingFiles : PlatformFiles {
         override suspend fun open(bytes: ByteArray, fileName: String) = false
         override suspend fun share(bytes: ByteArray, fileName: String) = false
+        override suspend fun placeFor(fileName: String) = fileName
+        override suspend fun shareFile(path: String) = false
         override suspend fun delete() = Unit
     }
 
@@ -166,6 +168,8 @@ class LocationsViewModelTest {
             sharedAs = fileName
             return true
         }
+        override suspend fun placeFor(fileName: String) = fileName
+        override suspend fun shareFile(path: String) = true
         override suspend fun delete() = Unit
     }
 

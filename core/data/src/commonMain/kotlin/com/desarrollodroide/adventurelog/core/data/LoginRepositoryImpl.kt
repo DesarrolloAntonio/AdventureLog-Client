@@ -1,9 +1,9 @@
 package com.desarrollodroide.adventurelog.core.data
 
 import co.touchlab.kermit.Logger
-import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.repository.LoginCodeError
+import com.desarrollodroide.adventurelog.core.domain.repository.LoginError
 import com.desarrollodroide.adventurelog.core.domain.repository.LoginRepository
 import com.desarrollodroide.adventurelog.core.domain.repository.ProviderSignInError
 import com.desarrollodroide.adventurelog.core.model.ProviderSignInOptions
@@ -13,6 +13,7 @@ import com.desarrollodroide.adventurelog.core.model.LoginResult
 import com.desarrollodroide.adventurelog.core.model.UserDetails
 import com.desarrollodroide.adventurelog.core.network.datasource.AdventureLogNetwork
 import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
+import com.desarrollodroide.adventurelog.core.network.ktor.isUntrustedCertificate
 import com.desarrollodroide.adventurelog.core.network.model.response.LoginOutcomeDTO
 import com.desarrollodroide.adventurelog.core.network.model.response.UserDetailsDTO
 import com.desarrollodroide.adventurelog.core.network.model.response.toDomainModel
@@ -30,7 +31,7 @@ class LoginRepositoryImpl(
         url: String,
         username: String,
         password: String
-    ): Either<ApiResponse, LoginResult> =
+    ): Either<LoginError, LoginResult> =
         withContext(ioDispatcher) {
             try {
                 when (val outcome = adventureLogNetworkDataSource.sendLogin(
@@ -48,17 +49,17 @@ class LoginRepositoryImpl(
                     // username_password_mismatch, not 401 - so the commonest mistake anyone can
                     // make was landing on "try again later", which suggests waiting rather than
                     // checking what you typed.
-                    400 -> Either.Left(ApiResponse.InvalidCredentials)
-                    401 -> Either.Left(ApiResponse.InvalidCredentials)
-                    403 -> Either.Left(ApiResponse.InvalidCredentials)
-                    else -> Either.Left(ApiResponse.HttpError)
+                    400 -> Either.Left(LoginError.InvalidCredentials)
+                    401 -> Either.Left(LoginError.InvalidCredentials)
+                    403 -> Either.Left(LoginError.InvalidCredentials)
+                    else -> Either.Left(LoginError.Failed)
                 }
             } catch (e: IOException) {
                 logger.e(e) { "IO Error during login process" }
-                Either.Left(ApiResponse.IOException)
+                Either.Left(if (e.isUntrustedCertificate()) LoginError.UntrustedCertificate else LoginError.CannotReachServer)
             } catch (e: Exception) {
                 logger.e(e) { "Unexpected error during login process" }
-                Either.Left(ApiResponse.HttpError)
+                Either.Left(LoginError.Failed)
             }
         }
 

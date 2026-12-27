@@ -26,8 +26,10 @@ class RealBackupExporter(
     private val files: PlatformFiles
 ) : BackupExporter {
     override suspend fun export(serverUrl: String, fileName: String): BackupResult {
-        val bytes = downloader.download("${serverUrl.trimEnd('/')}/api/backup/export/")
-            ?: return BackupResult.CouldNotDownload
-        return if (files.share(bytes, fileName)) BackupResult.Handed else BackupResult.NowhereToPutIt
+        val path = files.placeFor(fileName)
+        if (!downloader.download("${serverUrl.trimEnd('/')}/api/backup/export/", path)) {
+            return BackupResult.CouldNotDownload
+        }
+        return if (files.shareFile(path)) BackupResult.Handed else BackupResult.NowhereToPutIt
     }
 }
