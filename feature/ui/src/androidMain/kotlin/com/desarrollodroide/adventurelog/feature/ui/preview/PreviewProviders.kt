@@ -6,8 +6,6 @@ import coil3.ImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.request.crossfade
 import com.desarrollodroide.adventurelog.feature.ui.di.LocalImageLoader
-import com.desarrollodroide.adventurelog.feature.ui.di.LocalSessionTokenManager
-import com.desarrollodroide.adventurelog.feature.ui.di.SessionTokenManager
 
 /**
  * Provides mock dependencies for compose previews
@@ -23,12 +21,8 @@ fun PreviewImageDependencies(
         .crossfade(false) // Disable animations in preview
         .build()
 
-    // Create a mock SessionTokenManager
-    val previewSessionTokenManager = SessionTokenManager()
-
     CompositionLocalProvider(
         LocalImageLoader provides previewImageLoader,
-        LocalSessionTokenManager provides previewSessionTokenManager,
         content = content
     )
 }

@@ -166,7 +166,6 @@ AdventureLog/
 │   ├── domain/           # Use cases and repository interfaces
 │   ├── model/            # Domain models
 │   ├── network/          # Ktor client and API DTOs
-│   ├── permissions/      # Runtime permissions
 │   ├── resources/        # Fonts and strings (Android only)
 │   └── testing/          # Hand-written fakes shared by the tests
 └── feature/

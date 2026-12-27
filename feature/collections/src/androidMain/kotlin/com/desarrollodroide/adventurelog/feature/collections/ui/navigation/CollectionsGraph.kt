@@ -8,7 +8,6 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import com.desarrollodroide.adventurelog.core.common.navigation.NavigationRoutes
 import com.desarrollodroide.adventurelog.core.model.Location
-import kotlinx.serialization.json.Json
 
 /**
  * A collection's page and every form it opens, on [navController]'s graph.
@@ -38,8 +37,6 @@ private class ControllerNavigator(
     private val onAdventureClick: (Location) -> Unit
 ) : CollectionsNavigator, LodgingNavigator, ChecklistsNavigator, NotesNavigator, TransportationsNavigator {
 
-    private val json = Json { encodeDefaults = true }
-
     override fun navigateToCollectionDetail(collectionId: String, collectionName: String) =
         navController.navigate(NavigationRoutes.Collections.createDetailRoute(collectionId, collectionName))
 
@@ -54,7 +51,6 @@ private class ControllerNavigator(
         navController.navigate(
             NavigationRoutes.Locations.createEditRoute(
                 adventureId = adventure.id,
-                adventureJson = json.encodeToString(Location.serializer(), adventure),
                 openImages = openImages
             )
         )

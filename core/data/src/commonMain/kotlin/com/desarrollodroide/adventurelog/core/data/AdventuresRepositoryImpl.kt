@@ -257,26 +257,6 @@ class AdventuresRepositoryImpl(
         }
     }
 
-    override suspend fun refreshLocations(): Either<ApiResponse, List<Location>> {
-        return try {
-            val adventures = fetchAllLocations().map { it.toDomainModel() }
-            Either.Right(adventures)
-        } catch (e: HttpException) {
-            logger.e { "HTTP Error during refreshAdventures: ${e.code}" }
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
-        } catch (e: IOException) {
-            logger.e { "IO Error during refreshAdventures: ${e.message}" }
-            Either.Left(ApiResponse.IOException)
-        } catch (e: Exception) {
-            logger.e { "Unexpected error during refreshAdventures: ${e.message}" }
-            Either.Left(ApiResponse.HttpError)
-        }
-    }
-
     override suspend fun duplicateLocation(locationId: String): Either<ApiResponse, Location> =
         call {
             val copy = networkDataSource.duplicateLocation(locationId).toDomainModel()

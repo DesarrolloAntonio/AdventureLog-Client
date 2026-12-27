@@ -82,7 +82,6 @@ private val logger = Logger.withTag("AddEditLocationScreen")
 @Composable
 fun AddEditLocationScreen(
     locationId: String?,
-    location: Location?,
     onNavigateBack: () -> Unit,
     /** Open on the images section, scrolled to it: the form was reached by "Add photo". */
     openImages: Boolean = false,
@@ -92,7 +91,7 @@ fun AddEditLocationScreen(
     intoCollectionId: String? = null
 ) {
     val viewModel = koinViewModel<AddEditAdventureViewModel> {
-        parametersOf(locationId, location)
+        parametersOf(locationId)
     }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }

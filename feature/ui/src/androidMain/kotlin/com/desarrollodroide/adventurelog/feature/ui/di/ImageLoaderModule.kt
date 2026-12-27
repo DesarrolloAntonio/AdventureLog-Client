@@ -9,21 +9,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 
-val LocalSessionTokenManager = staticCompositionLocalOf<SessionTokenManager> {
-    error("LocalSessionTokenManager not initialized")
-}
-
 val LocalImageLoader = staticCompositionLocalOf<ImageLoader> {
     error("LocalImageLoader not initialized")
 }
 
 /**
- * Provides ImageLoader and SessionTokenManager through CompositionLocals
+ * Provides the ImageLoader through a CompositionLocal
  * Should be called from a top-level composable (e.g. App.kt)
  */
 @Composable
 fun ProvideImageDependencies(
-    sessionTokenManager: SessionTokenManager,
     imageClient: HttpClient,
     content: @Composable () -> Unit
 ) {
@@ -39,7 +34,6 @@ fun ProvideImageDependencies(
     
     CompositionLocalProvider(
         LocalImageLoader provides imageLoader,
-        LocalSessionTokenManager provides sessionTokenManager,
         content = content
     )
 }

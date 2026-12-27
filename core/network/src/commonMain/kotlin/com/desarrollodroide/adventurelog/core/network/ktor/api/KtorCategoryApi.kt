@@ -53,30 +53,7 @@ internal class KtorCategoryApi(
         
         return json.decodeFromString<List<CategoryDTO>>(responseText)
     }
-    
-    override suspend fun getCategoryById(categoryId: String): CategoryDTO {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}/api/categories/$categoryId/"
-        
-        logger.d { "Fetching category from: $url" }
-        
-        val response = httpClient.get(url) {
-            headers {
-                commonHeaders(session.sessionToken)
-            }
-        }
 
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch category with status: ${response.status}"
-            )
-        }
-
-        val responseText = response.body<String>()
-        return json.decodeFromString<CategoryDTO>(responseText)
-    }
-    
     override suspend fun createCategory(
         name: String,
         displayName: String,

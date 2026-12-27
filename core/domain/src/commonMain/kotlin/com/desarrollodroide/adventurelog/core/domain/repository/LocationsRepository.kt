@@ -83,8 +83,6 @@ interface LocationsRepository {
         radiusMetres: Int
     ): Either<ApiResponse, List<Recommendation>>
 
-    suspend fun refreshLocations(): Either<ApiResponse, List<Location>>
-
     /** Asks the server for a copy of a location. */
     suspend fun duplicateLocation(locationId: String): Either<ApiResponse, Location>
 

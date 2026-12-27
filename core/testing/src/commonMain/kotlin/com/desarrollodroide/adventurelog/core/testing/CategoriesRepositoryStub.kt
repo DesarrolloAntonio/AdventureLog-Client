@@ -15,7 +15,6 @@ import com.desarrollodroide.adventurelog.core.domain.repository.*
  */
 abstract class CategoriesRepositoryStub : CategoriesRepository {
     override suspend fun getCategories(): Either<ApiResponse, List<Category>> = unused()
-    override suspend fun getCategoryById(categoryId: String): Either<ApiResponse, Category> = unused()
     override suspend fun createCategory(
         name: String,
         displayName: String,

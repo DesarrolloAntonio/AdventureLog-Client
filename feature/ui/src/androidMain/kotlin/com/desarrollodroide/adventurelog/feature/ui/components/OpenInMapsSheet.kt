@@ -34,7 +34,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.desarrollodroide.adventurelog.feature.ui.platform.isApplePlatform
 import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
 
 /**
@@ -62,12 +61,6 @@ fun OpenInMapsSheet(
 
     // The apps first, then the clipboard: two blocks, as the two kinds of answer they are.
     val apps = buildList {
-        if (isApplePlatform) {
-            add(MapChoice(Icons.Outlined.Map, "Apple Maps") {
-                if (!uriHandler.tryOpenUri("https://maps.apple.com/?ll=$query&q=$placeName")) onCannotOpen()
-                onDismiss()
-            })
-        }
         add(MapChoice(Icons.Outlined.Map, "Google Maps") {
             if (!uriHandler.tryOpenUri("https://www.google.com/maps/search/?api=1&query=$query")) onCannotOpen()
             onDismiss()

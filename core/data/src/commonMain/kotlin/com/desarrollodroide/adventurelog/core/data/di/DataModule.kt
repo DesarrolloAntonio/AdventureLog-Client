@@ -66,12 +66,12 @@ val dataModule = module {
     // Built when Koin starts, not when a screen first asks: loading it hands the stored session to
     // the network, and a restored app can open a place's page - whose screen never asks for the
     // user - before anything else runs.
-    single(createdAtStart = true) {
+    single<UserRepository>(createdAtStart = true) {
         UserRepositoryImpl(
             settings = get(),
             networkDataSource = get()
         )
-    } binds arrayOf(UserRepository::class, AccountDataCache::class)
+    }
     single<AccountRepository> {
         AccountRepositoryImpl(
             networkDataSource = get(),

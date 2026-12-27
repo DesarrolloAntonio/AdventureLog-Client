@@ -93,7 +93,6 @@ fun CollectionsScreen(
     onCollectionClick: (String, String) -> Unit = { _, _ -> },
     onAddCollectionClick: () -> Unit = { },
     onEditCollection: (UltraSlimCollection) -> Unit = { },
-    onPagingItemsReady: (LazyPagingItems<UltraSlimCollection>) -> Unit = { },
     /** See LocationListScreen: two-pane callers use this to fill the empty detail side. */
     onFirstLoaded: (UltraSlimCollection) -> Unit = { },
     /** The id of a collection just deleted, so a two-pane caller can drop it from its detail side. */
@@ -147,11 +146,6 @@ fun CollectionsScreen(
         }
     }
     
-    // Notify when paging items are ready
-    LaunchedEffect(pagingItems) {
-        onPagingItemsReady(pagingItems)
-    }
-
     // Show sort bottom sheet
     sharing?.let { target ->
         ShareCollectionSheet(

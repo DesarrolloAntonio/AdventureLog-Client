@@ -5,7 +5,6 @@ import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.model.UserDetails
 import com.desarrollodroide.adventurelog.core.model.UserStats
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 
 /**
@@ -28,8 +27,5 @@ open class FakeUserRepository(
     override suspend fun getUserSessionOnce(): UserDetails? = session
     override val activeSession: UserDetails? get() = session
     override suspend fun clearUserSession() = Unit
-    override fun isLoggedIn(): Flow<Boolean> = flowOf(session != null)
-    override suspend fun clearAllUserData() = Unit
     override suspend fun getUserStats(username: String): Either<ApiResponse, UserStats> = stats
-    override fun getUserStatsFlow(): Flow<UserStats?> = emptyFlow()
 }

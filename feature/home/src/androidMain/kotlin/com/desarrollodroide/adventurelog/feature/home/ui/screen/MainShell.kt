@@ -711,8 +711,7 @@ fun HomeScreenContent(
                                 onEditPlace = { location ->
                                     navController.navigate(
                                         NavigationRoutes.Locations.createEditRoute(
-                                            location.id,
-                                            json.encodeToString(location)
+                                            location.id
                                         )
                                     )
                                 },
@@ -720,7 +719,6 @@ fun HomeScreenContent(
                                     navController.navigate(
                                         NavigationRoutes.Locations.createEditRoute(
                                             location.id,
-                                            json.encodeToString(location),
                                             openImages = true
                                         )
                                     )
@@ -729,7 +727,6 @@ fun HomeScreenContent(
                                     navController.navigate(
                                         NavigationRoutes.Locations.createEditRoute(
                                             location.id,
-                                            json.encodeToString(location),
                                             openVisits = true
                                         )
                                     )
@@ -758,13 +755,11 @@ fun HomeScreenContent(
 
                                 override fun navigateToEditLocation(
                                     locationId: String,
-                                    locationJson: String,
                                     openImages: Boolean
                                 ) {
                                     navController.navigate(
                                         NavigationRoutes.Locations.createEditRoute(
                                             locationId,
-                                            locationJson,
                                             openImages
                                         )
                                     )
@@ -796,11 +791,7 @@ fun HomeScreenContent(
                                 onEditAdventure = { adventure ->
                                     navController.navigate(
                                         NavigationRoutes.Locations.createEditRoute(
-                                            adventureId = adventure.id,
-                                            adventureJson = json.encodeToString(
-                                                serializer = Location.serializer(),
-                                                value = adventure
-                                            )
+                                            adventureId = adventure.id
                                         )
                                     )
                                 },
@@ -808,10 +799,6 @@ fun HomeScreenContent(
                                     navController.navigate(
                                         NavigationRoutes.Locations.createEditRoute(
                                             adventureId = adventure.id,
-                                            adventureJson = json.encodeToString(
-                                                serializer = Location.serializer(),
-                                                value = adventure
-                                            ),
                                             openImages = true
                                         )
                                     )
@@ -906,7 +893,6 @@ fun HomeScreenContent(
                         })
 
                         mapScreen(
-                            navController = navController,
                             // The map only knows an id, which is what onOpenLocationById is for -
                             // the same route the web's pin popup offers behind "Ver detalles".
                             onAdventureClick = onOpenLocationById,
