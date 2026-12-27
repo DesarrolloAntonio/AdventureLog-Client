@@ -36,6 +36,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
@@ -95,35 +96,12 @@ internal class KtorCollectionApi(
     }
     
     override suspend fun getAllCollections(): List<UltraSlimCollectionDTO> {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}/api/collections/all/"
-        
-        val response = httpClient.get(url) {
-            headers {
-                commonHeaders(session.sessionToken)
-            }
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch all collections with status: ${response.status}"
-            )
-        }
-
-        val responseText = response.body<String>()
-        
-        try {
-            val (collections, paged) = decodeCollectionList(responseText)
-            logger.d { "Fetched ${collections.size} collections from /all endpoint" }
-            // 0.13's /all/ was every collection of the user's, archived ones too. 0.14 has no such
-            // route; its list (the one /all/ is rewritten to, and recognisable by being paged)
-            // leaves the archived ones out, so they come in a second call.
-            return if (paged) collections + getArchivedCollections() else collections
-        } catch (e: Exception) {
-            logger.jsonParseError("All collections JSON parse error", responseText, e)
-            throw e
-        }
+        val (collections, paged) = collectionList("all")
+        logger.d { "Fetched ${collections.size} collections from /all endpoint" }
+        // 0.13's /all/ was every collection of the user's, archived ones too. 0.14 has no such
+        // route; its list (the one /all/ is rewritten to, and recognisable by being paged)
+        // leaves the archived ones out, so they come in a second call.
+        return if (paged) collections + getArchivedCollections() else collections
     }
 
     override suspend fun getCollectionDetail(collectionId: String): CollectionDTO {
@@ -330,31 +308,44 @@ internal class KtorCollectionApi(
         download("${sessionProvider().baseUrl}/api/collections/$collectionId/export/", "export")
 
     override suspend fun getArchivedCollections(): List<UltraSlimCollectionDTO> =
-        listOf("archived")
+        collectionList("archived").first
 
     override suspend fun getSharedCollections(): List<UltraSlimCollectionDTO> =
-        listOf("shared")
+        collectionList("shared").first
 
     /**
-     * 0.13 answers these with a bare array; 0.14 with a page of its collection list, which is
-     * what the routes are rewritten to there.
+     * One of the collection lists, whole, and whether the server paged it. 0.13 answers with a
+     * bare array; 0.14 with pages of its collection list, which is what the routes are rewritten
+     * to there.
      */
-    private fun decodeCollectionList(body: String): Pair<List<UltraSlimCollectionDTO>, Boolean> {
-        val root = json.parseToJsonElement(body)
-        return if (root is JsonObject) {
-            json.decodeFromJsonElement<List<UltraSlimCollectionDTO>>(root["results"] ?: JsonArray(emptyList())) to true
-        } else {
-            json.decodeFromJsonElement<List<UltraSlimCollectionDTO>>(root) to false
+    private suspend fun collectionList(action: String): Pair<List<UltraSlimCollectionDTO>, Boolean> {
+        val collections = mutableListOf<UltraSlimCollectionDTO>()
+        var page = 1
+        while (true) {
+            val body = collectionListPage(action, page)
+            try {
+                val root = json.parseToJsonElement(body)
+                if (root !is JsonObject) {
+                    return json.decodeFromJsonElement<List<UltraSlimCollectionDTO>>(root) to false
+                }
+                collections += json.decodeFromJsonElement<List<UltraSlimCollectionDTO>>(root["results"] ?: JsonArray(emptyList()))
+                if ((root["next"] ?: JsonNull) is JsonNull) return collections to true
+            } catch (e: Exception) {
+                logger.jsonParseError("$action collections JSON parse error", body, e)
+                throw e
+            }
+            page++
         }
     }
 
-    private suspend fun listOf(action: String): List<UltraSlimCollectionDTO> {
+    private suspend fun collectionListPage(action: String, page: Int): String {
         val session = sessionProvider()
         val url = "${session.baseUrl}/api/collections/$action/"
 
-        logger.d { "🌐 API Request - GET $url" }
+        logger.d { "🌐 API Request - GET $url, page $page" }
 
         val response = httpClient.get(url) {
+            if (page > 1) parameter("page", page)
             headers { commonHeaders(session.sessionToken) }
         }
 
@@ -365,7 +356,7 @@ internal class KtorCollectionApi(
             )
         }
 
-        return decodeCollectionList(response.body<String>()).first
+        return response.body<String>()
     }
 
     override suspend fun getInvites(): List<CollectionInviteDTO> {

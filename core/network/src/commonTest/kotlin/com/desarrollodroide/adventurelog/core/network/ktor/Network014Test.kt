@@ -77,6 +77,22 @@ class Network014Test {
     }
 
     @Test
+    fun `every page of the collection list is read`() = runBlocking {
+        val h = Harness { request ->
+            val list = if (request.url.parameters["archived"] == "true") "archived" else "active"
+            val page = request.url.parameters["page"] ?: "1"
+            val next = if (list == "active" && page == "1") "\"https://qa.test:3447/api/collections/?page=2\"" else "null"
+            """{"count":2,"next":$next,"previous":null,"results":[""" +
+                """{"id":"$list$page","name":"$list","created_at":"","updated_at":"","locations":[]}]}"""
+        }
+
+        val collections = h.network.getAllCollections()
+
+        assertEquals(listOf("active1", "active2", "archived1"), collections.map { it.id })
+        assertEquals(mapOf("page" to "2", "page_size" to "1000"), h.requests[1].first.query())
+    }
+
+    @Test
     fun `sharing names the user in the body of the invite`() = runBlocking {
         val h = Harness { "{}" }
 

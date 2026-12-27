@@ -7,6 +7,7 @@ import app.cash.paging.PagingData
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.data.paging.CollectionsPagingSource
+import com.desarrollodroide.adventurelog.core.data.paging.MAX_PAGE_SIZE
 import com.desarrollodroide.adventurelog.core.domain.repository.CollectionUpdateFailure
 import com.desarrollodroide.adventurelog.core.domain.repository.CollectionsRepository
 import com.desarrollodroide.adventurelog.core.model.Collection
@@ -57,17 +58,13 @@ class CollectionsRepositoryImpl(
         return _version.flatMapLatest { _ ->
             Pager(
                 config = PagingConfig(
-                    // Large page size to load all collections at once since there's no search endpoint in the backend
-                    // Collections are filtered in memory in the ViewModel
-                    pageSize = 10000,
+                    // The source answers every trip in one load, whatever size is asked for
+                    pageSize = MAX_PAGE_SIZE,
                     enablePlaceholders = false,
-                    initialLoadSize = 10000,
-                    prefetchDistance = 10
                 ),
                 pagingSourceFactory = { 
                     CollectionsPagingSource(
                         networkDataSource = networkDataSource, 
-                        pageSize = 10000,
                         sortField = sortField,
                         sortDirection = sortDirection
                     ) 

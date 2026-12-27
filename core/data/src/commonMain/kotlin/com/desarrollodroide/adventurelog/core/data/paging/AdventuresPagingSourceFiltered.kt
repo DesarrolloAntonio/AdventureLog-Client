@@ -8,9 +8,6 @@ import com.desarrollodroide.adventurelog.core.network.datasource.AdventureLogNet
 import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
 import com.desarrollodroide.adventurelog.core.network.model.response.toDomainModel
 
-/** The most places the server serves in one page. */
-private const val MAX_PAGE_SIZE = 1000
-
 /**
  * PagingSource that uses the filtered endpoint for server-side filtering, and sifts what the
  * server cannot filter: tags always, and everything else for a search.
