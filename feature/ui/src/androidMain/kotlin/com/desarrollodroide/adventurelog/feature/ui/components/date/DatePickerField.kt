@@ -39,12 +39,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.adventurelog.core.common.utils.formatDateForDisplay
-import kotlin.time.ExperimentalTime
-import kotlin.time.Instant
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.toLocalDateTime
 
 /**
  * A date chosen from a calendar, with its label always in view.
@@ -56,7 +50,7 @@ import kotlinx.datetime.toLocalDateTime
  * [value] and what [onValueChange] receives are `yyyy-MM-dd`, or "" for no date. With [withTime]
  * a time can be set too, and they are `yyyy-MM-ddTHH:mm` once it is: a stay's check-in from 15:00.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalTime::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DatePickerField(
     label: String,
@@ -123,12 +117,9 @@ fun DatePickerField(
     }
 
     if (picking) {
-        fun millis(d: String?) = d?.takeIf { it.isNotBlank() }?.let {
-            runCatching { LocalDate.parse(it.take(10)).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds() }.getOrNull()
-        }
-        val from = millis(earliest)
+        val from = pickerMillis(earliest)
         val state = rememberDatePickerState(
-            initialSelectedDateMillis = millis(day),
+            initialSelectedDateMillis = pickerMillis(day),
             selectableDates = object : SelectableDates {
                 override fun isSelectableDate(utcTimeMillis: Long) = from == null || utcTimeMillis >= from
             }
@@ -138,9 +129,8 @@ fun DatePickerField(
             confirmButton = {
                 Button(shapes = ButtonDefaults.shapes(), onClick = {
                     picking = false
-                    // The picker's millis are that day at 00:00 UTC; read in UTC, never the device zone.
                     state.selectedDateMillis?.let {
-                        val picked = Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.UTC).date.toString()
+                        val picked = pickedDay(it).toString()
                         // A new day keeps the time already set.
                         onValueChange(if (withTime && time.isNotBlank()) "${picked}T$time" else picked)
                     }

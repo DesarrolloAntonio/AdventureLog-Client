@@ -26,13 +26,11 @@ import com.desarrollodroide.adventurelog.feature.ui.components.SegmentedListDefa
 import com.desarrollodroide.adventurelog.feature.ui.components.date.DateTimeField
 import com.desarrollodroide.adventurelog.feature.ui.components.date.TimePickerDialog
 import com.desarrollodroide.adventurelog.feature.ui.components.date.TimezoneDropdown
-import kotlin.time.Instant
-import kotlinx.datetime.LocalDate
+import com.desarrollodroide.adventurelog.feature.ui.components.date.pickedDay
+import com.desarrollodroide.adventurelog.feature.ui.components.date.pickerMillis
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
-import kotlin.time.ExperimentalTime
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalTime::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DateSection(
     formData: LocationFormData,
@@ -226,32 +224,12 @@ fun DateSection(
     
     // Date picker dialogs
     if (showStartDatePicker) {
-        val initialDateMillis = if (tempVisitData.startDate.isNotEmpty()) {
-            try {
-                val date = LocalDate.parse(tempVisitData.startDate)
-                date.toEpochDays() * 24 * 60 * 60 * 1000L
-            } catch (e: Exception) {
-                null
-            }
-        } else null
-        
         val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = initialDateMillis,
+            initialSelectedDateMillis = pickerMillis(tempVisitData.startDate),
             selectableDates = object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                    // Only allow dates that are on or before the end date
-                    return if (!tempVisitData.endDate.isNullOrEmpty()) {
-                        try {
-                            val endDate = LocalDate.parse(tempVisitData.endDate!!)
-                            val endMillis = endDate.toEpochDays() * 24 * 60 * 60 * 1000L
-                            utcTimeMillis <= endMillis
-                        } catch (e: Exception) {
-                            true
-                        }
-                    } else {
-                        true
-                    }
-                }
+                // Only days on or before the end date.
+                override fun isSelectableDate(utcTimeMillis: Long) =
+                    pickerMillis(tempVisitData.endDate)?.let { utcTimeMillis <= it } ?: true
             }
         )
         
@@ -262,8 +240,7 @@ fun DateSection(
                     shapes = ButtonDefaults.shapes(),
                     onClick = {
                         datePickerState.selectedDateMillis?.let { millis ->
-                            val instant = Instant.fromEpochMilliseconds(millis)
-                            val localDate = instant.toLocalDateTime(TimeZone.currentSystemDefault()).date
+                            val localDate = pickedDay(millis)
                             tempVisitData = tempVisitData.copy(
                                 startDate = localDate.toString(),
                                 endDate = if (tempVisitData.endDate.isNullOrEmpty()) localDate.toString() else tempVisitData.endDate
@@ -286,46 +263,12 @@ fun DateSection(
     }
     
     if (showEndDatePicker) {
-        val initialDateMillis = if (!tempVisitData.endDate.isNullOrEmpty()) {
-            try {
-                val date = LocalDate.parse(tempVisitData.endDate!!)
-                date.toEpochDays() * 24 * 60 * 60 * 1000L
-            } catch (e: Exception) {
-                if (tempVisitData.startDate.isNotEmpty()) {
-                    try {
-                        val startDate = LocalDate.parse(tempVisitData.startDate)
-                        startDate.toEpochDays() * 24 * 60 * 60 * 1000L
-                    } catch (e: Exception) {
-                        null
-                    }
-                } else null
-            }
-        } else if (tempVisitData.startDate.isNotEmpty()) {
-            try {
-                val startDate = LocalDate.parse(tempVisitData.startDate)
-                startDate.toEpochDays() * 24 * 60 * 60 * 1000L
-            } catch (e: Exception) {
-                null
-            }
-        } else null
-        
         val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = initialDateMillis,
+            initialSelectedDateMillis = pickerMillis(tempVisitData.endDate) ?: pickerMillis(tempVisitData.startDate),
             selectableDates = object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                    // Only allow dates that are on or after the start date
-                    return if (tempVisitData.startDate.isNotEmpty()) {
-                        try {
-                            val startDate = LocalDate.parse(tempVisitData.startDate)
-                            val startMillis = startDate.toEpochDays() * 24 * 60 * 60 * 1000L
-                            utcTimeMillis >= startMillis
-                        } catch (e: Exception) {
-                            true
-                        }
-                    } else {
-                        true
-                    }
-                }
+                // Only days on or after the start date.
+                override fun isSelectableDate(utcTimeMillis: Long) =
+                    pickerMillis(tempVisitData.startDate)?.let { utcTimeMillis >= it } ?: true
             }
         )
         
@@ -336,8 +279,7 @@ fun DateSection(
                     shapes = ButtonDefaults.shapes(),
                     onClick = {
                         datePickerState.selectedDateMillis?.let { millis ->
-                            val instant = Instant.fromEpochMilliseconds(millis)
-                            val selectedDate = instant.toLocalDateTime(TimeZone.currentSystemDefault()).date
+                            val selectedDate = pickedDay(millis)
                             tempVisitData = tempVisitData.copy(
                                 endDate = selectedDate.toString()
                             )

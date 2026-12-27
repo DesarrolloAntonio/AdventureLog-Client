@@ -39,13 +39,10 @@ import androidx.compose.ui.unit.dp
 import com.desarrollodroide.adventurelog.core.common.utils.formatDateForDisplay
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEdit.data.CollectionFormData
 import com.desarrollodroide.adventurelog.feature.ui.components.SectionCard
-import kotlin.time.Instant
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
-import kotlin.time.ExperimentalTime
+import com.desarrollodroide.adventurelog.feature.ui.components.date.pickedDay
+import com.desarrollodroide.adventurelog.feature.ui.components.date.pickerMillis
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalTime::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DateSection(
     formData: CollectionFormData,
@@ -102,20 +99,9 @@ fun DateSection(
     if (showStartDatePicker) {
         val datePickerState = rememberDatePickerState(
             selectableDates = object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                    // Only allow dates that are on or before the end date
-                    return if (formData.endDate.isNotEmpty()) {
-                        try {
-                            val endDate = LocalDate.parse(formData.endDate)
-                            val endMillis = endDate.toEpochDays() * 24 * 60 * 60 * 1000L
-                            utcTimeMillis <= endMillis
-                        } catch (e: Exception) {
-                            true
-                        }
-                    } else {
-                        true
-                    }
-                }
+                // Only days on or before the end date.
+                override fun isSelectableDate(utcTimeMillis: Long) =
+                    pickerMillis(formData.endDate)?.let { utcTimeMillis <= it } ?: true
             }
         )
         
@@ -126,8 +112,7 @@ fun DateSection(
                     shapes = ButtonDefaults.shapes(),
                     onClick = {
                         datePickerState.selectedDateMillis?.let { millis ->
-                            val instant = Instant.fromEpochMilliseconds(millis)
-                            val localDate = instant.toLocalDateTime(TimeZone.currentSystemDefault()).date
+                            val localDate = pickedDay(millis)
                             onFormDataChange(
                                 formData.copy(
                                     startDate = localDate.toString(),
@@ -154,30 +139,11 @@ fun DateSection(
     // End date picker dialog
     if (showEndDatePicker) {
         val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = if (formData.startDate.isNotEmpty()) {
-                // Set initial date to start date if available
-                try {
-                    val startDate = LocalDate.parse(formData.startDate)
-                    startDate.toEpochDays() * 24 * 60 * 60 * 1000L
-                } catch (e: Exception) {
-                    null
-                }
-            } else null,
+            initialSelectedDateMillis = pickerMillis(formData.startDate),
             selectableDates = object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                    // Only allow dates that are on or after the start date
-                    return if (formData.startDate.isNotEmpty()) {
-                        try {
-                            val startDate = LocalDate.parse(formData.startDate)
-                            val startMillis = startDate.toEpochDays() * 24 * 60 * 60 * 1000L
-                            utcTimeMillis >= startMillis
-                        } catch (e: Exception) {
-                            true
-                        }
-                    } else {
-                        true
-                    }
-                }
+                // Only days on or after the start date.
+                override fun isSelectableDate(utcTimeMillis: Long) =
+                    pickerMillis(formData.startDate)?.let { utcTimeMillis >= it } ?: true
             }
         )
         
@@ -188,8 +154,7 @@ fun DateSection(
                     shapes = ButtonDefaults.shapes(),
                     onClick = {
                         datePickerState.selectedDateMillis?.let { millis ->
-                            val instant = Instant.fromEpochMilliseconds(millis)
-                            val selectedDate = instant.toLocalDateTime(TimeZone.currentSystemDefault()).date
+                            val selectedDate = pickedDay(millis)
                             onFormDataChange(
                                 formData.copy(endDate = selectedDate.toString())
                             )
