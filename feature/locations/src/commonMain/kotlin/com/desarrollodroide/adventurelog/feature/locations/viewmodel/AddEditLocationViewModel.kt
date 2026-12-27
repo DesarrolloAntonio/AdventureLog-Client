@@ -76,8 +76,7 @@ class AddEditAdventureViewModel(
     private val syncLocationImagesUseCase: SyncLocationImagesUseCase,
     private val imageBytesProvider: ImageBytesProvider,
     private val userRepository: UserRepository,
-    private val adventureId: String? = null,
-    private val existingLocation: Location? = null
+    private val adventureId: String? = null
 ) : ViewModel() {
     
     private val _uiState = MutableStateFlow(AddEditAdventureUiState())
@@ -93,12 +92,10 @@ class AddEditAdventureViewModel(
     init {
         loadCategories()
         if (adventureId != null) {
-            // The form is filled from the server, not from the copy the list handed over: saving
-            // that copy put back every field as the list had loaded it, over a description changed
-            // on the web in the meantime (measured).
+            // The form is filled from the server, not from the copy a list holds: saving that copy
+            // put back every field as the list had loaded it, over a description changed on the web
+            // in the meantime (measured).
             loadAdventure(adventureId)
-        } else if (existingLocation != null) {
-            _uiState.value = _uiState.value.copy(existingLocation = existingLocation)
         }
     }
 

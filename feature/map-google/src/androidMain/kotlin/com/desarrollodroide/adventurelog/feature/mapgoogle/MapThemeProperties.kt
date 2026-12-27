@@ -14,12 +14,11 @@ import com.google.maps.android.compose.MapProperties
  * stay as they are. Follows the app's own theme (its Light/Dark setting), not the system's.
  */
 @Composable
-internal fun rememberThemedMapProperties(rendering: MapRendering, isMyLocationEnabled: Boolean = false): MapProperties {
+internal fun rememberThemedMapProperties(rendering: MapRendering): MapProperties {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    return remember(rendering, dark, isMyLocationEnabled) {
+    return remember(rendering, dark) {
         val drawn = rendering == MapRendering.NORMAL || rendering == MapRendering.TERRAIN
         MapProperties(
-            isMyLocationEnabled = isMyLocationEnabled,
             mapType = rendering.toGoogleMapType(),
             mapStyleOptions = if (dark && drawn) MapStyleOptions(NightStyle) else null,
         )

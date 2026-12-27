@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.sp
 import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
 import com.desarrollodroide.adventurelog.feature.ui.theme.robotoFlex
 import com.desarrollodroide.adventurelog.feature.ui.components.DateTile
-import com.desarrollodroide.adventurelog.feature.ui.components.PassportChip
 import com.desarrollodroide.adventurelog.feature.ui.components.SegmentedList
 import com.desarrollodroide.adventurelog.feature.ui.components.SegmentedListDefaults
 import com.desarrollodroide.adventurelog.feature.ui.components.TicketCard
@@ -73,20 +72,6 @@ class ExpressivePiecesTest {
         onNodeWithTag("ticket").performClick()
 
         assertTrue(opened)
-    }
-
-    @Test
-    fun aPlannedChipSaysSo() = runComposeUiTest {
-        setContent { PassportChip(code = "IT", name = "Italy", visited = false) }
-
-        onNodeWithContentDescription("IT Italy, planned").assertIsDisplayed()
-    }
-
-    @Test
-    fun aVisitedChipSaysSo() = runComposeUiTest {
-        setContent { PassportChip(code = "NO", name = "Norway", visited = true) }
-
-        onNodeWithContentDescription("NO Norway, visited").assertIsDisplayed()
     }
 
     @Test

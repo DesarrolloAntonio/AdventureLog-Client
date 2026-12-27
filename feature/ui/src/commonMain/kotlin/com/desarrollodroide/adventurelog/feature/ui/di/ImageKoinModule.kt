@@ -11,8 +11,6 @@ import io.ktor.client.plugins.plugin
 import io.ktor.client.request.HttpRequestPipeline
 import io.ktor.client.request.header
 import io.ktor.http.HttpHeaders
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import com.desarrollodroide.adventurelog.core.domain.repository.UserRepository
@@ -23,15 +21,6 @@ import com.desarrollodroide.adventurelog.feature.ui.util.createImageBytesProvide
 
 // The Koin half of what was ImageLoaderModule.kt: shared, so iOS gets the same bindings. The
 // CompositionLocals and ProvideImageDependencies stay with the Compose UI in androidMain.
-
-class SessionTokenManager {
-    private val _sessionToken = MutableStateFlow<String?>(null)
-    val sessionToken: StateFlow<String?> = _sessionToken
-    
-    fun updateSessionToken(token: String?) {
-        _sessionToken.value = token
-    }
-}
 
 internal class OwnServerSession(val serverUrl: String?, val token: String?)
 
@@ -72,18 +61,15 @@ private const val SESSION_TOKEN_HEADER = "X-Session-Token"
  * Koin module for ImageLoader management
  */
 val imageLoaderModule = module {
-    single { SessionTokenManager() }
-    
     single(named("imageClient")) {
         val userRepository = get<UserRepository>()
-        val sessionTokenManager = get<SessionTokenManager>()
 
         HttpClient {
             // No limits of its own: only for a request that asks for one (the backup).
             install(HttpTimeout)
             attachSessionToOwnServer {
                 val session = userRepository.activeSession
-                OwnServerSession(session?.serverUrl, session?.sessionToken ?: sessionTokenManager.sessionToken.value)
+                OwnServerSession(session?.serverUrl, session?.sessionToken)
             }
         }
     }

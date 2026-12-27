@@ -78,28 +78,11 @@ interface UserRepository {
      * Clears the current user session (logout)
      */
     suspend fun clearUserSession()
-    
-    /**
-     * Checks if a user is currently logged in
-     * @return Flow of login status (true if logged in)
-     */
-    fun isLoggedIn(): Flow<Boolean>
-    
-    /**
-     * Clears all user data (both session and remember me)
-     */
-    suspend fun clearAllUserData()
-    
+
     /**
      * Get user statistics
      * @param username Username to get stats for
      * @return Either with ApiResponse error or UserStats with adventure counts, visited places, etc.
      */
     suspend fun getUserStats(username: String): Either<ApiResponse, UserStats>
-    
-    /**
-     * Gets user stats as a Flow (cached)
-     * @return Flow of UserStats or null if not loaded
-     */
-    fun getUserStatsFlow(): Flow<UserStats?>
 }

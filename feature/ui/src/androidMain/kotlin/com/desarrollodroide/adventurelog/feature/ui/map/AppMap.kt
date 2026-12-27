@@ -62,8 +62,6 @@ class AppMapSpec(
     val onMapClick: ((GeoPoint) -> Unit)?,
     /** The area on screen whenever the camera settles: the view's corners, less the start padding. */
     val onVisibleBoundsChanged: ((GeoBounds) -> Unit)?,
-    /** Draws the user's position; needs the location permission, which the app does not ask for yet. */
-    val myLocation: Boolean,
     val zoomControls: Boolean,
     /** The account's basemap code (`MapStyles`). */
     val basemapCode: String?,
@@ -100,7 +98,6 @@ fun AppMap(
     contentPadding: PaddingValues = PaddingValues(),
     onMapClick: ((GeoPoint) -> Unit)? = null,
     onVisibleBoundsChanged: ((GeoBounds) -> Unit)? = null,
-    myLocation: Boolean = false,
     zoomControls: Boolean = false,
 ) {
     val spec = AppMapSpec(
@@ -111,7 +108,6 @@ fun AppMap(
         contentPadding = contentPadding,
         onMapClick = onMapClick,
         onVisibleBoundsChanged = onVisibleBoundsChanged,
-        myLocation = myLocation,
         zoomControls = zoomControls,
         basemapCode = rememberMapStyleCode(),
     )

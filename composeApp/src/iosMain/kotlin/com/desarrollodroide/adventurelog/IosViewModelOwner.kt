@@ -118,7 +118,7 @@ class IosViewModelOwner : ViewModelStoreOwner, SavedStateRegistryOwner {
         get(AddEditTransportationViewModel::class) { parametersOf(transportationId, null, collectionId) }
     /** The place form; [adventureId] null for a new place. */
     fun addEditAdventureViewModel(adventureId: String?): AddEditAdventureViewModel =
-        get(AddEditAdventureViewModel::class) { parametersOf(adventureId, null) }
+        get(AddEditAdventureViewModel::class) { parametersOf(adventureId) }
     fun mapViewModel(): MapViewModel = get(MapViewModel::class)
     fun calendarViewModel(): CalendarViewModel = get(CalendarViewModel::class)
     fun worldViewModel(): WorldViewModel = get(WorldViewModel::class)

@@ -13,7 +13,6 @@ import com.desarrollodroide.adventurelog.core.common.navigation.NavigationRoutes
 import com.desarrollodroide.adventurelog.core.model.Location
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.AddEditLocationScreen
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.locationsList.LocationListScreen
-import kotlinx.serialization.json.Json
 
 /**
  * Navigator interface for Locations feature
@@ -23,7 +22,7 @@ interface LocationsNavigator {
     fun navigateToLocationDetail(location: Location)
     fun navigateToAddLocation()
     /** [openImages] opens the form on its images, for "Add photo". */
-    fun navigateToEditLocation(locationId: String, locationJson: String, openImages: Boolean = false)
+    fun navigateToEditLocation(locationId: String, openImages: Boolean = false)
     fun navigateBack()
 }
 
@@ -40,12 +39,7 @@ fun NavGraphBuilder.locationsScreen(
     standalone: Boolean = false
 ) {
     val formModifier = if (standalone) Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding() else Modifier
-    val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-        isLenient = true
-    }
-    
+
     // Locations List Screen
     if (registerListRoute) composable(route = NavigationRoutes.Locations.route) {
         LocationListScreen(
@@ -56,11 +50,10 @@ fun NavGraphBuilder.locationsScreen(
                 navigator.navigateToAddLocation()
             },
             onEditAdventure = { adventure ->
-                val adventureJson = json.encodeToString(adventure)
-                navigator.navigateToEditLocation(adventure.id, adventureJson)
+                navigator.navigateToEditLocation(adventure.id)
             },
             onAddPhoto = { adventure ->
-                navigator.navigateToEditLocation(adventure.id, json.encodeToString(adventure), openImages = true)
+                navigator.navigateToEditLocation(adventure.id, openImages = true)
             }
         )
     }
@@ -79,7 +72,6 @@ fun NavGraphBuilder.locationsScreen(
         Box(formModifier) {
             AddEditLocationScreen(
                 locationId = null,
-                location = null,
                 intoCollectionId = backStackEntry.savedStateHandle.get<String>("collectionId"),
                 onNavigateBack = {
                     navigator.navigateBack()
@@ -95,9 +87,6 @@ fun NavGraphBuilder.locationsScreen(
             navArgument("adventureId") { 
                 type = NavType.StringType 
             },
-            navArgument("adventureJson") { 
-                type = NavType.StringType
-            },
             navArgument("openImages") {
                 type = NavType.BoolType
                 defaultValue = false
@@ -109,20 +98,12 @@ fun NavGraphBuilder.locationsScreen(
         )
     ) { backStackEntry ->
         val adventureId = backStackEntry.savedStateHandle.get<String>("adventureId") ?: ""
-        val adventureJson = backStackEntry.savedStateHandle.get<String>("adventureJson") ?: ""
         val openImages = backStackEntry.savedStateHandle.get<Boolean>("openImages") ?: false
         val openVisits = backStackEntry.savedStateHandle.get<Boolean>("openVisits") ?: false
-        
-        val location = if (adventureJson.isNotEmpty()) {
-            json.decodeFromString<Location>(adventureJson)
-        } else {
-            null
-        }
         
         Box(formModifier) {
             AddEditLocationScreen(
                 locationId = adventureId,
-                location = location,
                 openImages = openImages,
                 openVisits = openVisits,
                 onNavigateBack = {

@@ -35,28 +35,7 @@ class CategoriesRepositoryImpl(
             Either.Left(ApiResponse.HttpError)
         }
     }
-    
-    override suspend fun getCategoryById(categoryId: String): Either<ApiResponse, Category> {
-        return try {
-            val category = networkDataSource.getCategoryById(categoryId).toDomainModel()
-            Either.Right(category)
-        } catch (e: HttpException) {
-            logger.e { "HTTP Error during getCategoryById: ${e.code}" }
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                404 -> Either.Left(ApiResponse.HttpError)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
-        } catch (e: IOException) {
-            logger.e { "IO Error during getCategoryById: ${e.message}" }
-            Either.Left(ApiResponse.IOException)
-        } catch (e: Exception) {
-            logger.e { "Unexpected error during getCategoryById: ${e.message}" }
-            Either.Left(ApiResponse.HttpError)
-        }
-    }
-    
+
     override suspend fun createCategory(
         name: String,
         displayName: String,

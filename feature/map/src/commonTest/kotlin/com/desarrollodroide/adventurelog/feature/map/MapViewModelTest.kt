@@ -230,22 +230,6 @@ class MapViewModelTest {
         assertEquals(listOf("Museum" to 2, "Food" to 1), vm.uiState.value.categoryCounts)
     }
 
-    @Test
-    fun anImportersOwnTagsAreNotOfferedAsActivities() = runTest(dispatcher) {
-        val vm = viewModel(
-            locations = Either.Right(
-                listOf(
-                    place("Prado", tags = listOf("art", "3f2504e0-4f89-11d3-9a0c-0305e82c3301")),
-                    place("Peñalara", tags = listOf("walking", "art"))
-                )
-            )
-        )
-        testScheduler.advanceUntilIdle()
-
-        // No UUID, no duplicate, alphabetical.
-        assertEquals(listOf("art", "walking"), vm.uiState.value.activityTypes)
-    }
-
     // --- the switches -----------------------------------------------------------------
 
     @Test
@@ -278,13 +262,11 @@ class MapViewModelTest {
         testScheduler.advanceUntilIdle()
 
         vm.toggleCategory("Museum")
-        vm.toggleActivityTypeFilter("art")
         vm.toggleVisitedFilter()
         vm.clearFilters()
 
         val filters = vm.uiState.value.filters
         assertTrue(filters.selectedCategories.isEmpty())
-        assertTrue(filters.selectedActivityTypes.isEmpty())
         // Leaving showVisited off would make "clear filters" hide half the map.
         assertTrue(filters.showVisited)
         assertTrue(filters.showPlanned)

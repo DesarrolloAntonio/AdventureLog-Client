@@ -32,7 +32,6 @@ abstract class CollectionsRepositoryStub : CollectionsRepository {
     override val collectionsFlow: StateFlow<List<UltraSlimCollection>> =
         MutableStateFlow(emptyList())
     override fun getCollectionsPagingData(sortField: String?, sortDirection: String?): Flow<PagingData<UltraSlimCollection>> = unused()
-    override suspend fun getCollections(page: Int, pageSize: Int): Either<ApiResponse, List<UltraSlimCollection>> = unused()
     override suspend fun getAllCollections(forceRefresh: Boolean): Either<ApiResponse, List<UltraSlimCollection>> = unused()
     override suspend fun getCollection(collectionId: String): Either<ApiResponse, Collection> = unused()
     override suspend fun createCollection(

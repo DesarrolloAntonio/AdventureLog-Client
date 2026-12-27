@@ -23,16 +23,6 @@ class SettingsRepositoryImpl(
         settings.remove(KEY_LEGACY_COMPACT_VIEW)
     }
 
-    override suspend fun clearAll() {
-        settings.clear()
-        resetStateFlows()
-    }
-    
-    private fun resetStateFlows() {
-        _themeMode.value = ThemeMode.AUTO
-        _useDynamicColors.value = false
-    }
-
     override fun getThemeMode(): StateFlow<ThemeMode> = _themeMode
     
     override suspend fun setThemeMode(themeMode: ThemeMode) {
@@ -60,28 +50,6 @@ class SettingsRepositoryImpl(
      */
     private fun getUseDynamicColorsFromSettings(): Boolean {
         return settings.getBoolean(KEY_USE_DYNAMIC_COLORS, false)
-    }
-    
-    /**
-     * Extension function to get a String value or null if not present
-     */
-    private fun Settings.getStringOrNull(key: String): String? {
-        return try {
-            getString(key, "")
-        } catch (e: NoSuchElementException) {
-            null
-        }
-    }
-    
-    /**
-     * Extension function to get an Int value or null if not present
-     */
-    private fun Settings.getIntOrNull(key: String): Int? {
-        return try {
-            getInt(key, 0)
-        } catch (e: NoSuchElementException) {
-            null
-        }
     }
 
     companion object {

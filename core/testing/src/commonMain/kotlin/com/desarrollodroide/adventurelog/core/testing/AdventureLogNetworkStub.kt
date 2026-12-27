@@ -101,7 +101,6 @@ abstract class AdventureLogNetworkStub : AdventureLogNetwork {
         link: String?
     ): CollectionDTO = unused()
     override suspend fun getCategories(): List<CategoryDTO> = unused()
-    override suspend fun getCategoryById(categoryId: String): CategoryDTO = unused()
     override suspend fun createCategory(
         name: String,
         displayName: String,

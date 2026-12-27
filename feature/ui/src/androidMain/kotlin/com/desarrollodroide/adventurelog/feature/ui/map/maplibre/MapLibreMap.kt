@@ -1,7 +1,5 @@
 package com.desarrollodroide.adventurelog.feature.ui.map.maplibre
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.view.ViewGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -45,7 +43,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import com.desarrollodroide.adventurelog.feature.ui.map.AppMapCamera
 import com.desarrollodroide.adventurelog.feature.ui.map.AppMapSpec
 import com.desarrollodroide.adventurelog.feature.ui.map.GeoBounds
@@ -81,9 +78,7 @@ import org.maplibre.compose.expressions.value.SymbolAnchor
 import org.maplibre.compose.interaction.ClickResult
 import org.maplibre.compose.interaction.MapInteractions
 import org.maplibre.compose.layers.LineLayer
-import org.maplibre.compose.layers.LocationIndicatorLayer
 import org.maplibre.compose.layers.SymbolLayer
-import org.maplibre.compose.location.rememberLocationState
 import org.maplibre.compose.map.LocalMapState
 import org.maplibre.compose.map.MapState
 import org.maplibre.compose.map.MapUiOptions
@@ -245,10 +240,6 @@ internal fun MapLibreMap(spec: AppMapSpec, modifier: Modifier) {
                     ClickResult.Consume
                 },
             )
-        }
-
-        if (spec.myLocation && hasLocationPermission(context)) {
-            LocationIndicatorLayer(id = "app-location", locationState = rememberLocationState())
         }
     }
 
@@ -471,11 +462,6 @@ private fun ZoomButtons(onZoomIn: () -> Unit, onZoomOut: () -> Unit, modifier: M
         FilledTonalIconButton(onClick = onZoomOut) { Icon(Icons.Filled.Remove, contentDescription = "Zoom out") }
     }
 }
-
-private fun hasLocationPermission(context: android.content.Context): Boolean =
-    listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION).any {
-        ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-    }
 
 private fun GeoPoint.toPosition() = Position(longitude = longitude, latitude = latitude)
 

@@ -16,11 +16,9 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
-import app.cash.paging.compose.LazyPagingItems
 import com.desarrollodroide.adventurelog.core.common.navigation.NavigationRoutes
 import com.desarrollodroide.adventurelog.core.model.Location
 import com.desarrollodroide.adventurelog.core.model.Transportation
-import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.AddEditCollectionScreen
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.CollectionDetailScreen
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.CollectionsScreen
@@ -79,18 +77,7 @@ fun NavGraphBuilder.collectionsScreen(
     }
     
     // Collections List Screen
-    if (registerListRoute) composable(route = NavigationRoutes.Collections.route) { backStackEntry ->
-        val pagingItems = remember { mutableStateOf<LazyPagingItems<UltraSlimCollection>?>(null) }
-        
-        // Listen for refresh flag
-        val refresh = backStackEntry.savedStateHandle.get<Boolean>("refresh") ?: false
-        LaunchedEffect(refresh) {
-            if (refresh) {
-                pagingItems.value?.refresh()
-                backStackEntry.savedStateHandle["refresh"] = false
-            }
-        }
-        
+    if (registerListRoute) composable(route = NavigationRoutes.Collections.route) {
         CollectionsScreen(
             onCollectionClick = { collectionId, collectionName ->
                 navigator.navigateToCollectionDetail(collectionId, collectionName)
@@ -100,9 +87,6 @@ fun NavGraphBuilder.collectionsScreen(
             },
             onEditCollection = { collection ->
                 navigator.navigateToEditCollection(collection.id)
-            },
-            onPagingItemsReady = { items ->
-                pagingItems.value = items
             }
         )
     }
@@ -246,8 +230,6 @@ fun NavGraphBuilder.collectionsScreen(
         // Handle navigation when save is successful
         LaunchedEffect(uiState.isSaved) {
             if (uiState.isSaved) {
-                // Set a flag to refresh the collections list
-                backStackEntry.savedStateHandle["refresh"] = true
                 navigator.navigateBack()
                 viewModel.clearSavedState()
             }

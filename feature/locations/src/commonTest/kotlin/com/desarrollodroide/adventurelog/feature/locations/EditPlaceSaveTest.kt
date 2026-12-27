@@ -179,8 +179,7 @@ class EditPlaceSaveTest {
         syncLocationImagesUseCase = SyncLocationImagesUseCase(photos),
         imageBytesProvider = Device,
         userRepository = FakeUserRepository(),
-        adventureId = adventureId,
-        existingLocation = server.listCopy.takeIf { adventureId != null }
+        adventureId = adventureId
     )
 
     private fun formWithPhotos(vararg images: ImageFormData) = LocationFormData(name = "QA_Place", images = images.toList())

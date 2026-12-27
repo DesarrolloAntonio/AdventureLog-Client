@@ -64,7 +64,6 @@ abstract class LocationsRepositoryStub : LocationsRepository {
         category: RecommendationCategory,
         radiusMetres: Int
     ): Either<ApiResponse, List<Recommendation>> = unused()
-    override suspend fun refreshLocations(): Either<ApiResponse, List<Location>> = unused()
     override suspend fun duplicateLocation(locationId: String): Either<ApiResponse, Location> = unused()
     override suspend fun getShareImage(locationId: String, aspect: String): Either<ApiResponse, ByteArray> = unused()
     override suspend fun generateDescription(name: String): Either<ApiResponse, String> = unused()

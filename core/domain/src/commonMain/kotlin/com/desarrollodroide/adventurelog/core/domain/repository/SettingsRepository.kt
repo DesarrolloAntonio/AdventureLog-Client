@@ -10,11 +10,6 @@ import kotlinx.coroutines.flow.StateFlow
 interface SettingsRepository {
 
     /**
-     * Clears all settings and preferences
-     */
-    suspend fun clearAll()
-    
-    /**
      * Gets the current theme mode as an observable StateFlow
      * @return StateFlow of current ThemeMode
      */

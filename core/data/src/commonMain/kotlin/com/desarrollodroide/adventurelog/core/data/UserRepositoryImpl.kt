@@ -1,6 +1,5 @@
 package com.desarrollodroide.adventurelog.core.data
 
-import com.desarrollodroide.adventurelog.core.domain.repository.AccountDataCache
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.repository.UserRepository
@@ -14,7 +13,6 @@ import com.russhwolf.settings.Settings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.io.IOException
 import kotlinx.serialization.json.Json
 import co.touchlab.kermit.Logger
@@ -27,7 +25,7 @@ private val logger = Logger.withTag("UserRepositoryImpl")
 class UserRepositoryImpl(
     private val settings: Settings,
     private val networkDataSource: AdventureLogNetwork
-) : UserRepository, AccountDataCache {
+) : UserRepository {
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -38,7 +36,6 @@ class UserRepositoryImpl(
     // StateFlows to observe changes
     private val rememberMeFlow = MutableStateFlow<Account?>(null)
     private val userSessionFlow = MutableStateFlow<UserDetails?>(null)
-    private val userStatsFlow = MutableStateFlow<UserStats?>(null)
 
     // Keys for storing user data
     private object Keys {
@@ -180,31 +177,15 @@ class UserRepositoryImpl(
     override val activeSession: UserDetails?
         get() = userSessionFlow.value
 
-    /** The stats; the session itself is [clearUserSession]'s. */
-    override fun clearAccountData() {
-        userStatsFlow.value = null
-    }
-
     override suspend fun clearUserSession() {
         settings.remove(Keys.USER_SESSION)
         userSessionFlow.value = null
     }
 
-    override fun isLoggedIn(): Flow<Boolean> {
-        return userSessionFlow.map { it != null }
-    }
-
-    override suspend fun clearAllUserData() {
-        clearRememberMeCredentials()
-        clearUserSession()
-    }
-    
     override suspend fun getUserStats(username: String): Either<ApiResponse, UserStats> {
         return try {
             val statsDTO = networkDataSource.getUserStats(username)
             val stats = statsDTO.toUserStats()
-            // Cache the stats in the flow
-            userStatsFlow.value = stats
             Either.Right(stats)
         } catch (e: HttpException) {
             logger.e { "HTTP Error getting user stats: ${e.code}" }
@@ -220,9 +201,5 @@ class UserRepositoryImpl(
             logger.e { "Unexpected error getting user stats: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
-    }
-    
-    override fun getUserStatsFlow(): Flow<UserStats?> {
-        return userStatsFlow.asStateFlow()
     }
 }

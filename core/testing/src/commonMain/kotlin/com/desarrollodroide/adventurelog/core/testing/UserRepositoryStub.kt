@@ -29,8 +29,5 @@ abstract class UserRepositoryStub : UserRepository {
     override suspend fun getUserSessionOnce(): UserDetails? = unused()
     override val activeSession: UserDetails? get() = unused()
     override suspend fun clearUserSession(): Unit = unused()
-    override fun isLoggedIn(): Flow<Boolean> = unused()
-    override suspend fun clearAllUserData(): Unit = unused()
     override suspend fun getUserStats(username: String): Either<ApiResponse, UserStats> = unused()
-    override fun getUserStatsFlow(): Flow<UserStats?> = unused()
 }

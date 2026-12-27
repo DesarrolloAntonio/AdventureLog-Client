@@ -3,7 +3,6 @@ package com.desarrollodroide.adventurelog.navigation
 import com.desarrollodroide.adventurelog.feature.locations.ui.navigation.locationsScreen
 import com.desarrollodroide.adventurelog.feature.locations.ui.navigation.LocationsNavigator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -19,20 +18,12 @@ import com.desarrollodroide.adventurelog.feature.detail.ui.navigation.detailNavG
 import com.desarrollodroide.adventurelog.feature.home.ui.navigation.HomeNavigator
 import com.desarrollodroide.adventurelog.feature.ui.navigation.AnimatedNavHost
 import com.desarrollodroide.adventurelog.core.model.Location
-import kotlinx.serialization.json.Json
 
 @Composable
 fun AdventureLogNavGraph(
     modifier: Modifier = Modifier,
-    snackbarHostState: SnackbarHostState,
     navController: NavHostController = rememberNavController()
 ) {
-    val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-        isLenient = true
-    }
-    
     val loginNavigator = object : LoginNavigator {
         override fun goToHome() {
             navController.navigate(NavigationRoutes.Home.graph) {
@@ -70,7 +61,7 @@ fun AdventureLogNavGraph(
 
         override fun navigateToEditLocation(location: Location, openImages: Boolean, openVisits: Boolean) {
             navController.navigate(
-                NavigationRoutes.Locations.createEditRoute(location.id, json.encodeToString(location), openImages, openVisits)
+                NavigationRoutes.Locations.createEditRoute(location.id, openImages, openVisits)
             ) { launchSingleTop = true }
         }
     }
@@ -84,8 +75,8 @@ fun AdventureLogNavGraph(
         override fun navigateToAddLocation() {
             navController.navigate(NavigationRoutes.Locations.add) { launchSingleTop = true }
         }
-        override fun navigateToEditLocation(locationId: String, locationJson: String, openImages: Boolean) {
-            navController.navigate(NavigationRoutes.Locations.createEditRoute(locationId, locationJson, openImages)) {
+        override fun navigateToEditLocation(locationId: String, openImages: Boolean) {
+            navController.navigate(NavigationRoutes.Locations.createEditRoute(locationId, openImages)) {
                 launchSingleTop = true
             }
         }

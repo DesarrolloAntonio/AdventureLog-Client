@@ -24,7 +24,6 @@ interface CollectionsRepository {
         sortDirection: String? = null
     ): Flow<PagingData<UltraSlimCollection>>
 
-    suspend fun getCollections(page: Int, pageSize: Int): Either<ApiResponse, List<UltraSlimCollection>>
     suspend fun getAllCollections(forceRefresh: Boolean = false): Either<ApiResponse, List<UltraSlimCollection>>
     suspend fun getCollection(collectionId: String): Either<ApiResponse, Collection>
     suspend fun createCollection(
