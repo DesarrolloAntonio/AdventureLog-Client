@@ -1,0 +1,5 @@
+- Visits and trips keep the day you pick. In the Americas they were saved one day early: please check the ones you added before
+- World's globe finds a country by name, capital or code
+- Works with servers whose certificate comes from an authority installed on your phone, and says what is wrong with a certificate
+- Large backups no longer close the app
+- The trips list shows every trip, also past the first 1,000
