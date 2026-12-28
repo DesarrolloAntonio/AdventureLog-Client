@@ -83,6 +83,11 @@ struct HomeView: View {
         .sheet(isPresented: $creatingPlace) { PlaceFormView { vm.refreshDashboard() } }
         .sheet(isPresented: $creatingCollection) { CollectionFormView { vm.refreshDashboard() } }
         .onReceive(NotificationCenter.default.publisher(for: .placeSaved)) { _ in vm.refreshDashboard() }
+        // A session can end while the app waits in the background; Home stays alive under the other
+        // tabs, so one check here covers the app, as Android's shell does.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            vm.recheckSession()
+        }
         // A trip saved or deleted, or a region ticked, in another tab changes what is here.
         .onAppear { vm.refreshDashboard() }
         .task { for await s in vm.uiState { state = s } }
