@@ -21,7 +21,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.adventurelog.feature.login.UNENCRYPTED_CONNECTION
 import com.desarrollodroide.adventurelog.feature.login.isUnencrypted
-import isValidUrl
+import com.desarrollodroide.adventurelog.feature.login.isValidUrl
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @Composable

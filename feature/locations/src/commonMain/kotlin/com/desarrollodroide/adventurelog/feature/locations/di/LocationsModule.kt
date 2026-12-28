@@ -48,8 +48,7 @@ val locationsModule = module {
             syncLocationImagesUseCase = get(),
             imageBytesProvider = get(),
             userRepository = get(),
-            adventureId = params.getOrNull(),
-            existingLocation = params.getOrNull()
+            adventureId = params.getOrNull()
         )
     }
 }

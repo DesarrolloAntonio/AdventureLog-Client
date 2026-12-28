@@ -23,13 +23,32 @@ class AndroidPlatformFiles(
         }
 
     override suspend fun share(bytes: ByteArray, fileName: String): Boolean =
-        hand(bytes, fileName) { uri, mimeType ->
-            Intent(Intent.ACTION_SEND).apply {
-                type = mimeType
-                putExtra(Intent.EXTRA_STREAM, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
+        hand(bytes, fileName, ::sendIntent)
+
+    override suspend fun placeFor(fileName: String): String =
+        withContext(Dispatchers.IO) { sharedFile(fileName).path }
+
+    override suspend fun shareFile(path: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            start(File(path), ::sendIntent)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
         }
+    }
+
+    private fun sendIntent(uri: Uri, mimeType: String) = Intent(Intent.ACTION_SEND).apply {
+        type = mimeType
+        putExtra(Intent.EXTRA_STREAM, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+
+    /**
+     * One directory, rewritten each time: these are throwaway copies for another app to read, not
+     * a download folder the user manages.
+     */
+    private fun sharedFile(fileName: String): File =
+        File(File(context.cacheDir, SHARED_DIR).apply { mkdirs() }, fileName.sanitisedFileName())
 
     /** Writes the bytes where another app can read them, then starts [buildIntent] in a chooser. */
     private suspend fun hand(
@@ -38,35 +57,38 @@ class AndroidPlatformFiles(
         buildIntent: (uri: Uri, mimeType: String) -> Intent
     ): Boolean = withContext(Dispatchers.IO) {
         try {
-            // One directory, rewritten each time: these are throwaway copies for another app to
-            // read, not a download folder the user manages.
-            val directory = File(context.cacheDir, SHARED_DIR).apply { mkdirs() }
-            val file = File(directory, fileName.sanitisedFileName())
+            val file = sharedFile(fileName)
             file.writeBytes(bytes)
+            start(file, buildIntent)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
 
-            val uri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.provider",
-                file
-            )
+    /** @return false when no app takes it. */
+    private fun start(file: File, buildIntent: (uri: Uri, mimeType: String) -> Intent): Boolean {
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.provider",
+            file
+        )
 
-            // A chooser, and no resolveActivity check first: since Android 11 that call is
-            // filtered by package visibility and answers null even when a handler is installed,
-            // which made every attachment look unopenable.
-            val chooser = Intent.createChooser(
-                buildIntent(uri, mimeTypeFor(file.extension)),
-                null
-            ).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
+        // A chooser, and no resolveActivity check first: since Android 11 that call is
+        // filtered by package visibility and answers null even when a handler is installed,
+        // which made every attachment look unopenable.
+        val chooser = Intent.createChooser(
+            buildIntent(uri, mimeTypeFor(file.extension)),
+            null
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
 
+        return try {
             context.startActivity(chooser)
             true
         } catch (e: ActivityNotFoundException) {
-            false
-        } catch (e: Exception) {
-            e.printStackTrace()
             false
         }
     }

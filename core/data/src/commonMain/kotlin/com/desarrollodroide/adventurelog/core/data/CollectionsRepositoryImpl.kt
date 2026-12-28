@@ -7,6 +7,7 @@ import app.cash.paging.PagingData
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.data.paging.CollectionsPagingSource
+import com.desarrollodroide.adventurelog.core.data.paging.MAX_PAGE_SIZE
 import com.desarrollodroide.adventurelog.core.domain.repository.CollectionUpdateFailure
 import com.desarrollodroide.adventurelog.core.domain.repository.CollectionsRepository
 import com.desarrollodroide.adventurelog.core.model.Collection
@@ -57,17 +58,13 @@ class CollectionsRepositoryImpl(
         return _version.flatMapLatest { _ ->
             Pager(
                 config = PagingConfig(
-                    // Large page size to load all collections at once since there's no search endpoint in the backend
-                    // Collections are filtered in memory in the ViewModel
-                    pageSize = 10000,
+                    // The source answers every trip in one load, whatever size is asked for
+                    pageSize = MAX_PAGE_SIZE,
                     enablePlaceholders = false,
-                    initialLoadSize = 10000,
-                    prefetchDistance = 10
                 ),
                 pagingSourceFactory = { 
                     CollectionsPagingSource(
                         networkDataSource = networkDataSource, 
-                        pageSize = 10000,
                         sortField = sortField,
                         sortDirection = sortDirection
                     ) 
@@ -76,45 +73,6 @@ class CollectionsRepositoryImpl(
         }
     }
 
-    override suspend fun getCollections(
-        page: Int,
-        pageSize: Int
-    ): Either<ApiResponse, List<UltraSlimCollection>> {
-        if (page == 1 && _collectionsFlow.value.isNotEmpty()) {
-            val cachedCollections = _collectionsFlow.value
-            val requestedCollections = if (pageSize >= cachedCollections.size) {
-                cachedCollections
-            } else {
-                cachedCollections.take(pageSize)
-            }
-            return Either.Right(requestedCollections)
-        }
-
-        return try {
-            val collections =
-                networkDataSource.getCollections(page, pageSize).map { it.toDomainModel() }
-
-            if (page == 1) {
-                _collectionsFlow.value = collections
-            }
-
-            Either.Right(collections)
-        } catch (e: HttpException) {
-            logger.e { "HTTP Error during getCollections: ${e.code}" }
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
-        } catch (e: IOException) {
-            logger.e { "IO Error during getCollections: ${e.message}" }
-            Either.Left(ApiResponse.IOException)
-        } catch (e: Exception) {
-            logger.e { "Unexpected error during getCollections: ${e.message}" }
-            Either.Left(ApiResponse.HttpError)
-        }
-    }
-    
     override suspend fun getAllCollections(forceRefresh: Boolean): Either<ApiResponse, List<UltraSlimCollection>> {
         if (!forceRefresh && _collectionsFlow.value.isNotEmpty()) {
             return Either.Right(_collectionsFlow.value)
@@ -499,7 +457,7 @@ class CollectionsRepositoryImpl(
      * error mapping around them are identical, and three copies of it is three places to fix the
      * next time the shape changes.
      *
-     * The version counter is bumped either way: a collection's note list is part of the collection
+     * A call that worked bumps the version counter: a collection's note list is part of the collection
      * the detail screen is showing, so it has to be re-read.
      */
     private inline fun <T> noteCall(block: () -> T): Either<ApiResponse, T> {

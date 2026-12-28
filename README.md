@@ -166,7 +166,6 @@ AdventureLog/
 │   ├── domain/           # Use cases and repository interfaces
 │   ├── model/            # Domain models
 │   ├── network/          # Ktor client and API DTOs
-│   ├── permissions/      # Runtime permissions
 │   ├── resources/        # Fonts and strings (Android only)
 │   └── testing/          # Hand-written fakes shared by the tests
 └── feature/
@@ -298,9 +297,9 @@ cd AdventureLog-Client
 ```
 
 - **Android**: open the project in Android Studio and run the `composeApp` configuration. There
-  are two builds: `play` draws maps with Google Maps (and MapLibre where Google Play Services are
-  missing; a `MAPS_API_KEY` in `local.properties` lets Google's tiles load), `fdroid` with MapLibre
-  only and no Google Play Services at all.
+  are two builds: `play` draws maps with Google Maps when there is a `MAPS_API_KEY` in
+  `local.properties` and the phone has Google Play Services, and with MapLibre otherwise; `fdroid`
+  with MapLibre only and no Google Play Services at all.
 - **iOS**: run `./gradlew :composeApp:embedAndSignAppleFrameworkForXcode`, then open
   `iosApp/iosApp.xcodeproj` in Xcode and run it. The SwiftUI screens are still under construction.
 

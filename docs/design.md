@@ -154,7 +154,7 @@ The canvas is Material 3 Expressive, built on `androidx.compose.material3` 1.5:
   `rememberShellAction`; a page that wants the whole screen (a place, a form) calls
   `HideShellChrome()`.
 - **Shared pieces** in `feature/ui`: `SegmentedList` (rows as separate blocks, 3dp apart, outer
-  corners round), `TicketCard`, `PassportChip`, `DateTile`, `PlaceRow`, `FormHeader` (Close and a
+  corners round), `TicketCard`, `DateTile`, `PlaceRow`, `FormHeader` (Close and a
   large title). Choice rows are connected `ToggleButton`s.
 - **Dropped when there is no data behind it.** Anything the canvas draws that the server cannot
   fill (a server "Found" check, a trip's region, a country strip) is left out, and the commit says

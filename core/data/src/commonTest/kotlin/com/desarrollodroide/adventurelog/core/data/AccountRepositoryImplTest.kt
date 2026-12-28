@@ -2,6 +2,7 @@ package com.desarrollodroide.adventurelog.core.data
 
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.model.Account
+import com.desarrollodroide.adventurelog.core.model.UserDetails
 import com.desarrollodroide.adventurelog.core.network.model.response.UserDetailsDTO
 import com.desarrollodroide.adventurelog.core.testing.AdventureLogNetworkStub
 import com.desarrollodroide.adventurelog.core.testing.FakeUserRepository
@@ -29,6 +30,8 @@ class AccountRepositoryImplTest {
             username: String?, firstName: String?, lastName: String?, publicProfile: Boolean?,
             measurementSystem: String?, defaultCurrency: String?, mapStyle: String?
         ) = UserDetailsDTO(uuid = "u", username = username ?: "ana", dateJoined = "2024-01-01")
+
+        override suspend fun changePassword(currentPassword: String, newPassword: String) = Unit
     }
 
     private suspend fun rename(users: Users, to: String?) = AccountRepositoryImpl(Server, users, kotlinx.coroutines.Dispatchers.Unconfined)
@@ -59,6 +62,18 @@ class AccountRepositoryImplTest {
             rename(users, to = "ana.viajera")
             assertNull(users.saved)
         }
+    }
+
+    @Test
+    fun `an account from a provider has a password once it sets one`() = runTest {
+        var published: UserDetails? = null
+        val users = object : FakeUserRepository(session = testUser.copy(hasPassword = false)) {
+            override fun setActiveSession(userDetails: UserDetails) { published = userDetails }
+        }
+
+        AccountRepositoryImpl(Server, users, kotlinx.coroutines.Dispatchers.Unconfined).changePassword("", "a-new-one")
+
+        assertEquals(testUser.copy(hasPassword = true), published)
     }
 
     @Test

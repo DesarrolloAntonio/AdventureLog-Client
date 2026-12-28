@@ -9,12 +9,7 @@ interface CategoriesRepository {
      * Get all categories
      */
     suspend fun getCategories(): Either<ApiResponse, List<Category>>
-    
-    /**
-     * Get a single category by ID
-     */
-    suspend fun getCategoryById(categoryId: String): Either<ApiResponse, Category>
-    
+
     /**
      * Create a new category
      */

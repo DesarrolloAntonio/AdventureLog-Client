@@ -8,6 +8,7 @@ import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.data.paging.AdventuresPagingSource
 import com.desarrollodroide.adventurelog.core.data.paging.AdventuresPagingSourceFiltered
+import com.desarrollodroide.adventurelog.core.data.paging.readAllPages
 import com.desarrollodroide.adventurelog.core.domain.repository.LocationsRepository
 import com.desarrollodroide.adventurelog.core.model.Location
 import com.desarrollodroide.adventurelog.core.model.Recommendation
@@ -28,9 +29,6 @@ import kotlinx.io.IOException
 import co.touchlab.kermit.Logger
 
 private val logger = Logger.withTag("AdventuresRepositoryImpl")
-
-/** The most places the server serves in one page. */
-private const val MAX_PAGE_SIZE = 1000
 
 class AdventuresRepositoryImpl(
     private val networkDataSource: AdventureLogNetwork
@@ -257,26 +255,6 @@ class AdventuresRepositoryImpl(
         }
     }
 
-    override suspend fun refreshLocations(): Either<ApiResponse, List<Location>> {
-        return try {
-            val adventures = fetchAllLocations().map { it.toDomainModel() }
-            Either.Right(adventures)
-        } catch (e: HttpException) {
-            logger.e { "HTTP Error during refreshAdventures: ${e.code}" }
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
-        } catch (e: IOException) {
-            logger.e { "IO Error during refreshAdventures: ${e.message}" }
-            Either.Left(ApiResponse.IOException)
-        } catch (e: Exception) {
-            logger.e { "Unexpected error during refreshAdventures: ${e.message}" }
-            Either.Left(ApiResponse.HttpError)
-        }
-    }
-
     override suspend fun duplicateLocation(locationId: String): Either<ApiResponse, Location> =
         call {
             val copy = networkDataSource.duplicateLocation(locationId).toDomainModel()
@@ -453,23 +431,6 @@ class AdventuresRepositoryImpl(
         }
     }
 
-    /**
-     * Every place, page by page: one page holds at most [MAX_PAGE_SIZE] (issue #65). A full page
-     * may have more behind it; when it did not, the next page answers 404 "Invalid page.".
-     */
-    private suspend fun fetchAllLocations(): List<LocationDTO> {
-        val all = mutableListOf<LocationDTO>()
-        var page = 1
-        while (true) {
-            val batch = try {
-                networkDataSource.getAdventures(page = page, pageSize = MAX_PAGE_SIZE)
-            } catch (e: HttpException) {
-                if (page > 1 && e.code == 404) break else throw e
-            }
-            all += batch
-            if (batch.size < MAX_PAGE_SIZE) break
-            page++
-        }
-        return all
-    }
+    private suspend fun fetchAllLocations(): List<LocationDTO> =
+        readAllPages { page, pageSize -> networkDataSource.getAdventures(page, pageSize) }
 }

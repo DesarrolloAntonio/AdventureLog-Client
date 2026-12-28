@@ -202,12 +202,7 @@ interface AdventureLogNetwork {
      * Get all available categories
      */
     suspend fun getCategories(): List<CategoryDTO>
-    
-    /**
-     * Get a single category by ID
-     */
-    suspend fun getCategoryById(categoryId: String): CategoryDTO
-    
+
     /**
      * Create a new category
      */

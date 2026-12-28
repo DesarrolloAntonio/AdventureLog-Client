@@ -13,7 +13,6 @@ import com.desarrollodroide.adventurelog.core.domain.repository.*
  * throwing says so rather than quietly returning an empty list the assertion then passes on.
  */
 abstract class SettingsRepositoryStub : SettingsRepository {
-    override suspend fun clearAll(): Unit = unused()
     override fun getThemeMode(): StateFlow<ThemeMode> = unused()
     override suspend fun setThemeMode(themeMode: ThemeMode): Unit = unused()
     override fun getUseDynamicColors(): StateFlow<Boolean> = unused()

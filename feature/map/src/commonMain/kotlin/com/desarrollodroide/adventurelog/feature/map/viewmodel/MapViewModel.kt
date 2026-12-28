@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import com.desarrollodroide.adventurelog.core.model.userTags
 
 class MapViewModel(
     private val getAllLocationsUseCase: GetAllLocationsUseCase,
@@ -182,12 +181,6 @@ class MapViewModel(
                         .toList()
                         .sortedByDescending { it.second }
 
-                    // Get unique activity types for filters
-                    val activityTypes = adventuresWithLocation
-                        .flatMap { it.tags.userTags() }
-                        .distinct()
-                        .sorted()
-                    
                     logger.d { "📊 Map statistics:" }
                     logger.d { "  - Total adventures: ${adventures.size}" }
                     logger.d { "  - Locations with location: ${adventuresWithLocation.size}" }
@@ -201,7 +194,6 @@ class MapViewModel(
                     _uiState.update { state ->
                         state.copy(
                             locations = adventuresWithLocation,
-                            activityTypes = activityTypes,
                             categoryCounts = categoryCounts,
                             filters = state.filters.copy(
                                 visitedCount = visitedCount,
@@ -242,28 +234,10 @@ class MapViewModel(
             }
         )
     }
-    
-    fun toggleActivityTypeFilter(activityType: String) {
-        _uiState.update { state ->
-            val selectedActivityTypes = state.filters.selectedActivityTypes.toMutableSet()
-            if (activityType in selectedActivityTypes) {
-                selectedActivityTypes.remove(activityType)
-            } else {
-                selectedActivityTypes.add(activityType)
-            }
-            
-            state.copy(
-                filters = state.filters.copy(
-                    selectedActivityTypes = selectedActivityTypes
-                )
-            )
-        }
-    }
-    
+
     /** Back to showing everything, which is not the same as every switch off. */
     fun clearFilters() = updateFilters {
         it.copy(
-            selectedActivityTypes = emptySet(),
             selectedCategories = emptySet(),
             showVisited = true,
             showPlanned = true

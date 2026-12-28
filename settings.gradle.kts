@@ -36,7 +36,6 @@ include(":core:data")
 include(":core:domain")
 include(":core:model")
 include(":core:network")
-include(":core:permissions")
 include(":core:resources")
 include(":core:testing")
 

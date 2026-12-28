@@ -8,6 +8,8 @@ struct SignInView: View {
     @StateObject private var host = ViewModelHost()
     @State private var emails: EmailsSectionState?
     @State private var changingPassword = false
+    /// An account that came in through GitHub or Google has no password, so there is none to ask for.
+    @State private var hasPassword = true
     @State private var message: String?
     @State private var newEmail = ""
     @State private var current = ""
@@ -22,6 +24,10 @@ struct SignInView: View {
         if new.count < 8 { return "At least 8 characters." }
         if !repeated.isEmpty && repeated != new { return "The two new passwords don't match." }
         return nil
+    }
+
+    private var passwordReady: Bool {
+        (!hasPassword || !current.isEmpty) && new.count >= 8 && repeated == new
     }
 
     var body: some View {
@@ -51,10 +57,12 @@ struct SignInView: View {
 
                 SectionLabel(text: "Password").padding(.top, 10).padding(.bottom, -6)
                 FormCard {
-                    SecureField("Current password", text: $current)
-                        .textContentType(.password)
-                        .padding(.horizontal, 16).frame(minHeight: 50)
-                    FormDivider()
+                    if hasPassword {
+                        SecureField("Current password", text: $current)
+                            .textContentType(.password)
+                            .padding(.horizontal, 16).frame(minHeight: 50)
+                        FormDivider()
+                    }
                     SecureField("New password", text: $new)
                         .textContentType(.newPassword)
                         .padding(.horizontal, 16).frame(minHeight: 50)
@@ -62,6 +70,10 @@ struct SignInView: View {
                     SecureField("Repeat the new password", text: $repeated)
                         .textContentType(.newPassword)
                         .padding(.horizontal, 16).frame(minHeight: 50)
+                }
+                if !hasPassword {
+                    Text("This account signs in through an identity provider. Setting a password lets you sign in with one as well.")
+                        .font(.footnote).foregroundStyle(Theme.muted).padding(.horizontal, 6)
                 }
                 if let passwordProblem {
                     Label(passwordProblem, systemImage: "exclamationmark.circle.fill")
@@ -73,7 +85,7 @@ struct SignInView: View {
                     }
                 } label: {
                     ZStack {
-                        Text("Change password").opacity(changingPassword ? 0 : 1)
+                        Text(hasPassword ? "Change password" : "Set a password").opacity(changingPassword ? 0 : 1)
                         if changingPassword { ProgressView().tint(.white) }
                     }
                     .font(.headline)
@@ -82,8 +94,8 @@ struct SignInView: View {
                     .heroCard(radius: 16)
                 }
                 .buttonStyle(.plain)
-                .disabled(current.isEmpty || new.count < 8 || repeated != new || changingPassword)
-                .opacity(current.isEmpty || new.count < 8 || repeated != new ? 0.5 : 1)
+                .disabled(!passwordReady || changingPassword)
+                .opacity(passwordReady ? 1 : 0.5)
             }
             .padding(.horizontal, 16)
             .padding(.top, 4)
@@ -104,6 +116,7 @@ struct SignInView: View {
             Button("OK", role: .cancel) {}
         }
         .task { for await e in vm.emails { emails = e } }
+        .task { for await u in vm.user { hasPassword = u?.hasPassword ?? true } }
         .task { for await c in vm.isChangingPassword { changingPassword = c.boolValue } }
         .task { for await m in vm.messages { message = m } }
     }

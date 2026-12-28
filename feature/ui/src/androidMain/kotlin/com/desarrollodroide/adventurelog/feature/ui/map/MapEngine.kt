@@ -13,6 +13,9 @@ enum class GoogleMapsStatus {
 
     /** The backend is there, but Play Services are missing or too old to start the Maps SDK. */
     UNAVAILABLE,
+
+    /** The build carries no Maps key: Google's map would come up with nothing on it. */
+    NO_KEY,
     AVAILABLE,
 }
 

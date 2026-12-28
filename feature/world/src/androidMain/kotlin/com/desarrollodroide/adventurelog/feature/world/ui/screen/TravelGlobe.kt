@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -154,6 +155,7 @@ internal fun TravelGlobe(
     val scope = rememberCoroutineScope()
     var motionJob by remember { mutableStateOf<Job?>(null) }
     val currentHome by rememberUpdatedState(homeCamera)
+    var searching by rememberSaveable { mutableStateOf(false) }
     val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
 
     fun cancelMotion() {
@@ -214,7 +216,11 @@ internal fun TravelGlobe(
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
             )
-            FilledTonalButton(onClick = reset) { Text("Reset") }
+            // Large text needs the second line.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = reset) { Text("Reset") }
+                FilledTonalButton(onClick = { cancelMotion(); searching = true }) { Text("Find a country") }
+            }
             Text(
                 text = "Boundaries from Natural Earth · 1:50m",
                 style = MaterialTheme.typography.labelSmall,
@@ -224,7 +230,7 @@ internal fun TravelGlobe(
     }
 
     Dialog(
-        onDismissRequest = close,
+        onDismissRequest = { if (searching) searching = false else close() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         val view = LocalView.current
@@ -241,6 +247,18 @@ internal fun TravelGlobe(
             modifier = Modifier.fillMaxSize(),
             color = scheme.surface,
         ) {
+            if (searching) {
+                GlobeCountrySearch(
+                    countries = countries,
+                    onBack = { searching = false },
+                    onSelect = { country ->
+                        if (country.latitude != null && country.longitude != null) camera.value = focus(country, 5f)
+                        searching = false
+                        onCountryClick(country.countryCode)
+                    },
+                )
+                return@Surface
+            }
             BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
                 if (maxWidth > maxHeight) {
                     Row(Modifier.fillMaxSize()) {
@@ -349,7 +367,7 @@ private fun GlobeMap(
                         .fillMaxSize()
                         .semantics {
                             contentDescription =
-                                "Globe, $visitedCount of ${countries.size} countries visited. To choose a country, close the globe and use the country list in World."
+                                "Globe, $visitedCount of ${countries.size} countries visited. To choose a country, use Find a country."
                         }
                         .pointerInput(Unit) {
                             awaitEachGesture {

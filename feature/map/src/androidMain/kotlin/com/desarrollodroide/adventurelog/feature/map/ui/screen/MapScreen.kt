@@ -53,7 +53,6 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun MapScreen(
     onAdventureClick: (adventureId: String) -> Unit,
-    onAddAdventureClick: () -> Unit,
     /** Opened from World: show the visited regions, once, and say so with [onRegionsShown]. */
     showRegions: Boolean = false,
     onRegionsShown: () -> Unit = { }

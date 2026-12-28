@@ -131,6 +131,25 @@ class WorldViewModelTest {
         )
     }
 
+    @Test
+    fun countrySearchIncludesUnvisitedIslandsWithoutCoordinatesAndRanksExactCodesFirst() = runTest(dispatcher) {
+        val tuvalu = Country(2, "Tuvalu", "TV", "", 4, 0, null, "Funafuti", null, null)
+        val latvia = Country(3, "Latvia", "LV", "", 1, 1, null, "Riga", 24.0, 57.0)
+        val repo = Repo().apply { flow.value = listOf(latvia, tuvalu, japan(3)) }
+        val vm = viewModel(repo)
+        advanceUntilIdle()
+        vm.onSearchQueryChanged("  tV ")
+        assertEquals(listOf(tuvalu, latvia), vm.uiState.value.filteredCountries)
+        vm.onSearchQueryChanged(" fUnaFuTi ")
+        assertEquals(listOf(tuvalu), vm.uiState.value.filteredCountries)
+        vm.onSearchQueryChanged("  uVa ")
+        assertEquals(listOf(tuvalu), vm.uiState.value.filteredCountries)
+        vm.onSearchQueryChanged("unknown")
+        assertTrue(vm.uiState.value.filteredCountries.isEmpty())
+        vm.onSearchQueryChanged("  ")
+        assertEquals(repo.flow.value, vm.uiState.value.filteredCountries)
+    }
+
     private companion object {
         fun japan(visits: Int) = Country(1, "Japan", "JP", "", 47, visits, "Eastern Asia", "Tokyo", null, null)
     }

@@ -61,20 +61,8 @@ class InitializeSessionUseCaseTest {
             sessionCleared = true
         }
 
-        override fun isLoggedIn(): Flow<Boolean> {
-            throw NotImplementedError()
-        }
-
-        override suspend fun clearAllUserData() {
-            throw NotImplementedError()
-        }
-
         override suspend fun getUserStats(username: String): Either<ApiResponse, UserStats> {
             return Either.Right(UserStats())
-        }
-
-        override fun getUserStatsFlow(): Flow<UserStats?> {
-            throw NotImplementedError()
         }
     }
 

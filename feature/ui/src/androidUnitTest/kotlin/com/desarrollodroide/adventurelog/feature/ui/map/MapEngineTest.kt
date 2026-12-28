@@ -10,6 +10,7 @@ class MapEngineTest {
         assertEquals(MapRenderer.GOOGLE, resolveMapRenderer(MapEngine.AUTO, GoogleMapsStatus.AVAILABLE))
         assertEquals(MapRenderer.MAPLIBRE, resolveMapRenderer(MapEngine.AUTO, GoogleMapsStatus.UNAVAILABLE))
         assertEquals(MapRenderer.MAPLIBRE, resolveMapRenderer(MapEngine.AUTO, GoogleMapsStatus.NOT_INSTALLED))
+        assertEquals(MapRenderer.MAPLIBRE, resolveMapRenderer(MapEngine.AUTO, GoogleMapsStatus.NO_KEY))
     }
 
     // The GrapheneOS crash: a phone without Play Services must never compose a Google map.

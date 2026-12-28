@@ -11,71 +11,33 @@ import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
 import com.desarrollodroide.adventurelog.core.network.datasource.AdventureLogNetwork
 import com.desarrollodroide.adventurelog.core.network.model.response.toDomainModel
 
+/**
+ * Every trip in a single page. The server has no search for trips and the list is searched and
+ * sorted in memory, so it needs all of them from the start.
+ */
 class CollectionsPagingSource(
     private val networkDataSource: AdventureLogNetwork,
-    private val pageSize: Int = 30,
     private val sortField: String? = null,
     private val sortDirection: String? = null
 ) : PagingSource<Int, UltraSlimCollection>() {
 
     private val logger = Logger.withTag("CollectionsPagingSource")
-    
-    private var totalItemsLoaded = 0
-    private val allLoadedCollections = mutableListOf<UltraSlimCollection>()
 
     override suspend fun load(
         params: PagingSourceLoadParams<Int>
     ): PagingSourceLoadResult<Int, UltraSlimCollection> {
-        val page = params.key ?: 1
-        val size = pageSize
-
-        logger.d { "🔍 CollectionsPagingSource - Requesting page: $page, pageSize: $size" }
-        logger.d { "   Sort options: field=$sortField, direction=$sortDirection" }
-
         return try {
-            val collections = networkDataSource.getCollections(
-                page = page,
-                pageSize = size
-            ).map { it.toDomainModel() }
-
-            // Add new collections to our accumulated list
-            allLoadedCollections.addAll(collections)
-            totalItemsLoaded = allLoadedCollections.size
-
-            // Sort all loaded collections based on current sort options
-            val sortedCollections = sortCollections(allLoadedCollections, sortField, sortDirection)
-
-            logger.d { "✅ CollectionsPagingSource - Received ${collections.size} new collections for page $page" }
-            logger.d { "   Total loaded and sorted: ${sortedCollections.size}" }
-            if (sortedCollections.isNotEmpty()) {
-                logger.d { "   First collection after sort: ${sortedCollections.first().name}" }
-                logger.d { "   Last collection after sort: ${sortedCollections.last().name}" }
-            }
-
-            val nextKey = when {
-                collections.isEmpty() -> {
-                    logger.d { "🏁 CollectionsPagingSource - No collections returned, last page" }
-                    null
-                }
-
-                collections.size < size -> {
-                    logger.d { "🏁 CollectionsPagingSource - Last page reached (received ${collections.size} < $size)" }
-                    null
-                }
-
-                else -> {
-                    logger.d { "➡️ CollectionsPagingSource - Full page received, nextKey = ${page + 1}" }
-                    page + 1
-                }
-            }
+            val collections = readAllPages { page, pageSize -> networkDataSource.getCollections(page, pageSize) }
+                .map { it.toDomainModel() }
+            logger.d { "Loaded ${collections.size} collections, sorted by $sortField $sortDirection" }
 
             PagingSourceLoadResultPage(
-                data = sortedCollections,
-                prevKey = if (page == 1) null else page - 1,
-                nextKey = nextKey
+                data = sortCollections(collections, sortField, sortDirection),
+                prevKey = null,
+                nextKey = null
             ) as PagingSourceLoadResult<Int, UltraSlimCollection>
         } catch (e: Exception) {
-            logger.e(e) { "❌ CollectionsPagingSource - Error loading page $page: ${e.message}" }
+            logger.e(e) { "Error loading collections: ${e.message}" }
             PagingSourceLoadResultError<Int, UltraSlimCollection>(e) as PagingSourceLoadResult<Int, UltraSlimCollection>
         }
     }
@@ -112,15 +74,5 @@ class CollectionsPagingSource(
         }
     }
 
-    override fun getRefreshKey(state: PagingState<Int, UltraSlimCollection>): Int? {
-        totalItemsLoaded = 0
-        allLoadedCollections.clear()
-
-        val key = state.anchorPosition?.let { anchorPosition ->
-            state.closestPageToPosition(anchorPosition)?.prevKey?.plus(1)
-                ?: state.closestPageToPosition(anchorPosition)?.nextKey?.minus(1)
-        }
-        logger.d { "🔄 CollectionsPagingSource - getRefreshKey called, returning: $key" }
-        return key
-    }
+    override fun getRefreshKey(state: PagingState<Int, UltraSlimCollection>): Int? = null
 }

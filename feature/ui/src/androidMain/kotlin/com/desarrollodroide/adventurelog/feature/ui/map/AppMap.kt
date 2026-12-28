@@ -62,8 +62,6 @@ class AppMapSpec(
     val onMapClick: ((GeoPoint) -> Unit)?,
     /** The area on screen whenever the camera settles: the view's corners, less the start padding. */
     val onVisibleBoundsChanged: ((GeoBounds) -> Unit)?,
-    /** Draws the user's position; needs the location permission, which the app does not ask for yet. */
-    val myLocation: Boolean,
     val zoomControls: Boolean,
     /** The account's basemap code (`MapStyles`). */
     val basemapCode: String?,
@@ -71,8 +69,8 @@ class AppMapSpec(
 
 /** The Google Maps engine. Only the play flavor has one; it registers it in Koin. */
 interface GoogleMapBackend {
-    /** Whether the Maps SDK can start on this phone. Asked once per process and cached. */
-    fun isAvailable(context: Context): Boolean
+    /** What Google Maps can do in this build and on this phone. */
+    fun status(context: Context): GoogleMapsStatus
 
     @Composable
     fun Map(spec: AppMapSpec, modifier: Modifier)
@@ -100,7 +98,6 @@ fun AppMap(
     contentPadding: PaddingValues = PaddingValues(),
     onMapClick: ((GeoPoint) -> Unit)? = null,
     onVisibleBoundsChanged: ((GeoBounds) -> Unit)? = null,
-    myLocation: Boolean = false,
     zoomControls: Boolean = false,
 ) {
     val spec = AppMapSpec(
@@ -111,7 +108,6 @@ fun AppMap(
         contentPadding = contentPadding,
         onMapClick = onMapClick,
         onVisibleBoundsChanged = onVisibleBoundsChanged,
-        myLocation = myLocation,
         zoomControls = zoomControls,
         basemapCode = rememberMapStyleCode(),
     )
@@ -150,11 +146,7 @@ fun rememberMapEngineChoice(): MapEngineChoice {
     val backend = remember(koin) { koin?.getOrNull<GoogleMapBackend>() }
     val context = LocalContext.current
     val status = remember(backend) {
-        when {
-            backend == null -> GoogleMapsStatus.NOT_INSTALLED
-            backend.isAvailable(context) -> GoogleMapsStatus.AVAILABLE
-            else -> GoogleMapsStatus.UNAVAILABLE
-        }
+        backend?.status(context) ?: GoogleMapsStatus.NOT_INSTALLED
     }
     val preference by (store?.engine ?: remember { MutableStateFlow(MapEngine.AUTO) }).collectAsState()
     return MapEngineChoice(preference, status, backend, store)

@@ -87,6 +87,7 @@
 				7555FF77242A565900829871 /* Sources */,
 				B92378962B6B1156000C7307 /* Frameworks */,
 				7555FF79242A565900829871 /* Resources */,
+				A1F0C0DE2F0E1D2C00B1A001 /* Version from gradle.properties */,
 			);
 			buildRules = (
 			);
@@ -166,6 +167,23 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "if [ \"YES\" = \"$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED\" ]; then\n  echo \"Skipping Gradle build task invocation due to OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED environment variable set to \\\"YES\\\"\"\n  exit 0\nfi\ncd \"$SRCROOT/..\"\n./gradlew :composeApp:embedAndSignAppleFrameworkForXcode\n";
+		};
+		A1F0C0DE2F0E1D2C00B1A001 /* Version from gradle.properties */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+				"$(SRCROOT)/../gradle.properties",
+			);
+			name = "Version from gradle.properties";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# The same number as Android, which reads it from the same file.\nset -e\nvalue() { sed -n \"s/^$1=//p\" \"$SRCROOT/../gradle.properties\"; }\nplist=\"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\n/usr/libexec/PlistBuddy -c \"Set :CFBundleShortVersionString $(value versionName)\" \"$plist\"\n/usr/libexec/PlistBuddy -c \"Set :CFBundleVersion $(value versionCode)\" \"$plist\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

@@ -1,7 +1,7 @@
 package com.desarrollodroide.adventurelog.core.domain.usecase
 
 import com.desarrollodroide.adventurelog.core.common.Either
-import com.desarrollodroide.adventurelog.core.common.ApiResponse
+import com.desarrollodroide.adventurelog.core.domain.repository.LoginError
 import com.desarrollodroide.adventurelog.core.domain.repository.LoginRepository
 import com.desarrollodroide.adventurelog.core.model.LoginResult
 import com.desarrollodroide.adventurelog.core.model.UserDetails
@@ -11,6 +11,9 @@ class LoginUseCase(
 ) {
     companion object {
         const val CANNOT_REACH_SERVER = "Can't reach the server. Check the address and your connection."
+        const val UNTRUSTED_CERTIFICATE =
+            "This phone doesn't trust the server's certificate. If the certificate is your own, " +
+                "install its CA certificate in the phone's settings and try again."
         const val NO_SESSION =
             "Signed in, but the server sent no session. This usually means the " +
                 "address points at the AdventureLog web app rather than its API - " +
@@ -34,10 +37,10 @@ class LoginUseCase(
                     // Not "Network unavailable": the phone's network is usually fine and it is the
                     // server that did not answer - a wrong address, a VPN that is off, a home
                     // server seen from outside. That is the thing to check (measured).
-                    is ApiResponse.IOException -> Either.Left(CANNOT_REACH_SERVER)
-                    is ApiResponse.HttpError -> Either.Left("Error getting user credentials, try again later")
-                    ApiResponse.Forbidden -> Either.Left("Invalid username or password")
-                    ApiResponse.InvalidCredentials -> Either.Left("Invalid username or password")
+                    LoginError.CannotReachServer -> Either.Left(CANNOT_REACH_SERVER)
+                    LoginError.UntrustedCertificate -> Either.Left(UNTRUSTED_CERTIFICATE)
+                    LoginError.Failed -> Either.Left("Error getting user credentials, try again later")
+                    LoginError.InvalidCredentials -> Either.Left("Invalid username or password")
                 }
             }
 

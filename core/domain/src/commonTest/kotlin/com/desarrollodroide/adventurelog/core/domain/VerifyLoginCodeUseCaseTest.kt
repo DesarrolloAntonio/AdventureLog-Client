@@ -1,8 +1,8 @@
 package com.desarrollodroide.adventurelog.core.domain
 
-import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.repository.LoginCodeError
+import com.desarrollodroide.adventurelog.core.domain.repository.LoginError
 import com.desarrollodroide.adventurelog.core.domain.repository.LoginRepository
 import com.desarrollodroide.adventurelog.core.domain.repository.ProviderSignInError
 import com.desarrollodroide.adventurelog.core.model.ProviderSignInOptions
@@ -23,7 +23,7 @@ class VerifyLoginCodeUseCaseTest {
         val codesSent = mutableListOf<String>()
         var cancelled = 0
 
-        override suspend fun sendLogin(url: String, username: String, password: String): Either<ApiResponse, LoginResult> =
+        override suspend fun sendLogin(url: String, username: String, password: String): Either<LoginError, LoginResult> =
             error("not part of the code step")
 
         override suspend fun sendLoginCode(url: String, code: String): Either<LoginCodeError, UserDetails> {

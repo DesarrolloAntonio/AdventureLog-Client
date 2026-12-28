@@ -1,7 +1,5 @@
 package com.desarrollodroide.adventurelog.feature.mapgoogle
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.graphics.Point
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.material3.MaterialTheme
@@ -17,13 +15,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
-import androidx.core.content.ContextCompat
 import com.desarrollodroide.adventurelog.core.model.MapStyles
 import com.desarrollodroide.adventurelog.feature.ui.map.AppMapCamera
 import com.desarrollodroide.adventurelog.feature.ui.map.AppMapSpec
@@ -86,11 +82,7 @@ internal fun GoogleMapContent(spec: AppMapSpec, modifier: Modifier) {
         }
     }
 
-    val context = LocalContext.current
-    val canShowLocation = spec.myLocation && listOf(
-        Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION,
-    ).any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
-    val properties = rememberThemedMapProperties(MapStyles.mapTypeFor(spec.basemapCode), canShowLocation)
+    val properties = rememberThemedMapProperties(MapStyles.mapTypeFor(spec.basemapCode))
     val uiSettings = remember(spec.zoomControls) {
         MapUiSettings(
             zoomControlsEnabled = spec.zoomControls,

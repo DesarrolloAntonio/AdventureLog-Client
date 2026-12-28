@@ -43,9 +43,6 @@ class GetAdventuresUseCaseTest {
             lastPageSizeParam = pageSize
             return getAdventuresResult
         }
-
-        override suspend fun refreshLocations(): Either<ApiResponse, List<Location>> =
-            getAdventuresResult
     }
 
     private val fakeRepository = FakeAdventuresRepository()

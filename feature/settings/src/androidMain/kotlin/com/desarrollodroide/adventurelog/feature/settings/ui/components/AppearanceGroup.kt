@@ -97,8 +97,11 @@ fun AppearanceGroup(
                 ChoiceEntry(
                     value = MapEngine.GOOGLE.name,
                     label = "Google Maps",
-                    supporting = if (googleReady) "Google's maps and satellite imagery"
-                    else "Needs Google Play services, which this phone does not have",
+                    supporting = when (mapEngine.googleStatus) {
+                        GoogleMapsStatus.AVAILABLE -> "Google's maps and satellite imagery"
+                        GoogleMapsStatus.NO_KEY -> "This build has no Google Maps key"
+                        else -> "Needs Google Play services, which this phone does not have"
+                    },
                     icon = Icons.Outlined.Map,
                     enabled = googleReady
                 ),

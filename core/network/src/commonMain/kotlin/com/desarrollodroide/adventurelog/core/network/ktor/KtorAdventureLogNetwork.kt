@@ -572,12 +572,7 @@ class KtorAdventureLogNetwork(
         ensureInitialized()
         return categoryDataSource.getCategories()
     }
-    
-    override suspend fun getCategoryById(categoryId: String): CategoryDTO {
-        ensureInitialized()
-        return categoryDataSource.getCategoryById(categoryId)
-    }
-    
+
     override suspend fun createCategory(
         name: String,
         displayName: String,

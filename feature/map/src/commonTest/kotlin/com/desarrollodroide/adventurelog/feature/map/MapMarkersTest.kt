@@ -96,11 +96,6 @@ class MapMarkersTest {
     }
 
     @Test
-    fun anActivityTagKeepsOnlyPlacesCarryingIt() {
-        assertEquals(listOf("Prado"), names(MapFilters(selectedActivityTypes = setOf("art"))))
-    }
-
-    @Test
     fun theGroupsCombineWithAnd() {
         // Visited AND a museum: the café is visited but not a museum, so it goes.
         assertEquals(

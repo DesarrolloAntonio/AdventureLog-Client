@@ -16,10 +16,7 @@ import androidx.compose.material3.rememberDatePickerState
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation.data.TransportDates
 import com.desarrollodroide.adventurelog.feature.ui.components.date.TimePickerDialog
 import kotlin.time.ExperimentalTime
-import kotlin.time.Instant
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation.data.TransportationFormData
 import com.desarrollodroide.adventurelog.feature.ui.components.SectionCard
 import com.desarrollodroide.adventurelog.feature.ui.components.date.DateTimeField
+import com.desarrollodroide.adventurelog.feature.ui.components.date.pickedDay
+import com.desarrollodroide.adventurelog.feature.ui.components.date.pickerMillis
 
 @Composable
 fun DateTransportationSection(
@@ -223,7 +222,7 @@ fun DateTransportationSection(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalTime::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TransportDatePicker(
     initial: String,
@@ -232,13 +231,10 @@ private fun TransportDatePicker(
     onDismiss: () -> Unit,
     onPicked: (String) -> Unit
 ) {
-    fun millis(day: String?) = day?.takeIf { it.isNotBlank() }?.let {
-        runCatching { LocalDate.parse(it.take(10)).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds() }.getOrNull()
-    }
-    val from = millis(earliest)
-    val to = millis(latest)
+    val from = pickerMillis(earliest)
+    val to = pickerMillis(latest)
     val state = rememberDatePickerState(
-        initialSelectedDateMillis = millis(initial),
+        initialSelectedDateMillis = pickerMillis(initial),
         selectableDates = object : SelectableDates {
             override fun isSelectableDate(utcTimeMillis: Long): Boolean =
                 (from == null || utcTimeMillis >= from) && (to == null || utcTimeMillis <= to)
@@ -250,10 +246,8 @@ private fun TransportDatePicker(
             Button(
                 shapes = ButtonDefaults.shapes(),
                 onClick = {
-                    // The picker's millis are that day at 00:00 UTC; read them in UTC, or a zone
-                    // behind Greenwich lands on the day before.
                     state.selectedDateMillis?.let {
-                        onPicked(Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.UTC).date.toString())
+                        onPicked(pickedDay(it).toString())
                     } ?: onDismiss()
                 }
             ) { Text("OK") }
