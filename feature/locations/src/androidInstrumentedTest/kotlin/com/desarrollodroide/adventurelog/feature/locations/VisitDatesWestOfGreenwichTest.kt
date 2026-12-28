@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.desarrollodroide.adventurelog.core.model.VisitFormData
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.components.DateSection
+import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.components.OpenVisit
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.data.LocationFormData
 import java.util.TimeZone
 import org.junit.After
@@ -45,8 +46,15 @@ class VisitDatesWestOfGreenwichTest {
         )
         setContent {
             var form by remember { mutableStateOf(kept) }
+            var open by remember { mutableStateOf(OpenVisit()) }
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                DateSection(formData = form, onFormDataChange = { form = it; kept = it }, initiallyExpanded = true)
+                DateSection(
+                    formData = form,
+                    onFormDataChange = { form = it; kept = it },
+                    openVisit = open,
+                    onOpenVisitChange = { open = it },
+                    initiallyExpanded = true
+                )
             }
         }
         onNodeWithContentDescription("Edit").performScrollTo().performClick()
