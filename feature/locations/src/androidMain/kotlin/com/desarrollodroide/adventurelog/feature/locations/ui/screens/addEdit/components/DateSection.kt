@@ -28,13 +28,14 @@ import com.desarrollodroide.adventurelog.feature.ui.components.date.TimePickerDi
 import com.desarrollodroide.adventurelog.feature.ui.components.date.TimezoneDropdown
 import com.desarrollodroide.adventurelog.feature.ui.components.date.pickedDay
 import com.desarrollodroide.adventurelog.feature.ui.components.date.pickerMillis
-import kotlinx.datetime.TimeZone
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DateSection(
     formData: LocationFormData,
     onFormDataChange: (LocationFormData) -> Unit,
+    openVisit: OpenVisit,
+    onOpenVisitChange: (OpenVisit) -> Unit,
     /** Open from the start, for a form reached by the place page's "Visit". */
     initiallyExpanded: Boolean = false
 ) {
@@ -43,12 +44,9 @@ fun DateSection(
     var showEndDatePicker by remember { mutableStateOf(false) }
     var showStartTimePicker by remember { mutableStateOf(false) }
     var showEndTimePicker by remember { mutableStateOf(false) }
-    var editingVisitIndex by remember { mutableStateOf<Int?>(null) }
-    var tempVisitData by remember { mutableStateOf(
-        VisitFormData(
-            timezone = TimeZone.currentSystemDefault().id
-        )
-    ) }
+    val tempVisitData = openVisit.visit
+    val editingVisitIndex = openVisit.editingIndex
+    fun change(visit: VisitFormData) = onOpenVisitChange(openVisit.copy(visit = visit))
 
     SectionCard(
         title = "Date information",
@@ -66,7 +64,7 @@ fun DateSection(
                     TimezoneDropdown(
                         selectedTimezone = tempVisitData.timezone,
                         onTimezoneSelected = { timezone ->
-                            tempVisitData = tempVisitData.copy(timezone = timezone)
+                            change(tempVisitData.copy(timezone = timezone))
                         }
                     )
 
@@ -74,7 +72,7 @@ fun DateSection(
                     AllDayRow(
                         checked = tempVisitData.isAllDay,
                         onCheckedChange = { isAllDay ->
-                            tempVisitData = tempVisitData.copy(isAllDay = isAllDay)
+                            change(tempVisitData.copy(isAllDay = isAllDay))
                         }
                     )
                 }
@@ -137,7 +135,7 @@ fun DateSection(
                 OutlinedTextField(
                     value = tempVisitData.notes,
                     onValueChange = { notes ->
-                        tempVisitData = tempVisitData.copy(notes = notes)
+                        change(tempVisitData.copy(notes = notes))
                     },
                     placeholder = {
                         Text(
@@ -162,27 +160,26 @@ fun DateSection(
                 )
             }
 
-            // Add/Update button
-            val isFormValid = tempVisitData.startDate.isNotEmpty() &&
-                    (tempVisitData.isAllDay || (!tempVisitData.startTime.isNullOrEmpty() && !tempVisitData.endTime.isNullOrEmpty()))
-
-            PrimaryButton(
-                onClick = {
-                    if (isFormValid) {
-                        onFormDataChange(
-                            formData.copy(visits = formData.visits.withVisitSaved(editingVisitIndex, tempVisitData))
-                        )
-
-                        // Reset form
-                        tempVisitData = VisitFormData(
-                            timezone = TimeZone.currentSystemDefault().id
-                        )
-                        editingVisitIndex = null
+            Column {
+                PrimaryButton(
+                    onClick = {
+                        onFormDataChange(formData.withOpenVisit(openVisit))
+                        onOpenVisitChange(OpenVisit())
+                    },
+                    text = if (editingVisitIndex != null) "Update" else "Add",
+                    enabled = openVisit.missing() == null
+                )
+                // Saving the place takes the open visit along, so there has to be a way to drop it.
+                if (openVisit.isTouched(formData.visits)) {
+                    TextButton(
+                        onClick = { onOpenVisitChange(OpenVisit()) },
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                        shapes = ButtonDefaults.shapes()
+                    ) {
+                        Text(if (editingVisitIndex != null) "Discard changes" else "Clear")
                     }
-                },
-                text = if (editingVisitIndex != null) "Update" else "Add",
-                enabled = isFormValid
-            )
+                }
+            }
 
             // Visits section
             FilterSection("Visits") {
@@ -199,19 +196,18 @@ fun DateSection(
                                 visit = visit,
                                 shape = SegmentedListDefaults.shapeFor(index, formData.visits.size),
                                 onEdit = {
-                                    tempVisitData = visit
-                                    editingVisitIndex = index
+                                    onOpenVisitChange(OpenVisit(visit, index))
                                 },
                                 onDelete = {
                                     val updatedVisits = formData.visits.toMutableList().apply {
                                         removeAt(index)
                                     }
-                                    val stillEditing = editingVisitIndex?.let { editingIndexAfterDelete(it, index) }
-                                    if (editingVisitIndex != null && stillEditing == null) {
+                                    val stillEditing = editingIndexAfterDelete(editingVisitIndex, index)
+                                    onOpenVisitChange(
                                         // The visit open above is gone: Update would bring it back.
-                                        tempVisitData = VisitFormData(timezone = TimeZone.currentSystemDefault().id)
-                                    }
-                                    editingVisitIndex = stillEditing
+                                        if (editingVisitIndex != null && stillEditing == null) OpenVisit()
+                                        else openVisit.copy(editingIndex = stillEditing)
+                                    )
                                     onFormDataChange(formData.copy(visits = updatedVisits))
                                 }
                             )
@@ -241,10 +237,10 @@ fun DateSection(
                     onClick = {
                         datePickerState.selectedDateMillis?.let { millis ->
                             val localDate = pickedDay(millis)
-                            tempVisitData = tempVisitData.copy(
+                            change(tempVisitData.copy(
                                 startDate = localDate.toString(),
                                 endDate = if (tempVisitData.endDate.isNullOrEmpty()) localDate.toString() else tempVisitData.endDate
-                            )
+                            ))
                         }
                         showStartDatePicker = false
                     }
@@ -280,9 +276,9 @@ fun DateSection(
                     onClick = {
                         datePickerState.selectedDateMillis?.let { millis ->
                             val selectedDate = pickedDay(millis)
-                            tempVisitData = tempVisitData.copy(
+                            change(tempVisitData.copy(
                                 endDate = selectedDate.toString()
-                            )
+                            ))
                         }
                         showEndDatePicker = false
                     }
@@ -316,11 +312,11 @@ fun DateSection(
         TimePickerDialog(
             onDismiss = { showStartTimePicker = false },
             onConfirm = { hour, minute ->
-                tempVisitData = tempVisitData.copy(
+                change(tempVisitData.copy(
                     startTime = "${hour.toString().padStart(2, '0')}:${
                         minute.toString().padStart(2, '0')
                     }"
-                )
+                ))
                 showStartTimePicker = false
             },
             initialHour = initialHour,
@@ -343,11 +339,11 @@ fun DateSection(
         TimePickerDialog(
             onDismiss = { showEndTimePicker = false },
             onConfirm = { hour, minute ->
-                tempVisitData = tempVisitData.copy(
+                change(tempVisitData.copy(
                     endTime = "${hour.toString().padStart(2, '0')}:${
                         minute.toString().padStart(2, '0')
                     }"
-                )
+                ))
                 showEndTimePicker = false
             },
             initialHour = initialHour,

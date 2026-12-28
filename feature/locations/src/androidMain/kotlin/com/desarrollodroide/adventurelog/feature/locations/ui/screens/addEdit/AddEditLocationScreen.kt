@@ -6,6 +6,7 @@ import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
 import com.desarrollodroide.adventurelog.feature.ui.components.FormHeader
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.data.LocationFormSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import com.desarrollodroide.adventurelog.core.model.isAllDayVisit
 import com.desarrollodroide.adventurelog.core.model.ContentImage
@@ -36,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +60,11 @@ import com.desarrollodroide.adventurelog.core.model.TrailFormData
 import com.desarrollodroide.adventurelog.core.model.VisitFormData
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.components.BasicInfoSection
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.components.DateSection
+import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.components.OpenVisit
+import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.components.OpenVisitSaver
+import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.components.isTouched
+import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.components.missing
+import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.components.withOpenVisit
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.components.TrailsSection
 import com.desarrollodroide.adventurelog.feature.ui.components.ImagesSection
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.components.LocationSection
@@ -95,6 +102,7 @@ fun AddEditLocationScreen(
     }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     // Handle navigation when save is successful
     LaunchedEffect(uiState.isSaved) {
@@ -127,6 +135,7 @@ fun AddEditLocationScreen(
             onSave = { formData ->
                 viewModel.saveLocation(formData, intoCollectionId)
             },
+            onVisitIncomplete = { message -> scope.launch { snackbarHostState.showSnackbar(message) } },
             onGenerateDescription = { name, onDescriptionGenerated ->
                 viewModel.generateDescription(name, onDescriptionGenerated)
             },
@@ -176,6 +185,8 @@ fun AddEditLocationContent(
     onRetryLoad: () -> Unit = {},
     onNavigateBack: () -> Unit,
     onSave: (adventureData: LocationFormData) -> Unit,
+    /** Save was pressed with a visit half filled in; says what it needs. Nothing is saved. */
+    onVisitIncomplete: (String) -> Unit = {},
     onGenerateDescription: (name: String, onDescriptionGenerated: (String) -> Unit) -> Unit,
     isGeneratingDescription: Boolean,
     locationSearchResults: List<GeocodeSearchResult> = emptyList(),
@@ -226,6 +237,10 @@ fun AddEditLocationContent(
         mutableStateOf(locationFormOf(existingLocation, defaultCurrency))
     }
 
+    var openVisit by rememberSaveable(existingLocation?.id, stateSaver = OpenVisitSaver) {
+        mutableStateOf(OpenVisit())
+    }
+
     // Whether the address shown was typed in this form, and not loaded or picked.
     var locationTyped by rememberSaveable(existingLocation?.id) { mutableStateOf(false) }
 
@@ -242,7 +257,7 @@ fun AddEditLocationContent(
     // the one thing a form must never do.
     val initialFormData = remember(existingLocation) { locationFormOf(existingLocation, defaultCurrency) }
     var confirmDiscard by remember { mutableStateOf(false) }
-    val hasChanges = formData != initialFormData
+    val hasChanges = formData != initialFormData || openVisit.isTouched(formData.visits)
 
     fun leave() {
         if (hasChanges) confirmDiscard = true else onNavigateBack()
@@ -287,6 +302,22 @@ fun AddEditLocationContent(
             scrollState.animateScrollTo(top)
             scrolledToVisits = true
         }
+    }
+
+    val scope = rememberCoroutineScope()
+
+    // A visit left in the date fields is saved with the place, as if Add or Update had been pressed.
+    fun save() {
+        if (openVisit.isTouched(formData.visits)) {
+            openVisit.missing()?.let { message ->
+                onVisitIncomplete(message)
+                visitsTop?.let { top -> scope.launch { scrollState.animateScrollTo(top) } }
+                return
+            }
+            formData = formData.withOpenVisit(openVisit)
+            openVisit = OpenVisit()
+        }
+        onSave(formData)
     }
 
     ContentColumn(modifier) {
@@ -363,6 +394,8 @@ fun AddEditLocationContent(
                 DateSection(
                     formData = formData,
                     onFormDataChange = { formData = it },
+                    openVisit = openVisit,
+                    onOpenVisitChange = { openVisit = it },
                     initiallyExpanded = openVisits
                 )
             }
@@ -371,7 +404,7 @@ fun AddEditLocationContent(
         }
         // Save and Cancel pinned under the form, as the canvas draws it.
         FormActionBar(
-            onClick = { onSave(formData) },
+            onClick = { save() },
             text = when {
                 isSaving -> "Saving…"
                 isEditMode -> "Save changes"
