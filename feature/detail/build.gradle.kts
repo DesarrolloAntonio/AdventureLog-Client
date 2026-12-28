@@ -44,6 +44,7 @@ kotlin {
             implementation(libs.androidx.lifecycle.runtimeCompose)
             implementation(libs.coil.compose)
             implementation(libs.androidx.ui.tooling)
+            implementation(libs.kotlinx.datetime)
             
             // Google Maps for Jetpack Compose
         }

@@ -18,6 +18,7 @@ import com.desarrollodroide.adventurelog.core.model.visitBoundText
 import com.desarrollodroide.adventurelog.core.model.visitLocalDateTime
 import com.desarrollodroide.adventurelog.feature.ui.components.DateTile
 import com.desarrollodroide.adventurelog.feature.ui.components.SegmentedList
+import kotlinx.datetime.LocalDate
 
 private val MONTHS = listOf("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
 private val MONTH_NAMES = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -28,6 +29,23 @@ internal fun longDate(iso: String): String {
     val month = parts.getOrNull(1)?.toIntOrNull()?.let { MONTH_NAMES.getOrNull(it - 1) }
     val day = parts.getOrNull(2)?.toIntOrNull()
     return if (parts.size == 3 && month != null && day != null) "$day $month ${parts[0]}" else iso
+}
+
+/**
+ * The days of an all-day visit, as a trip's ticket writes them: "20–22 Dec 2026",
+ * "28 Nov – 3 Dec 2026", or the one day when it starts and ends on it.
+ */
+internal fun visitDays(start: String, end: String?): String {
+    val from = runCatching { LocalDate.parse(start.substringBefore('T')) }.getOrNull()
+    val to = end?.let { runCatching { LocalDate.parse(it.substringBefore('T')) }.getOrNull() }
+    if (from == null || to == null || to <= from) return longDate(start)
+    val first = longDate(start)
+    val last = longDate(end)
+    return when {
+        from.year != to.year -> "$first – $last"
+        from.month != to.month -> "${first.substringBeforeLast(' ')} – $last"
+        else -> "${first.substringBefore(' ')}–$last"
+    }
 }
 
 /**
@@ -65,7 +83,7 @@ private fun VisitRow(visit: Visit, highlighted: Boolean) {
             Text(
                 text = when {
                     start == null -> "No date"
-                    allDay -> longDate(start)
+                    allDay -> visitDays(start, end)
                     // With its time: a timed visit showed only its dates once (measured).
                     else -> "From ${visitBoundText(start)}"
                 },
