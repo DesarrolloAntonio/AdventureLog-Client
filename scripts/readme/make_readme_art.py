@@ -28,13 +28,13 @@ THEMES = {
         head_bg=TEAL, head_fg=CREAM, head_sub=CORAL,
         card_bg="#F4EEDF", card_title=TEAL, card_text="#3D4A4D",
         badge_bg="#E3F1F2", badge_fg=TEAL,
-        btn=[(TEAL, CREAM, None), (CORAL, TEAL, None), (None, TEAL, TEAL)],
+        btn=[(CORAL, TEAL, None), (None, TEAL, TEAL)],
     ),
     "dark": dict(
         head_bg="#0F3C43", head_fg=CREAM, head_sub=CORAL,
         card_bg="#13262A", card_title=CREAM, card_text="#B9C7CA",
         badge_bg="#12383D", badge_fg=SKY,
-        btn=[(CREAM, TEAL, None), (CORAL, DEEP, None), (None, CREAM, CREAM)],
+        btn=[(CORAL, DEEP, None), (None, CREAM, CREAM)],
     ),
 }
 
@@ -253,10 +253,10 @@ BADGES = [
     ("badge-mit.png", "MIT", False),
 ]
 
+# Google Play and F-Droid use their official badges, unchanged, in docs/readme/badges.
 BUTTONS = [
-    ("btn-play.png", "Get it on Google Play", 0),
-    ("btn-apk.png", "Download the APK", 1),
-    ("btn-server.png", "Host the server", 2),
+    ("btn-apk.png", "Download the APK", 0),
+    ("btn-server.png", "Host the server", 1),
 ]
 
 
