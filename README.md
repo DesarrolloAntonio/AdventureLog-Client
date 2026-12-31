@@ -3,8 +3,11 @@
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dark/banner.png"><img src="docs/readme/light/banner.png" alt="AdventureLog - every trip, in one journal" width="100%"></picture>
 
 <p>
-<a href="https://play.google.com/store/apps/details?id=com.desarrollodroide.adventurelog"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dark/btn-play.png"><img src="docs/readme/light/btn-play.png" alt="Get it on Google Play" height="48"></picture></a>
-<a href="https://f-droid.org/packages/com.desarrollodroide.adventurelog/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dark/btn-fdroid.png"><img src="docs/readme/light/btn-fdroid.png" alt="Get it on F-Droid" height="48"></picture></a>
+<a href="https://play.google.com/store/apps/details?id=com.desarrollodroide.adventurelog"><img src="docs/readme/badges/google-play.png" alt="Get it on Google Play" height="72"></a>
+<a href="https://f-droid.org/packages/com.desarrollodroide.adventurelog/"><img src="docs/readme/badges/f-droid.png" alt="Get it on F-Droid" height="72"></a>
+</p>
+
+<p>
 <a href="https://github.com/DesarrolloAntonio/AdventureLog-Client/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dark/btn-apk.png"><img src="docs/readme/light/btn-apk.png" alt="Download the APK" height="48"></picture></a>
 <a href="https://github.com/seanmorley15/AdventureLog"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dark/btn-server.png"><img src="docs/readme/light/btn-server.png" alt="Host the AdventureLog server" height="48"></picture></a>
 </p>
