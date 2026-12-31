@@ -255,6 +255,7 @@ BADGES = [
 
 BUTTONS = [
     ("btn-play.png", "Get it on Google Play", 0),
+    ("btn-fdroid.png", "Get it on F-Droid", 0),
     ("btn-apk.png", "Download the APK", 1),
     ("btn-server.png", "Host the server", 2),
 ]

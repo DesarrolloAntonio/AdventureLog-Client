@@ -4,6 +4,7 @@
 
 <p>
 <a href="https://play.google.com/store/apps/details?id=com.desarrollodroide.adventurelog"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dark/btn-play.png"><img src="docs/readme/light/btn-play.png" alt="Get it on Google Play" height="48"></picture></a>
+<a href="https://f-droid.org/packages/com.desarrollodroide.adventurelog/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dark/btn-fdroid.png"><img src="docs/readme/light/btn-fdroid.png" alt="Get it on F-Droid" height="48"></picture></a>
 <a href="https://github.com/DesarrolloAntonio/AdventureLog-Client/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dark/btn-apk.png"><img src="docs/readme/light/btn-apk.png" alt="Download the APK" height="48"></picture></a>
 <a href="https://github.com/seanmorley15/AdventureLog"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dark/btn-server.png"><img src="docs/readme/light/btn-server.png" alt="Host the AdventureLog server" height="48"></picture></a>
 </p>
@@ -126,7 +127,7 @@ all, in Apple's idiom. It is not distributed yet.
 
 This is a *client*: it needs a [self-hosted AdventureLog server](https://github.com/seanmorley15/AdventureLog) to talk to.
 
-Get it on [Google Play](https://play.google.com/store/apps/details?id=com.desarrollodroide.adventurelog), or download the APK from the [latest release](https://github.com/DesarrolloAntonio/AdventureLog-Client/releases/latest).
+Get it on [Google Play](https://play.google.com/store/apps/details?id=com.desarrollodroide.adventurelog) or [F-Droid](https://f-droid.org/packages/com.desarrollodroide.adventurelog/), or download the APK from the [latest release](https://github.com/DesarrolloAntonio/AdventureLog-Client/releases/latest).
 Android 7.0 and up. Then sign in with your server's address and your account.
 
 Bug reports are welcome as [issues](https://github.com/DesarrolloAntonio/AdventureLog-Client/issues/new):
